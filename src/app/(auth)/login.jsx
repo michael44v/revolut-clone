@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,9 +12,11 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Mail, Lock, AlertCircle } from 'lucide-react-native';
+import { ArrowLeft, Mail, Lock, AlertCircle, Fingerprint } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { biometricsService } from '../../utils/biometrics';
+import * as SecureStore from 'expo-secure-store';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -27,6 +29,52 @@ export default function LoginScreen() {
   const [requires2fa, setRequires2fa] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [biometricType, setBiometricType] = useState('Biometrics');
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [hasBiometricCreds, setHasBiometricCreds] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const bio = await biometricsService.isAvailable();
+      setBiometricAvailable(bio.available);
+      setBiometricType(bio.type || 'Biometrics');
+      const creds = await SecureStore.getItemAsync('biometric_creds');
+      setHasBiometricCreds(!!creds);
+    })();
+  }, []);
+
+  const handleBiometricLogin = async () => {
+    if (!biometricAvailable) return;
+    const auth = await biometricsService.authenticate('Sign in with biometrics');
+    if (!auth.success) {
+      setError('Biometric authentication failed');
+      return;
+    }
+    const creds = await SecureStore.getItemAsync('biometric_creds');
+    if (!creds) {
+      setError('No saved credentials. Sign in once with password first.');
+      return;
+    }
+    try {
+      const { email: savedEmail, password: savedPassword } = JSON.parse(creds);
+      setEmail(savedEmail);
+      setPassword(savedPassword);
+      setLoading(true);
+      const res = await login(savedEmail, savedPassword);
+      setLoading(false);
+      if (res.success) {
+        router.replace('/(tabs)');
+      } else if (res.requires2fa) {
+        setRequires2fa(true);
+        setError(res.message || 'Enter your 2FA code to continue');
+      } else {
+        setError(res.message);
+      }
+    } catch (_e) {
+      setLoading(false);
+      setError('Biometric login failed');
+    }
+  };
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -42,6 +90,10 @@ export default function LoginScreen() {
     const res = await login(email, password, requires2fa ? totpCode : '');
     setLoading(false);
     if (res.success) {
+      if (biometricAvailable) {
+        SecureStore.setItemAsync('biometric_creds', JSON.stringify({ email, password })).catch(() => {});
+        setHasBiometricCreds(true);
+      }
       router.replace('/(tabs)');
     } else if (res.requires2fa) {
       setRequires2fa(true);
@@ -147,6 +199,20 @@ export default function LoginScreen() {
                   />
                 </View>
               </View>
+            ) : null}
+
+            {biometricAvailable && hasBiometricCreds ? (
+              <TouchableOpacity
+                style={[styles.biometricButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+                onPress={handleBiometricLogin}
+                disabled={loading}
+                activeOpacity={0.85}
+              >
+                <Fingerprint size={20} color={colors.primary} />
+                <Text style={[styles.biometricButtonText, { color: colors.text }]}>
+                  Sign in with {biometricType}
+                </Text>
+              </TouchableOpacity>
             ) : null}
 
             <TouchableOpacity
@@ -261,6 +327,20 @@ const styles = StyleSheet.create({
   submitButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
+    fontWeight: '600',
+  },
+  biometricButton: {
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    borderWidth: 1,
+    marginTop: 8,
+  },
+  biometricButtonText: {
+    fontSize: 15,
     fontWeight: '600',
   },
   demoFastBtn: {

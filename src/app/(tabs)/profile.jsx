@@ -81,17 +81,37 @@ export default function ProfileScreen() {
           ? `data:image/jpeg;base64,${asset.base64}`
           : asset.uri;
 
+        // Upload to Cloudinary when configured, then persist the resulting URL.
+        const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
+        const uploadPreset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+        let uploadedUrl = null;
+        if (cloudName && uploadPreset) {
+          try {
+            const formData = new FormData();
+            formData.append('file', imagePayload);
+            formData.append('upload_preset', uploadPreset);
+            const uploadRes = await fetch(
+              `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+              { method: 'POST', body: formData }
+            );
+            const uploadData = await uploadRes.json();
+            if (uploadData?.secure_url) uploadedUrl = uploadData.secure_url;
+          } catch (_e) {
+            uploadedUrl = null;
+          }
+        }
+
         // Persist to MySQL database via PHP API
-        const res = await authService.updateAvatar(imagePayload);
+        const res = await authService.updateAvatar(uploadedUrl || imagePayload);
         setUploadingAvatar(false);
 
         if (res.success) {
-          const newAvatar = normalizeAvatarUrl(res.data?.avatarUrl) || asset.uri;
+          const newAvatar = normalizeAvatarUrl(res.data?.avatarUrl || uploadedUrl) || asset.uri;
           updateUser({ avatar: newAvatar });
-          Alert.alert('Success', 'Profile picture updated successfully in the database.');
+          Alert.alert('Success', 'Profile picture updated successfully.');
         } else {
           // Even if offline, update client preview
-          updateUser({ avatar: asset.uri });
+          updateUser({ avatar: uploadedUrl || asset.uri });
         }
       }
     } catch (_e) {

@@ -68,7 +68,19 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
 
     clearTimeout(timeoutId);
 
-    const data = await response.json();
+    let data;
+    try {
+      data = await response.json();
+    } catch (_e) {
+      const text = await response.text().catch(() => '');
+      return {
+        success: false,
+        message: `Server returned an invalid response (${response.status})`,
+        data: null,
+        isNetworkError: true,
+        raw: text.slice(0, 200),
+      };
+    }
     return data;
   } catch (err) {
     return {

@@ -1,4 +1,5 @@
 import { apiRequest, API_BASE_URL } from './api';
+import { financialStore } from './financialStore';
 
 export function normalizeAvatarUrl(url) {
   if (!url) return null;
@@ -11,7 +12,6 @@ export function normalizeAvatarUrl(url) {
     return path;
   }
 }
-import { financialStore } from './financialStore';
 
 /**
  * Authentication service

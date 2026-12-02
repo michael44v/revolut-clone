@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
   ScrollView,
 } from 'react-native';
-import { X, Coins, Check, ArrowRight, Send } from 'lucide-react-native';
+import { X, Coins, Check, ArrowRight } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 
 const FIAT_CURRENCIES = ['USD', 'GBP', 'EUR'];
@@ -40,6 +40,7 @@ export default function CryptoConvertModal({
   const [error, setError] = useState('');
 
   const available = holdings.filter((holding) => Number(holding.units) > 0);
+  const fromWallet = (wallets || []).find((wallet) => wallet.currency === fromCurrency);
   const selected = available.find((holding) => holding.asset === asset) || available[0] || null;
   const allAssets = holdings.length > 0 ? holdings : [{ asset: 'BTC', name: 'Bitcoin', units: 0, amount: 0, rateUsd: 94250 }];
 
@@ -57,19 +58,25 @@ export default function CryptoConvertModal({
 
   useEffect(() => {
     if (available.length > 0 && !available.some((holding) => holding.asset === asset) && mode !== 'buy') {
-      setAsset(available[0].asset);
+      const t = setTimeout(() => setAsset(available[0].asset), 0);
+      return () => clearTimeout(t);
     }
-  }, [holdings, asset, mode]);
+    return undefined;
+  }, [holdings, asset, mode, available]);
 
   useEffect(() => {
     if (!visible) {
-      setAmount('');
-      setRecipient('');
-      setDestination('');
-      setMessage('');
-      setError('');
-      setLoading(false);
+      const t = setTimeout(() => {
+        setAmount('');
+        setRecipient('');
+        setDestination('');
+        setMessage('');
+        setError('');
+        setLoading(false);
+      }, 0);
+      return () => clearTimeout(t);
     }
+    return undefined;
   }, [visible]);
 
   const handleClose = () => {
@@ -228,6 +235,13 @@ export default function CryptoConvertModal({
                             </TouchableOpacity>
                           ))}
                         </View>
+                        {fromWallet ? (
+                          <TouchableOpacity onPress={() => setAmount(String(fromWallet.balance))} activeOpacity={0.7}>
+                            <Text style={[styles.helperText, { color: colors.textSecondary, marginTop: 8 }]}>
+                              Available: {Number(fromWallet.balance).toFixed(2)} {fromCurrency} (tap to use all)
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
                         <Text style={[styles.inputLabel, { color: colors.textSecondary, marginTop: 12 }]}>
                           Amount ({fromCurrency})
                         </Text>
