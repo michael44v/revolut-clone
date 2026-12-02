@@ -73,7 +73,7 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
   } catch (err) {
     return {
       success: false,
-      message: err.name === 'AbortError' ? 'Request timed out' : (err.message || 'Network error occurred'),
+      message: err.name === 'AbortError' ? 'Request timed out' : (err?.message ? `${err.name || 'Error'}: ${err.message}` : 'Network error occurred'),
       data: null,
       isNetworkError: true,
     };
