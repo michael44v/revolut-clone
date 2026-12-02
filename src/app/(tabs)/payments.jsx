@@ -7,19 +7,17 @@ import {
   TouchableOpacity,
   TextInput,
   Modal,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, Send, ArrowDownLeft, Repeat } from 'lucide-react-native';
+import { Search, Send, ArrowDownLeft, Repeat, Coins } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { transactionService } from '../../services/transactionService';
+import { contactService } from '../../services/contactService';
+import { cryptoService } from '../../services/cryptoService';
 import { financialStore } from '../../services/financialStore';
-
-const RECIPIENTS = [
-  { id: '1', name: 'Sarah J.', revtag: '@sarahj', avatar: 'SJ' },
-  { id: '2', name: 'Marcus Sterling', revtag: '@msterl', avatar: 'MS' },
-  { id: '3', name: 'TechCorp', revtag: '@techcorp', avatar: 'TC' },
-  { id: '4', name: 'Elena Rostova', revtag: '@elenar', avatar: 'ER' },
-];
+import CryptoConvertModal from '../../components/CryptoConvertModal';
 
 const FILTERS = ['All', 'Income', 'Transfers', 'Shopping', 'Exchange'];
 
@@ -30,19 +28,39 @@ export default function PaymentsScreen() {
   const [transactions, setTransactions] = useState([]);
   const [selectedTx, setSelectedTx] = useState(null);
 
+  const [contacts, setContacts] = useState([]);
+  const [contactsLoading, setContactsLoading] = useState(true);
+
+  const [cryptoVisible, setCryptoVisible] = useState(false);
+  const [cryptoHoldings, setCryptoHoldings] = useState([]);
+  const [cryptoRates, setCryptoRates] = useState({});
+  const [cryptoError, setCryptoError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+
   useEffect(() => {
     let isMounted = true;
-    async function load() {
+
+    async function loadTransactions() {
       const res = await transactionService.getTransactions(30);
       if (res.success && isMounted) {
         setTransactions(res.data.transactions);
       }
     }
-    load();
+
+    async function loadContacts() {
+      const res = await contactService.getRecentContacts(8);
+      if (isMounted) {
+        setContacts(Array.isArray(res.data?.contacts) ? res.data.contacts : []);
+        setContactsLoading(false);
+      }
+    }
+
+    loadTransactions();
+    loadContacts();
 
     const unsubscribe = financialStore.subscribe(() => {
       if (isMounted) {
-        load();
+        loadTransactions();
       }
     });
 
@@ -50,7 +68,34 @@ export default function PaymentsScreen() {
       isMounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [refreshKey]);
+
+  useEffect(() => {
+    if (!cryptoVisible) return undefined;
+
+    let isMounted = true;
+
+    (async () => {
+      const res = await cryptoService.getHoldings();
+      if (!isMounted) return;
+
+      setCryptoHoldings(res.success ? res.data.holdings : []);
+      setCryptoRates(res.success ? res.data.rates || {} : {});
+      setCryptoError(res.success ? '' : res.message);
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [cryptoVisible, refreshKey]);
+
+  const handleCryptoConvert = async ({ asset, amount, toCurrency, recipient }) => {
+    const res = await cryptoService.convertToCash({ asset, amount, toCurrency, recipient });
+    if (res.success) {
+      setRefreshKey((key) => key + 1);
+    }
+    return res;
+  };
 
   const filteredTransactions = transactions.filter((item) => {
     // Search query
@@ -69,7 +114,7 @@ export default function PaymentsScreen() {
     } else if (activeFilter === 'Shopping') {
       matchesCategory = item.category === 'Shopping' || item.category === 'Food';
     } else if (activeFilter === 'Exchange') {
-      matchesCategory = item.category === 'Exchange';
+      matchesCategory = item.category === 'Exchange' || item.category === 'Crypto';
     }
 
     return matchesSearch && matchesCategory;
@@ -79,6 +124,14 @@ export default function PaymentsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Transfers & Payments</Text>
+        <TouchableOpacity
+          style={[styles.cryptoBtn, { backgroundColor: colors.primaryLight }]}
+          onPress={() => setCryptoVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Coins size={14} color={colors.primary} />
+          <Text style={[styles.cryptoBtnText, { color: colors.primary }]}>Crypto</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -120,23 +173,38 @@ export default function PaymentsScreen() {
 
       <View style={styles.recipientsSection}>
         <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Recent Contacts</Text>
-        <View style={styles.contactsRow}>
-          {RECIPIENTS.map((rec) => (
-            <TouchableOpacity
-              key={rec.id}
-              style={styles.contactItem}
-              activeOpacity={0.7}
-              onPress={() => setSearch(rec.name)}
-            >
-              <View style={[styles.contactAvatar, { backgroundColor: colors.primaryLight }]}>
-                <Text style={[styles.avatarText, { color: colors.primary }]}>{rec.avatar}</Text>
-              </View>
-              <Text style={[styles.contactName, { color: colors.text }]} numberOfLines={1}>
-                {rec.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+
+        {contactsLoading ? (
+          <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start' }} />
+        ) : contacts.length === 0 ? (
+          <Text style={[styles.emptyContacts, { color: colors.textSecondary }]}>
+            No recent contacts yet. People you pay or who pay you will appear here.
+          </Text>
+        ) : (
+          <View style={styles.contactsRow}>
+            {contacts.map((contact) => (
+              <TouchableOpacity
+                key={contact.id}
+                style={styles.contactItem}
+                activeOpacity={0.7}
+                onPress={() => setSearch(contact.revtag || contact.name)}
+              >
+                {contact.avatar ? (
+                  <Image source={{ uri: contact.avatar }} style={styles.contactAvatarImage} />
+                ) : (
+                  <View style={[styles.contactAvatar, { backgroundColor: colors.primaryLight }]}>
+                    <Text style={[styles.avatarText, { color: colors.primary }]}>
+                      {contact.initials}
+                    </Text>
+                  </View>
+                )}
+                <Text style={[styles.contactName, { color: colors.text }]} numberOfLines={1}>
+                  {contact.revtag || contact.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
       </View>
 
       <View style={styles.historySection}>
@@ -171,7 +239,7 @@ export default function PaymentsScreen() {
                   styles.txIconBox,
                   {
                     backgroundColor:
-                      item.category === 'Exchange'
+                      item.category === 'Exchange' || item.category === 'Crypto'
                         ? colors.primaryLight
                         : item.amount > 0
                         ? colors.successLight
@@ -179,7 +247,7 @@ export default function PaymentsScreen() {
                   },
                 ]}
               >
-                {item.category === 'Exchange' ? (
+                {item.category === 'Exchange' || item.category === 'Crypto' ? (
                   <Repeat size={18} color={colors.primary} />
                 ) : item.amount > 0 ? (
                   <ArrowDownLeft size={18} color={colors.success} />
@@ -219,6 +287,15 @@ export default function PaymentsScreen() {
           )}
         />
       </View>
+
+      <CryptoConvertModal
+        visible={cryptoVisible}
+        holdings={cryptoHoldings}
+        rates={cryptoRates}
+        holdingsError={cryptoError}
+        onClose={() => setCryptoVisible(false)}
+        onConvert={handleCryptoConvert}
+      />
 
       {/* Transaction Details Modal */}
       {selectedTx && (
@@ -292,6 +369,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.4,
   },
+  cryptoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+  },
+  cryptoBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,6 +419,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 10,
   },
+  emptyContacts: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
   contactsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -345,6 +438,11 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  contactAvatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
   },
   avatarText: {
     fontSize: 15,

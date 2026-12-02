@@ -6,6 +6,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/notification_functions.php';
+require_once __DIR__ . '/wallet_functions.php';
 
 function get_user_cards(int $userId): array {
     $conn = get_db_connection();
@@ -71,68 +72,127 @@ function toggle_card_freeze(int $userId, string $cardUid): ?array {
     return null;
 }
 
+/**
+ * Monthly analytics computed from the real transaction ledger.
+ *
+ * All figures are reported in USD-equivalent amounts, converted with the same
+ * exchange rates used by the wallet engine. `computedFromLedger` tells the
+ * client that these numbers are authoritative instead of a seeded sample.
+ */
 function get_analytics_summary(int $userId): array {
     $conn = get_db_connection();
+    $rates = get_all_rates_to_usd();
+    $symbol = get_currency_symbol('USD');
+    $monthStart = "DATE_FORMAT(CURDATE(), '%Y-%m-01')";
 
-    // Sum positive and negative movements for the user
-    $stmt = $conn->prepare("SELECT
-        COALESCE(SUM(CASE WHEN amount_minor < 0 THEN ABS(amount_minor) ELSE 0 END), 0) as total_spent_minor,
-        COALESCE(SUM(CASE WHEN amount_minor > 0 THEN amount_minor ELSE 0 END), 0) as total_income_minor
-        FROM transactions WHERE user_id = ? AND status = 'completed'");
+    // Month-to-date income and spending, grouped by currency.
+    $stmt = $conn->prepare(
+        "SELECT currency,
+                COALESCE(SUM(CASE WHEN amount_minor < 0 THEN ABS(amount_minor) ELSE 0 END), 0) AS spent_minor,
+                COALESCE(SUM(CASE WHEN amount_minor > 0 THEN amount_minor ELSE 0 END), 0) AS income_minor
+         FROM transactions
+         WHERE user_id = ? AND status = 'completed' AND created_at >= {$monthStart}
+         GROUP BY currency"
+    );
     $stmt->bind_param("i", $userId);
     $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
+    $res = $stmt->get_result();
+
+    $totalSpent = 0.0;
+    $totalIncome = 0.0;
+
+    while ($row = $res->fetch_assoc()) {
+        $rate = (float) ($rates[$row['currency']] ?? 1.0);
+        $totalSpent += minor_to_amount((int) $row['spent_minor']) * $rate;
+        $totalIncome += minor_to_amount((int) $row['income_minor']) * $rate;
+    }
     $stmt->close();
 
-    $spent = minor_to_amount((int) $row['total_spent_minor']);
-    $income = minor_to_amount((int) $row['total_income_minor']);
+    $totalSpent = round($totalSpent, 2);
+    $totalIncome = round($totalIncome, 2);
 
-    // Breakdown by category
-    $stmtCat = $conn->prepare("SELECT category, COALESCE(SUM(ABS(amount_minor)), 0) as cat_spend_minor FROM transactions WHERE user_id = ? AND amount_minor < 0 AND status = 'completed' GROUP BY category ORDER BY cat_spend_minor DESC LIMIT 5");
+    // Spending breakdown by category (month-to-date, USD-equivalent).
+    $stmtCat = $conn->prepare(
+        "SELECT category, currency, COALESCE(SUM(ABS(amount_minor)), 0) AS spent_minor
+         FROM transactions
+         WHERE user_id = ? AND status = 'completed' AND amount_minor < 0 AND created_at >= {$monthStart}
+         GROUP BY category, currency"
+    );
     $stmtCat->bind_param("i", $userId);
     $stmtCat->execute();
     $catRes = $stmtCat->get_result();
 
-    $colors = ['#635BFF', '#F59E0B', '#0EA5E9', '#10B981', '#EC4899'];
-    $categories = [];
-    $i = 0;
-    while ($cRow = $catRes->fetch_assoc()) {
-        $catSpend = minor_to_amount((int) $cRow['cat_spend_minor']);
-        $pct = $spent > 0 ? round(($catSpend / $spent) * 100) : 0;
-        $categories[] = [
-            'name' => $cRow['category'],
-            'amount' => $catSpend,
-            'percentage' => (int) $pct,
-            'color' => $colors[$i % count($colors)]
-        ];
-        $i++;
+    $categoryTotals = [];
+    while ($row = $catRes->fetch_assoc()) {
+        $rate = (float) ($rates[$row['currency']] ?? 1.0);
+        $category = $row['category'] !== '' ? $row['category'] : 'General';
+        if (!isset($categoryTotals[$category])) {
+            $categoryTotals[$category] = 0.0;
+        }
+        $categoryTotals[$category] += minor_to_amount((int) $row['spent_minor']) * $rate;
     }
     $stmtCat->close();
 
-    if (empty($categories)) {
-        $categories = [
-            ['name' => 'Shopping', 'amount' => 1140, 'percentage' => 40, 'color' => '#635BFF'],
-            ['name' => 'Food & Dining', 'amount' => 620, 'percentage' => 22, 'color' => '#F59E0B'],
-            ['name' => 'Bills & Utilities', 'amount' => 510, 'percentage' => 18, 'color' => '#0EA5E9'],
-            ['name' => 'Entertainment', 'amount' => 320, 'percentage' => 11, 'color' => '#EC4899'],
-            ['name' => 'Transport', 'amount' => 250.5, 'percentage' => 9, 'color' => '#10B981'],
+    arsort($categoryTotals);
+
+    $palette = ['#635BFF', '#F59E0B', '#0EA5E9', '#10B981', '#EC4899'];
+    $categories = [];
+    $index = 0;
+    foreach (array_slice($categoryTotals, 0, 5, true) as $name => $amount) {
+        $amount = round($amount, 2);
+        $categories[] = [
+            'name' => $name,
+            'amount' => $amount,
+            'percentage' => $totalSpent > 0 ? (int) round(($amount / $totalSpent) * 100) : 0,
+            'color' => $palette[$index % count($palette)],
+        ];
+        $index++;
+    }
+
+    // Daily outflow for the last 7 days (including today), USD-equivalent.
+    $trend = [];
+    for ($i = 6; $i >= 0; $i--) {
+        $day = date('Y-m-d', strtotime("-{$i} days"));
+        $trend[$day] = ['day' => date('D', strtotime($day)), 'date' => $day, 'amount' => 0.0];
+    }
+
+    $stmtWeek = $conn->prepare(
+        "SELECT DATE(created_at) AS spent_day, currency, COALESCE(SUM(ABS(amount_minor)), 0) AS spent_minor
+         FROM transactions
+         WHERE user_id = ? AND status = 'completed' AND amount_minor < 0
+           AND created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+         GROUP BY spent_day, currency"
+    );
+    $stmtWeek->bind_param("i", $userId);
+    $stmtWeek->execute();
+    $weekRes = $stmtWeek->get_result();
+
+    while ($row = $weekRes->fetch_assoc()) {
+        $day = $row['spent_day'];
+        if (!isset($trend[$day])) continue;
+        $rate = (float) ($rates[$row['currency']] ?? 1.0);
+        $trend[$day]['amount'] += minor_to_amount((int) $row['spent_minor']) * $rate;
+    }
+    $stmtWeek->close();
+
+    $weeklyTrends = [];
+    foreach ($trend as $entry) {
+        $weeklyTrends[] = [
+            'day' => $entry['day'],
+            'date' => $entry['date'],
+            'amount' => round($entry['amount'], 2),
         ];
     }
 
     return [
-        'totalSpent' => $spent,
-        'totalIncome' => $income,
+        'totalSpent' => $totalSpent,
+        'totalIncome' => $totalIncome,
         'currency' => 'USD',
-        'symbol' => '$',
+        'symbol' => $symbol,
         'categories' => $categories,
-        'weeklyTrends' => [
-            ['day' => 'Mon', 'amount' => 45],
-            ['day' => 'Tue', 'amount' => 120],
-            ['day' => 'Wed', 'amount' => 80],
-            ['day' => 'Thu', 'amount' => 210],
-            ['day' => 'Fri', 'amount' => 340],
-            ['day' => 'Sat', 'amount' => 190],
-            ['day' => 'Sun', 'amount' => 95],
-        ]
+        'weeklyTrends' => $weeklyTrends,
+        'computedFromLedger' => true,
+        'periodStart' => date('Y-m-01'),
+        'asOf' => date('c'),
     ];
 }

@@ -54,7 +54,8 @@ INSERT INTO `exchange_rates` (`pair`, `base_currency`, `quote_currency`, `rate`,
 ('NGN/USD', 'NGN', 'USD', 0.000673, '+0.40%', 1),
 ('EUR/GBP', 'EUR', 'GBP', 0.838095, '-0.17%', 0),
 ('GBP/EUR', 'GBP', 'EUR', 1.193182, '+0.17%', 1),
-('BTC/USD', 'BTC', 'USD', 94250.000000, '+2.85%', 1)
+('BTC/USD', 'BTC', 'USD', 94250.000000, '+2.85%', 1),
+('ETH/USD', 'ETH', 'USD', 3120.500000, '+1.20%', 1)
 ON DUPLICATE KEY UPDATE `rate` = VALUES(`rate`);
 
 -- 5. Cards for Demo User
@@ -111,3 +112,9 @@ INSERT INTO `notifications` (
 ('notif_02', 1, 'transfer', 'Payment Received', 'Salary transfer from TechCorp was settled into your USD wallet.', 'ArrowDownLeft', 0),
 ('notif_03', 1, 'card', 'Card Payment Approved', '$129.00 spent at Apple Store Regent St with Virtual Visa ••4892.', 'CreditCard', 1),
 ('notif_04', 1, 'account', 'Exchange Rate Watch', 'EUR/USD rose 0.15% to 1.0824 in today’s financial session.', 'Repeat', 1);
+
+-- 9. Crypto holdings for the demo user (0.125 BTC, 0.85 ETH)
+INSERT INTO `crypto_holdings` (`user_id`, `asset`, `name`, `units`) VALUES
+(1, 'BTC', 'Bitcoin', 12500000),
+(1, 'ETH', 'Ethereum', 85000000)
+ON DUPLICATE KEY UPDATE `units` = VALUES(`units`);

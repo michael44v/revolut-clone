@@ -1,9 +1,9 @@
 import { apiRequest } from './api';
-import { financialStore } from './financialStore';
+import { financialStore, EXCHANGE_RATES_TO_USD } from './financialStore';
 
 /**
- * Secondary services: cards, notifications, analytics, rates
- * Connects to PHP backend:
+ * Cards, notifications, analytics and rates.
+ *
  * GET  /api/v1/cards
  * POST /api/v1/cards/update_status
  * GET  /api/v1/notifications
@@ -12,28 +12,125 @@ import { financialStore } from './financialStore';
  * GET  /api/v1/exchange/rates
  */
 
+const CATEGORY_COLORS = ['#635BFF', '#F59E0B', '#0EA5E9', '#10B981', '#EC4899'];
 
-export const cardService = {
-  async getCards() {
-  const res = await apiRequest('/cards');
+function round2(value) {
+  return Math.round(value * 100) / 100;
+}
 
-  if (!res?.success) {
-    throw new Error(res?.message || 'Failed to fetch cards');
+function toUsd(amount, currency) {
+  const rate = EXCHANGE_RATES_TO_USD[currency] || 1;
+  return Math.abs(Number(amount) || 0) * rate;
+}
+
+function dayKey(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/**
+ * Month-to-date analytics from the local ledger. Used when the backend does not
+ * (yet) return ledger-derived figures, so the dashboard never shows sample data.
+ */
+function summarizeLedger() {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const transactions = (financialStore.getTransactions(500) || []).filter(
+    (tx) => tx.status === 'completed'
+  );
+
+  let totalSpent = 0;
+  let totalIncome = 0;
+  const categoryTotals = {};
+
+  for (const tx of transactions) {
+    const date = new Date(tx.timestamp);
+    if (Number.isNaN(date.getTime()) || date < monthStart || date > now) continue;
+
+    const amount = Number(tx.amount) || 0;
+    if (amount < 0) {
+      const usd = toUsd(amount, tx.currency);
+      totalSpent += usd;
+      const category = tx.category || 'General';
+      categoryTotals[category] = (categoryTotals[category] || 0) + usd;
+    } else if (amount > 0) {
+      totalIncome += toUsd(amount, tx.currency);
+    }
   }
 
-  const cardList = Array.isArray(res.data)
-    ? res.data
-    : res.data?.cards;
+  const categories = Object.entries(categoryTotals)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([name, amount], index) => ({
+      name,
+      amount: round2(amount),
+      percentage: totalSpent > 0 ? Math.round((amount / totalSpent) * 100) : 0,
+      color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+    }));
 
-  if (!Array.isArray(cardList)) {
-    throw new Error('Invalid cards response from backend');
+  const trend = [];
+  const trendIndex = {};
+  for (let i = 6; i >= 0; i -= 1) {
+    const date = new Date(now);
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - i);
+
+    const key = dayKey(date);
+    trendIndex[key] = trend.length;
+    trend.push({
+      day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+      date: key,
+      amount: 0,
+    });
+  }
+
+  for (const tx of transactions) {
+    if ((Number(tx.amount) || 0) >= 0) continue;
+    const date = new Date(tx.timestamp);
+    if (Number.isNaN(date.getTime())) continue;
+
+    const index = trendIndex[dayKey(date)];
+    if (index === undefined) continue;
+    trend[index].amount += toUsd(tx.amount, tx.currency);
   }
 
   return {
-    ...res,
-    data: cardList,
+    totalSpent: round2(totalSpent),
+    totalIncome: round2(totalIncome),
+    currency: 'USD',
+    symbol: '$',
+    categories,
+    weeklyTrends: trend.map((entry) => ({ ...entry, amount: round2(entry.amount) })),
+    computedFromLedger: true,
+    asOf: new Date().toISOString(),
   };
-},
+}
+
+export const cardService = {
+  async getCards() {
+    const res = await apiRequest('/cards');
+
+    if (!res?.success) {
+      throw new Error(res?.message || 'Failed to fetch cards');
+    }
+
+    const cardList = Array.isArray(res.data)
+      ? res.data
+      : Array.isArray(res.data?.cards)
+        ? res.data.cards
+        : null;
+
+    if (!cardList) {
+      throw new Error('Invalid cards response from backend');
+    }
+
+    return {
+      ...res,
+      data: cardList,
+    };
+  },
 
   async toggleFreeze(cardId) {
     try {
@@ -61,7 +158,6 @@ export const cardService = {
     };
   },
 };
-
 
 export const notificationService = {
   async getNotifications() {
@@ -133,49 +229,16 @@ export const savingsService = {
 export const analyticsService = {
   async getMonthlySummary() {
     const res = await apiRequest('/analytics/dashboard');
-    if (res && res.success && res.data) {
+
+    // Trust the backend only when it declares the figures come from the ledger.
+    if (res?.success && res.data?.computedFromLedger === true) {
       return res;
     }
 
-    const txs = financialStore.getTransactions(100);
-    let calculatedSpent = 0;
-    let calculatedIncome = 0;
-
-    txs.forEach((t) => {
-      if (t.status === 'completed') {
-        if (t.amount < 0) {
-          calculatedSpent += Math.abs(t.amount);
-        } else {
-          calculatedIncome += t.amount;
-        }
-      }
-    });
-
     return {
       success: true,
-      message: 'Analytics summary retrieved',
-      data: {
-        totalSpent: Math.round(calculatedSpent * 100) / 100,
-        totalIncome: Math.round(calculatedIncome * 100) / 100,
-        currency: 'USD',
-        symbol: '$',
-        categories: [
-          { name: 'Shopping', amount: 1140, percentage: 38, color: '#635BFF' },
-          { name: 'Food & Dining', amount: 620, percentage: 21, color: '#F59E0B' },
-          { name: 'Bills & Utilities', amount: 510, percentage: 17, color: '#0EA5E9' },
-          { name: 'Transfers', amount: 450, percentage: 15, color: '#10B981' },
-          { name: 'Entertainment', amount: 270, percentage: 9, color: '#EC4899' },
-        ],
-        weeklyTrends: [
-          { day: 'Mon', amount: 45 },
-          { day: 'Tue', amount: 120 },
-          { day: 'Wed', amount: 80 },
-          { day: 'Thu', amount: 210 },
-          { day: 'Fri', amount: 340 },
-          { day: 'Sat', amount: 190 },
-          { day: 'Sun', amount: 95 },
-        ],
-      },
+      message: 'Analytics computed from the transaction ledger',
+      data: summarizeLedger(),
     };
   },
 };
@@ -183,9 +246,12 @@ export const analyticsService = {
 export const exchangeRateService = {
   async getLiveRates() {
     const res = await apiRequest('/exchange/rates');
-    if (res && res.success && res.data) {
-      return res;
+    const rates = Array.isArray(res?.data) ? res.data : res?.data?.rates;
+
+    if (res?.success && Array.isArray(rates)) {
+      return { ...res, data: rates };
     }
+
     return {
       success: true,
       message: 'Simulated rates retrieved',

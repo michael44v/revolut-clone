@@ -1,16 +1,20 @@
 import { storage } from '../utils/storage';
 
 /**
- * Centralized API client.
- * Connects to procedural PHP REST API with automatic Bearer token injection,
- * JSON envelopes, and seamless mock fallback mode.
+ * Centralized API client for the procedural PHP backend.
+ *
+ * Base URL resolution (first match wins):
+ *   1. `EXPO_PUBLIC_API_URL` inlined at build time
+ *   2. The default deployment below
+ *
+ * Requests are sent WITHOUT a `.php` suffix. `backend/index.php` resolves
+ * `/api/v1/<route>` whether Apache rewrites it (`.htaccess`) or the PHP
+ * built-in server routes it, and it also tolerates legacy `.php` requests.
  */
 
-export const API_BASE_URL = 'https://bluevult.com/revolut_api/backend/api/v1';
+const DEFAULT_API_BASE_URL = 'https://bluevult.com/revolut_api/backend/api/v1';
 
-
-// Toggle to force mock mode if backend is offline or during testing
-export const USE_MOCK_FALLBACK = false;
+export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
 
 const AUTH_TOKEN_KEY = 'app_auth_jwt_token';
 
@@ -36,20 +40,14 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
 
   let cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
 
-  // If remote server requires .php suffixes (e.g. Apache without rewrite), support automatic suffix
-  if (API_BASE_URL.includes('.php') || API_BASE_URL.includes('bluevult.com')) {
-    if (!cleanEndpoint.endsWith('.php') && !cleanEndpoint.includes('?')) {
-      cleanEndpoint += '.php';
-    } else if (cleanEndpoint.includes('?') && !cleanEndpoint.includes('.php?')) {
-      cleanEndpoint = cleanEndpoint.replace('?', '.php?');
-    }
-  }
+  // Defensive: the router accepts both styles, but always ask for the clean path.
+  cleanEndpoint = cleanEndpoint.replace(/\.php(?=$|\?)/, '');
 
   const fullUrl = `${API_BASE_URL}${cleanEndpoint}`;
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     const response = await fetch(fullUrl, {
       method,

@@ -3,6 +3,7 @@
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `crypto_holdings`;
 DROP TABLE IF EXISTS `user_settings`;
 DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `cards`;
@@ -99,7 +100,8 @@ CREATE TABLE `transactions` (
   FOREIGN KEY (`wallet_id`) REFERENCES `wallets` (`id`) ON DELETE SET NULL,
   INDEX `idx_transactions_user` (`user_id`),
   INDEX `idx_transactions_wallet` (`wallet_id`),
-  INDEX `idx_transactions_created` (`created_at`)
+  INDEX `idx_transactions_created` (`created_at`),
+  INDEX `idx_transactions_counterparty` (`counterparty_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 5. Double-entry ledger entries table
@@ -200,4 +202,18 @@ CREATE TABLE `user_settings` (
   `hide_balances_default` TINYINT(1) DEFAULT 0,
   `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 11. Crypto holdings (asset quantities in 1e-8 units)
+CREATE TABLE `crypto_holdings` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `user_id` INT UNSIGNED NOT NULL,
+  `asset` VARCHAR(8) NOT NULL,
+  `name` VARCHAR(50) NOT NULL,
+  `units` BIGINT NOT NULL DEFAULT 0,
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY `uk_crypto_user_asset` (`user_id`, `asset`),
+  FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  INDEX `idx_crypto_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

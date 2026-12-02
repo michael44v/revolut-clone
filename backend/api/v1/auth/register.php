@@ -12,6 +12,7 @@ require_once __DIR__ . '/../../../includes/validation.php';
 require_once __DIR__ . '/../../../includes/security.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/wallet_functions.php';
+require_once __DIR__ . '/../../../includes/crypto_functions.php';
 
 enforce_rate_limit('register', 10, 60);
 
@@ -64,6 +65,9 @@ try {
 
     // Initialize starter wallets ($100 USD, £50 GBP, €50 EUR, ₦50,000 NGN)
     initialize_user_starter_wallets($userId);
+
+    // Initialize starter crypto holdings (0.005 BTC, 0.05 ETH)
+    initialize_user_starter_crypto($userId);
 
     // Initial welcome notification
     create_notification($userId, 'security', 'Welcome to Revolut Simulation', 'Your account has been registered with isolated starter balances.', 'Shield');

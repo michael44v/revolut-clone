@@ -7,6 +7,11 @@ export default function SpendingAnalyticsCard({ analytics }) {
 
   if (!analytics) return null;
 
+  const totalSpent = Number(analytics.totalSpent) || 0;
+  const symbol = analytics.symbol || '$';
+  const categories = Array.isArray(analytics.categories) ? analytics.categories : [];
+  const hasSpending = totalSpent > 0 && categories.length > 0;
+
   return (
     <View style={styles.container}>
       <Text style={[styles.sectionTitle, { color: colors.text }]}>Monthly Spending</Text>
@@ -16,53 +21,63 @@ export default function SpendingAnalyticsCard({ analytics }) {
           <View>
             <Text style={[styles.label, { color: colors.textSecondary }]}>Total Spent this Month</Text>
             <Text style={[styles.amount, { color: colors.text }]}>
-              {analytics.symbol}
-              {analytics.totalSpent.toLocaleString(undefined, {
+              {symbol}
+              {totalSpent.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}
             </Text>
           </View>
           <View style={[styles.limitBadge, { backgroundColor: colors.primaryLight }]}>
-            <Text style={[styles.limitText, { color: colors.primary }]}>Budget on track</Text>
+            <Text style={[styles.limitText, { color: colors.primary }]}>
+              {hasSpending ? 'Budget on track' : 'No spending yet'}
+            </Text>
           </View>
         </View>
 
-        {/* Progress bar split by categories */}
-        <View style={styles.progressBarWrapper}>
-          {analytics.categories.map((cat, i) => (
-            <View
-              key={cat.name}
-              style={[
-                styles.progressSegment,
-                {
-                  flex: cat.percentage,
-                  backgroundColor: cat.color,
-                  borderTopLeftRadius: i === 0 ? 6 : 0,
-                  borderBottomLeftRadius: i === 0 ? 6 : 0,
-                  borderTopRightRadius: i === analytics.categories.length - 1 ? 6 : 0,
-                  borderBottomRightRadius: i === analytics.categories.length - 1 ? 6 : 0,
-                },
-              ]}
-            />
-          ))}
-        </View>
-
-        {/* Category list */}
-        <View style={styles.categoryList}>
-          {analytics.categories.slice(0, 3).map((cat) => (
-            <View key={cat.name} style={styles.categoryRow}>
-              <View style={styles.categoryNameCol}>
-                <View style={[styles.colorDot, { backgroundColor: cat.color }]} />
-                <Text style={[styles.categoryName, { color: colors.text }]}>{cat.name}</Text>
-              </View>
-              <Text style={[styles.categoryAmount, { color: colors.textSecondary }]}>
-                {analytics.symbol}
-                {cat.amount} ({cat.percentage}%)
-              </Text>
+        {hasSpending ? (
+          <>
+            {/* Progress bar split by categories */}
+            <View style={styles.progressBarWrapper}>
+              {categories.map((cat, i) => (
+                <View
+                  key={cat.name}
+                  style={[
+                    styles.progressSegment,
+                    {
+                      flex: cat.percentage,
+                      backgroundColor: cat.color,
+                      borderTopLeftRadius: i === 0 ? 6 : 0,
+                      borderBottomLeftRadius: i === 0 ? 6 : 0,
+                      borderTopRightRadius: i === categories.length - 1 ? 6 : 0,
+                      borderBottomRightRadius: i === categories.length - 1 ? 6 : 0,
+                    },
+                  ]}
+                />
+              ))}
             </View>
-          ))}
-        </View>
+
+            {/* Category list */}
+            <View style={styles.categoryList}>
+              {categories.slice(0, 3).map((cat) => (
+                <View key={cat.name} style={styles.categoryRow}>
+                  <View style={styles.categoryNameCol}>
+                    <View style={[styles.colorDot, { backgroundColor: cat.color }]} />
+                    <Text style={[styles.categoryName, { color: colors.text }]}>{cat.name}</Text>
+                  </View>
+                  <Text style={[styles.categoryAmount, { color: colors.textSecondary }]}>
+                    {symbol}
+                    {Number(cat.amount).toFixed(2)} ({cat.percentage}%)
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : (
+          <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+            Completed purchases and transfers will show up here as soon as they settle.
+          </Text>
+        )}
       </View>
     </View>
   );
@@ -113,6 +128,10 @@ const styles = StyleSheet.create({
   limitText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  emptyText: {
+    fontSize: 13,
+    lineHeight: 19,
   },
   progressBarWrapper: {
     height: 10,

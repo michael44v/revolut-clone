@@ -1,23 +1,40 @@
 <?php
 /**
  * Main API Entry Point & Router for Local Built-in Server or Shared Hosting
+ *
+ * Handles both:
+ *   https://host/api/v1/cards                  (domain root)
+ *   https://host/revolut_api/backend/api/v1/cards  (subdirectory deployment)
+ * and tolerates legacy `.php` request suffixes.
  */
 
 require_once __DIR__ . '/config/cors.php';
 handle_cors();
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$uri = rawurldecode(is_string($uri) ? $uri : '/');
 
-// If request points directly to a real php file, let PHP handle it
-$filePath = __DIR__ . $uri;
-if ($uri !== '/' && file_exists($filePath) && !is_dir($filePath) && str_ends_with($filePath, '.php')) {
-    require $filePath;
+if (str_contains($uri, '..')) {
+    http_response_code(404);
     exit;
 }
 
-// Clean up base path
-$route = preg_replace('#^/api/v1/#', '', $uri);
-$route = trim($route, '/');
+// Directory the API is served from, e.g. "/revolut_api/backend" or "" at the root.
+$scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+$path = $uri;
+if ($scriptDir !== '' && $scriptDir !== '/' && str_starts_with($path, $scriptDir)) {
+    $path = substr($path, strlen($scriptDir));
+}
+if ($path === '') {
+    $path = '/';
+}
+
+// Normalize "/api/v1/cards.php" to "/api/v1/cards".
+if (preg_match('#^/api/v1/(.+)\.php$#', $path, $matches)) {
+    $path = '/api/v1/' . $matches[1];
+}
+
+$route = trim((string) preg_replace('#^/api/v1#', '', $path), '/');
 
 $routeMap = [
     'auth/register' => 'api/v1/auth/register.php',
@@ -35,8 +52,11 @@ $routeMap = [
     'transfers/send' => 'api/v1/transfers/send.php',
     'transfers/request' => 'api/v1/transfers/request.php',
     'transfers/history' => 'api/v1/transfers/history.php',
+    'contacts' => 'api/v1/contacts/index.php',
     'exchange/rates' => 'api/v1/exchange/rates.php',
     'exchange/convert' => 'api/v1/exchange/convert.php',
+    'crypto' => 'api/v1/crypto/index.php',
+    'crypto/convert' => 'api/v1/crypto/convert.php',
     'cards' => 'api/v1/cards/index.php',
     'cards/details' => 'api/v1/cards/details.php',
     'cards/update_status' => 'api/v1/cards/update_status.php',
@@ -47,20 +67,31 @@ $routeMap = [
     'dashboard' => 'api/v1/dashboard/index.php',
 ];
 
-if (isset($routeMap[$route])) {
+if ($route !== '' && isset($routeMap[$route])) {
     require __DIR__ . '/' . $routeMap[$route];
     exit;
 }
 
-// Default root response
 header('Content-Type: application/json; charset=UTF-8');
+
+if ($route === '') {
+    echo json_encode([
+        'success' => true,
+        'message' => 'Revolut-Inspired FinTech Procedural PHP REST API v1 is active',
+        'data' => [
+            'version' => '1.1.0',
+            'status' => 'healthy',
+            'engine' => 'PHP ' . PHP_VERSION,
+            'database' => 'MySQLi (Prepared Statements)',
+            'routes' => count($routeMap),
+        ],
+    ], JSON_PRETTY_PRINT);
+    exit;
+}
+
+http_response_code(404);
 echo json_encode([
-    'success' => true,
-    'message' => 'Revolut-Inspired FinTech Procedural PHP REST API v1 is active',
-    'data' => [
-        'version' => '1.0.0',
-        'status' => 'healthy',
-        'engine' => 'PHP ' . PHP_VERSION,
-        'database' => 'MySQLi (Prepared Statements)'
-    ]
+    'success' => false,
+    'message' => "Unknown API route: {$route}",
+    'data' => null,
 ], JSON_PRETTY_PRINT);
