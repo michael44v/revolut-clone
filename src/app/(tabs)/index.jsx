@@ -164,12 +164,13 @@ if (txRes.success) {
     await loadData(true);
   };
 
-  const handleTransfer = async ({ recipientName, amount, currency, reference }) => {
+  const handleTransfer = async ({ recipientName, amount, currency, reference, totpCode }) => {
     const res = await transactionService.createSimulatedTransfer({
       recipientName,
       amount,
       currency,
       reference,
+      totpCode,
     });
     await loadData(true);
     return res;

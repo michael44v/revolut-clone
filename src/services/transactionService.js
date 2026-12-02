@@ -76,10 +76,13 @@ export const transactionService = {
     amount,
     currency,
     reference,
+    totpCode,
   }) {
+    const body = { recipientName, amount, currency, reference };
+    if (totpCode) body.totpCode = totpCode;
     const res = await apiRequest('/transfers/send', {
       method: 'POST',
-      body: { recipientName, amount, currency, reference },
+      body,
     });
 
     if (res?.success && res?.data) {

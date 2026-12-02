@@ -46,6 +46,21 @@ if (!$isValidPassword) {
     json_error('Invalid email or password credentials', 401);
 }
 
+// Optional 2FA (Google Authenticator): enforced when enabled.
+// Require a valid TOTP code before issuing a session.
+require_once __DIR__ . '/../../../includes/auth.php';
+if (user_2fa_enabled((int) $user['id'])) {
+    $totpCode = trim($input['totpCode'] ?? ($input['code'] ?? ''));
+    if ($totpCode === '') {
+        json_error('2FA code required', 401, ['requires2fa' => true]);
+    }
+    if (!verify_user_totp_code((int) $user['id'], $totpCode)) {
+        json_error('Invalid 2FA code', 401, ['requires2fa' => true]);
+    }
+}
+
+update_last_auth_at((int) $user['id']);
+
 $session = create_user_session((int) $user['id']);
 
 $userData = [

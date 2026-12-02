@@ -23,6 +23,8 @@ export default function LoginScreen() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [requires2fa, setRequires2fa] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -31,12 +33,19 @@ export default function LoginScreen() {
       setError('Please provide email and password');
       return;
     }
+    if (requires2fa && !totpCode) {
+      setError('Please enter your 2FA code');
+      return;
+    }
     setError('');
     setLoading(true);
-    const res = await login(email, password);
+    const res = await login(email, password, requires2fa ? totpCode : '');
     setLoading(false);
     if (res.success) {
       router.replace('/(tabs)');
+    } else if (res.requires2fa) {
+      setRequires2fa(true);
+      setError(res.message || 'Enter your 2FA code to continue');
     } else {
       setError(res.message);
     }
@@ -114,6 +123,31 @@ export default function LoginScreen() {
                 />
               </View>
             </View>
+
+            {requires2fa ? (
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.textSecondary }]}>
+                  2FA Code (Google Authenticator)
+                </Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <Lock size={18} color={colors.textSecondary} style={{ marginRight: 10 }} />
+                  <TextInput
+                    style={[styles.input, { color: colors.text }]}
+                    placeholder="123456"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="number-pad"
+                    value={totpCode}
+                    onChangeText={setTotpCode}
+                    maxLength={6}
+                  />
+                </View>
+              </View>
+            ) : null}
 
             <TouchableOpacity
               style={[styles.submitButton, { backgroundColor: colors.primary }]}

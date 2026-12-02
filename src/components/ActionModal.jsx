@@ -32,6 +32,8 @@ export default function ActionModal({
   const [reference, setReference] = useState('');
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [requires2fa, setRequires2fa] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
 
   const resetFields = () => {
     setAmount('');
@@ -39,6 +41,8 @@ export default function ActionModal({
     setReference('');
     setStatusMessage('');
     setLoading(false);
+    setRequires2fa(false);
+    setTotpCode('');
   };
 
   const handleModalClose = () => {
@@ -57,16 +61,27 @@ export default function ActionModal({
 
   const handleTransferSubmit = async () => {
     if (!amount || !recipient || Number(amount) <= 0) return;
+    if (requires2fa && !totpCode) {
+      setStatusMessage('Please enter your 2FA code');
+      return;
+    }
     setLoading(true);
     const res = await onSubmitTransfer({
       recipientName: recipient,
       amount: Number(amount),
       currency: selectedCurrency,
       reference,
+      totpCode: requires2fa ? totpCode : '',
     });
     setLoading(false);
     if (res && res.success === false) {
-      setStatusMessage(res.message);
+      const is2fa = Boolean(res?.requires2fa || res?.data?.requires2fa);
+      if (is2fa) {
+        setRequires2fa(true);
+        setStatusMessage(res.message || '2FA code required');
+      } else {
+        setStatusMessage(res.message);
+      }
     } else {
       setStatusMessage(`Transferred ${selectedCurrency} ${Number(amount).toFixed(2)} to ${recipient}`);
       setTimeout(handleModalClose, 1200);
@@ -279,6 +294,24 @@ export default function ActionModal({
                   value={reference}
                   onChangeText={setReference}
                 />
+
+                {requires2fa ? (
+                  <View style={{ marginTop: 12 }}>
+                    <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>2FA Code (Google Authenticator)</Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
+                      ]}
+                      placeholder="123456"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="number-pad"
+                      value={totpCode}
+                      onChangeText={setTotpCode}
+                      maxLength={6}
+                    />
+                  </View>
+                ) : null}
 
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: colors.primary }]}

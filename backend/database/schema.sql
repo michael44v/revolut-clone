@@ -30,6 +30,7 @@ CREATE TABLE `users` (
   `kyc_status` ENUM('unverified', 'pending', 'verified', 'rejected') DEFAULT 'verified',
   `tier` VARCHAR(50) DEFAULT 'Standard',
   `is_demo` TINYINT(1) DEFAULT 0,
+  `last_auth_at` DATETIME NULL,
   `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX `idx_users_email` (`email`),

@@ -11,10 +11,12 @@ import { financialStore } from './financialStore';
  */
 
 export const authService = {
-  async login(email, password) {
+  async login(email, password, totpCode = '') {
+    const body = { email, password };
+    if (totpCode) body.totpCode = totpCode;
     const res = await apiRequest('/auth/login', {
       method: 'POST',
-      body: { email, password },
+      body,
     });
 
     if (res && res.success && res.data) {

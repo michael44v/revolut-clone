@@ -26,6 +26,19 @@ if (!$recipient || !$amount || !validate_supported_currency($currency)) {
 
 $amountMinor = amount_to_minor($amount);
 
+// Optional 2FA gating: when enabled and the session is older than 10 minutes,
+// require and verify a TOTP code before executing the transfer.
+if (user_requires_2fa((int) $user['id'])) {
+    $totpCode = trim($input['totpCode'] ?? ($input['code'] ?? ''));
+    if ($totpCode === '') {
+        json_error('2FA code required', 401, ['requires2fa' => true]);
+    }
+    if (!verify_user_totp_code((int) $user['id'], $totpCode)) {
+        json_error('Invalid 2FA code', 401, ['requires2fa' => true]);
+    }
+    update_last_auth_at((int) $user['id']);
+}
+
 try {
     $res = transfer_send((int) $user['id'], $recipient, $amountMinor, $currency, $reference, $idempotencyKey);
     json_success('Transfer executed successfully', [

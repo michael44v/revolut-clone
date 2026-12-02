@@ -43,17 +43,18 @@ export const AuthProvider = ({ children }) => {
     restoreSession();
   }, []);
 
-  const login = async (email, password) => {
-    const response = await authService.login(email, password);
+  const login = async (email, password, totpCode = '') => {
+    const response = await authService.login(email, password, totpCode);
     if (response.success && response.data) {
       const { user: userData, token } = response.data;
       setUser(userData);
       setIsDemoUser(false);
       await storage.setItem(AUTH_TOKEN_KEY, token);
       await storage.setItem(AUTH_USER_KEY, JSON.stringify(userData));
-      return { success: true };
+      return { success: true, requires2fa: false };
     }
-    return { success: false, message: response.message || 'Login failed' };
+    const requires2fa = Boolean(response?.data?.requires2fa);
+    return { success: false, message: response?.message || 'Login failed', requires2fa };
   };
 
   const loginAsDemo = async () => {

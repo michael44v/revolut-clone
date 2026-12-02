@@ -7,6 +7,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/jwt.php';
 require_once __DIR__ . '/response.php';
+require_once __DIR__ . '/totp_functions.php';
 
 function get_auth_bearer_token(): ?string {
     $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
@@ -83,4 +84,58 @@ function revoke_user_sessions(int $userId): void {
     $stmt->bind_param("i", $userId);
     $stmt->execute();
     $stmt->close();
+}
+
+function user_2fa_enabled(int $userId): bool {
+    $conn = get_db_connection();
+    $stmt = $conn->prepare("SELECT enabled FROM user_2fa WHERE user_id = ? LIMIT 1");
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return (bool) ($row['enabled'] ?? 0);
+}
+
+function user_2fa_secret(int $userId): ?string {
+    $conn = get_db_connection();
+    $stmt = $conn->prepare("SELECT secret FROM user_2fa WHERE user_id = ? AND enabled = 1 LIMIT 1");
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row['secret'] ?? null;
+}
+
+function verify_user_totp_code(int $userId, string $code): bool {
+    $secret = user_2fa_secret($userId);
+    if (!$secret) return false;
+    if (!function_exists('totp_verify')) {
+        require_once __DIR__ . '/totp_functions.php';
+    }
+    return totp_verify($secret, $code);
+}
+
+function user_last_auth_at(int $userId): ?string {
+    $conn = get_db_connection();
+    $stmt = $conn->prepare("SELECT last_auth_at FROM users WHERE id = ? LIMIT 1");
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row['last_auth_at'] ?? null;
+}
+
+function update_last_auth_at(int $userId): void {
+    $conn = get_db_connection();
+    $stmt = $conn->prepare("UPDATE users SET last_auth_at = NOW() WHERE id = ?");
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+    $stmt->close();
+}
+
+function user_requires_2fa(int $userId): bool {
+    if (!user_2fa_enabled($userId)) return false;
+    $last = user_last_auth_at($userId);
+    if (!$last) return true;
+    return (time() - strtotime($last)) > 600;
 }

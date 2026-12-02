@@ -217,3 +217,281 @@ function crypto_convert_to_cash(int $userId, string $asset, int $units, string $
         throw $e;
     }
 }
+
+/**
+ * Buy crypto with fiat cash.
+ *
+ * Debits the user's fiat wallet and credits the matching crypto holding,
+ * writing a balanced transaction + ledger entries.
+ */
+function crypto_buy(int $userId, string $asset, string $fromCurrency, float $fiatAmount, ?string $idempotencyKey = null): array {
+    $asset = strtoupper($asset);
+    $fromCurrency = strtoupper($fromCurrency);
+
+    if ($fiatAmount <= 0) {
+        throw new Exception('Purchase amount must be greater than zero');
+    }
+    if (!validate_supported_currency($fromCurrency)) {
+        throw new Exception('Unsupported source currency');
+    }
+
+    $rates = get_all_rates_to_usd();
+    $assetRate = (float) ($rates[$asset] ?? 0.0);
+    $sourceRate = (float) ($rates[$fromCurrency] ?? 0.0);
+
+    if ($assetRate <= 0) {
+        throw new Exception("No exchange rate available for {$asset}");
+    }
+    if ($sourceRate <= 0) {
+        throw new Exception("No exchange rate available for {$fromCurrency}");
+    }
+
+    $fiatMinor = amount_to_minor($fiatAmount);
+    $usdValue = ($fiatAmount * $sourceRate);
+    $assetAmount = $usdValue / $assetRate;
+    $units = crypto_amount_to_units($assetAmount);
+
+    if ($units <= 0) {
+        throw new Exception('Purchased amount is too small');
+    }
+
+    $conn = get_db_connection();
+    $conn->begin_transaction();
+
+    try {
+        $wallet = get_wallet_by_currency($userId, $fromCurrency);
+        if (!$wallet) {
+            throw new Exception("{$fromCurrency} wallet not found");
+        }
+
+        // Lock wallet
+        $stmtLock = $conn->prepare("SELECT balance_minor FROM wallets WHERE id = ? FOR UPDATE");
+        $stmtLock->bind_param("i", $wallet['internalId']);
+        $stmtLock->execute();
+        $lockRes = $stmtLock->get_result()->fetch_assoc();
+        $stmtLock->close();
+
+        if ((int) $lockRes['balance_minor'] < $fiatMinor) {
+            throw new Exception("Insufficient {$fromCurrency} balance");
+        }
+
+        $stmtDebit = $conn->prepare("UPDATE wallets SET balance_minor = balance_minor - ? WHERE id = ?");
+        $stmtDebit->bind_param("ii", $fiatMinor, $wallet['internalId']);
+        $stmtDebit->execute();
+        $stmtDebit->close();
+
+        // Upsert holding
+        $stmtUpsert = $conn->prepare("INSERT INTO crypto_holdings (user_id, asset, name, units) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE units = units + VALUES(units)");
+        $name = $asset === 'BTC' ? 'Bitcoin' : ($asset === 'ETH' ? 'Ethereum' : $asset);
+        $stmtUpsert->bind_param("issi", $userId, $asset, $name, $units);
+        $stmtUpsert->execute();
+        $stmtUpsert->close();
+
+        $symbol = get_currency_symbol($fromCurrency);
+        $txUid = 'tx_' . time() . '_' . bin2hex(random_bytes(3));
+        $title = "Bought {$asset} with {$fromCurrency}";
+        $subtitle = number_format($assetAmount, 8) . " {$asset} ← {$symbol}" . number_format($fiatAmount, 2);
+        $category = 'Crypto';
+        $iconName = 'Coins';
+        $type = 'exchange';
+        $status = 'completed';
+        $reference = 'BUY-' . $asset . $fromCurrency . '-' . substr((string) time(), -6);
+
+        $stmtTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, idempotency_key, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmtTx->bind_param("siisssssssssis", $txUid, $userId, $wallet['internalId'], $idempotencyKey, $title, $subtitle, $category, $iconName, $type, $status, $fromCurrency, $symbol, -$fiatMinor, $reference);
+        $stmtTx->execute();
+        $txId = $stmtTx->insert_id;
+        $stmtTx->close();
+
+        $descDebit = "Crypto buy debit: {$fromCurrency} " . number_format($fiatAmount, 2);
+        $stmtDebitLedger = $conn->prepare("INSERT INTO ledger_entries (transaction_id, wallet_id, entry_type, amount_minor, currency, description) VALUES (?, ?, 'debit', ?, ?, ?)");
+        $stmtDebitLedger->bind_param("iiiss", $txId, $wallet['internalId'], $fiatMinor, $fromCurrency, $descDebit);
+        $stmtDebitLedger->execute();
+        $stmtDebitLedger->close();
+
+        $descCredit = "Crypto buy credit: {$asset} " . number_format($assetAmount, 8);
+        $stmtCreditLedger = $conn->prepare("INSERT INTO ledger_entries (transaction_id, wallet_id, entry_type, amount_minor, currency, description) VALUES (?, NULL, 'credit', ?, ?, ?)");
+        $stmtCreditLedger->bind_param("iiss", $txId, $units, $asset, $descCredit);
+        $stmtCreditLedger->execute();
+        $stmtCreditLedger->close();
+
+        $conn->commit();
+
+        create_notification(
+            $userId,
+            'account',
+            'Crypto Purchased',
+            "Bought " . number_format($assetAmount, 8) . " {$asset} for {$symbol}" . number_format($fiatAmount, 2) . " {$fromCurrency}.",
+            'Coins'
+        );
+
+        return [
+            'purchase' => [
+                'asset' => $asset,
+                'assetAmount' => $assetAmount,
+                'units' => $units,
+                'rateUsd' => $assetRate,
+                'fromCurrency' => $fromCurrency,
+                'fiatAmount' => $fiatAmount,
+                'fiatMinor' => $fiatMinor,
+            ],
+            'wallet' => get_wallet_by_currency($userId, $fromCurrency),
+            'transaction_uid' => $txUid,
+        ];
+    } catch (Exception $e) {
+        $conn->rollback();
+        throw $e;
+    }
+}
+
+/**
+ * Send crypto to another user (by revtag) or to an external address.
+ */
+function crypto_send(int $userId, string $asset, int $units, string $destinationType, string $destination, ?string $idempotencyKey = null): array {
+    $asset = strtoupper($asset);
+    $destinationType = strtolower($destinationType);
+
+    if ($units <= 0) {
+        throw new Exception('Crypto amount must be greater than zero');
+    }
+    if (!in_array($destinationType, ['tag', 'address'], true)) {
+        throw new Exception('Invalid destination type');
+    }
+    $destination = trim($destination);
+    if ($destination === '') {
+        throw new Exception('Destination is required');
+    }
+
+    $conn = get_db_connection();
+    $conn->begin_transaction();
+
+    try {
+        $stmtHolding = $conn->prepare("SELECT id, units FROM crypto_holdings WHERE user_id = ? AND asset = ? LIMIT 1 FOR UPDATE");
+        $stmtHolding->bind_param("is", $userId, $asset);
+        $stmtHolding->execute();
+        $holding = $stmtHolding->get_result()->fetch_assoc();
+        $stmtHolding->close();
+
+        if (!$holding) {
+            throw new Exception("No {$asset} holding found");
+        }
+        if ((int) $holding['units'] < $units) {
+            throw new Exception("Insufficient {$asset} balance");
+        }
+
+        $stmtDeduct = $conn->prepare("UPDATE crypto_holdings SET units = units - ? WHERE id = ?");
+        $stmtDeduct->bind_param("ii", $units, $holding['id']);
+        $stmtDeduct->execute();
+        $stmtDeduct->close();
+
+        $assetAmount = crypto_units_to_amount($units);
+        $txUid = 'tx_' . time() . '_' . bin2hex(random_bytes(3));
+        $title = "Sent {$asset}";
+        $subtitle = number_format($assetAmount, 8) . " {$asset} → " . $destination;
+        $category = 'Crypto';
+        $iconName = 'Send';
+        $type = 'transfer';
+        $status = 'completed';
+        $reference = 'SND-' . $asset . '-' . substr((string) time(), -6);
+
+        $recipientUserId = null;
+        if ($destinationType === 'tag') {
+            $stmtUser = $conn->prepare("SELECT id FROM users WHERE revtag = ? LIMIT 1");
+            $stmtUser->bind_param("s", $destination);
+            $stmtUser->execute();
+            $recipient = $stmtUser->get_result()->fetch_assoc();
+            $stmtUser->close();
+            if (!$recipient) {
+                throw new Exception('Recipient tag not found');
+            }
+            $recipientUserId = (int) $recipient['id'];
+            if ($recipientUserId === $userId) {
+                throw new Exception('Cannot send to yourself');
+            }
+
+            // Credit recipient holding
+            $stmtUpsert = $conn->prepare("INSERT INTO crypto_holdings (user_id, asset, name, units) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE units = units + VALUES(units)");
+            $name = $asset === 'BTC' ? 'Bitcoin' : ($asset === 'ETH' ? 'Ethereum' : $asset);
+            $stmtUpsert->bind_param("issi", $recipientUserId, $asset, $name, $units);
+            $stmtUpsert->execute();
+            $stmtUpsert->close();
+        }
+
+        // Use a null wallet (crypto asset) for sender ledger debit
+        $stmtTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, idempotency_key, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        // amount_minor stored as units (integer) for crypto ledger consistency
+        $stmtTx->bind_param("siisssssssssiss", $txUid, $userId, $idempotencyKey, $title, $subtitle, $category, $iconName, $type, $status, $asset, $asset, $units, $reference, $destination);
+        $stmtTx->execute();
+        $txId = $stmtTx->insert_id;
+        $stmtTx->close();
+
+        $descDebit = "Crypto send debit: {$asset} " . number_format($assetAmount, 8);
+        $stmtDebitLedger = $conn->prepare("INSERT INTO ledger_entries (transaction_id, wallet_id, entry_type, amount_minor, currency, description) VALUES (?, NULL, 'debit', ?, ?, ?)");
+        $stmtDebitLedger->bind_param("iiss", $txId, $units, $asset, $descDebit);
+        $stmtDebitLedger->execute();
+        $stmtDebitLedger->close();
+
+        if ($recipientUserId !== null) {
+            $recipientTxUid = 'tx_' . time() . '_' . bin2hex(random_bytes(3));
+            $rTitle = "Received {$asset}";
+            $rSubtitle = number_format($assetAmount, 8) . " {$asset} ← " . ($destinationType === 'tag' ? $destination : 'external');
+            $stmtRTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmtRTx->bind_param("sisssssssssiss", $recipientTxUid, $recipientUserId, $rTitle, $rSubtitle, $category, $iconName, 'credit', $status, $asset, $asset, $units, $reference, $destination);
+            $stmtRTx->execute();
+            $recipientTxId = $stmtRTx->insert_id;
+            $stmtRTx->close();
+
+            $descCredit = "Crypto receive credit: {$asset} " . number_format($assetAmount, 8);
+            $stmtCreditLedger = $conn->prepare("INSERT INTO ledger_entries (transaction_id, wallet_id, entry_type, amount_minor, currency, description) VALUES (?, NULL, 'credit', ?, ?, ?)");
+            $stmtCreditLedger->bind_param("iiss", $recipientTxId, $units, $asset, $descCredit);
+            $stmtCreditLedger->execute();
+            $stmtCreditLedger->close();
+        }
+
+        $conn->commit();
+
+        create_notification(
+            $userId,
+            'transfer',
+            'Crypto Sent',
+            "Sent " . number_format($assetAmount, 8) . " {$asset} to {$destination}.",
+            'Send'
+        );
+        if ($recipientUserId !== null) {
+            create_notification(
+                $recipientUserId,
+                'transfer',
+                'Crypto Received',
+                "Received " . number_format($assetAmount, 8) . " {$asset}.",
+                'ArrowDownLeft'
+            );
+        }
+
+        return [
+            'send' => [
+                'asset' => $asset,
+                'amount' => $assetAmount,
+                'units' => $units,
+                'destinationType' => $destinationType,
+                'destination' => $destination,
+                'recipientUserId' => $recipientUserId,
+            ],
+            'transaction_uid' => $txUid,
+        ];
+    } catch (Exception $e) {
+        $conn->rollback();
+        throw $e;
+    }
+}
+
+function get_user_by_revtag(string $tag): ?array {
+    $conn = get_db_connection();
+    $stmt = $conn->prepare("SELECT id, user_uid, name, revtag FROM users WHERE revtag = ? LIMIT 1");
+    $stmt->bind_param("s", $tag);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $row = $res->fetch_assoc();
+    $stmt->close();
+    if (!$row) return null;
+    return $row;
+}
