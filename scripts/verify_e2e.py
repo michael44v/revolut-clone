@@ -37,8 +37,8 @@ def run_tests():
         print("✓ Demo login succeeded and Dashboard rendered.")
 
         # 4. Multi-currency Wallets
-        assert "US Dollar" in dash_text and "British Pound" in dash_text and "Euro" in dash_text and "Nigerian Naira" in dash_text
-        print("✓ Multi-currency wallets USD, GBP, EUR, NGN verified.")
+        assert "US Dollar" in dash_text and "British Pound" in dash_text and "Euro" in dash_text
+        print("✓ Multi-currency wallets USD, GBP, EUR verified.")
 
         # 5. Quick Actions Modal test (Add Money)
         print("5. Testing Quick Actions (Add Money)...")

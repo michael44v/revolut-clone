@@ -32,7 +32,7 @@ $reference = sanitize_string($input['reference'] ?? '');
 $idempotencyKey = $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ($input['idempotencyKey'] ?? null);
 
 if (!$asset || !$amount || !validate_supported_currency($toCurrency)) {
-    json_error('Valid asset, amount and target currency (USD, GBP, EUR, NGN) required', 400);
+    json_error('Valid asset, amount and target currency (USD, GBP, EUR) required', 400);
 }
 
 $units = crypto_amount_to_units($amount);

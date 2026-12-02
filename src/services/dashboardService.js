@@ -258,7 +258,6 @@ export const exchangeRateService = {
       data: [
         { pair: 'EUR/USD', rate: 1.0824, change: '+0.15%', isUp: true },
         { pair: 'GBP/USD', rate: 1.2915, change: '+0.32%', isUp: true },
-        { pair: 'USD/NGN', rate: 1485.0, change: '-0.40%', isUp: false },
         { pair: 'BTC/USD', rate: 94250.0, change: '+2.85%', isUp: true },
       ],
     };

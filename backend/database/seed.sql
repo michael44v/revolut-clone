@@ -1,7 +1,7 @@
 SET NAMES utf8mb4;
 -- Seed Data for Revolut-Inspired Fintech Backend
 -- Demo user: alex.rivera@example.com / demo123
--- Balances: USD $5,250.00 (525000), GBP £1,850.00 (185000), EUR €2,400.00 (240000), NGN ₦3,500,000.00 (350000000)
+-- Balances: USD $5,250.00 (525000), GBP £1,850.00 (185000), EUR €2,400.00 (240000)
 
 -- 1. Demo User
 INSERT INTO `users` (
@@ -39,9 +39,6 @@ INSERT INTO `wallets` (
 ),
 (
   3, 'wlt_eur_03', 1, 'EUR', 'Euro', '€', '🇪🇺', 240000, 0, '9284729104', NULL, 'LT12325000009284729104', 'REVOLT21'
-),
-(
-  4, 'wlt_ngn_04', 1, 'NGN', 'Nigerian Naira', '₦', '🇳🇬', 350000000, 0, '0129482910', NULL, 'NG02REV0129482910', 'REVONG22'
 ) ON DUPLICATE KEY UPDATE `balance_minor` = VALUES(`balance_minor`);
 
 -- 4. Exchange Rates (Fixed base rates relative to USD)
@@ -50,8 +47,6 @@ INSERT INTO `exchange_rates` (`pair`, `base_currency`, `quote_currency`, `rate`,
 ('USD/EUR', 'USD', 'EUR', 0.923873, '-0.15%', 0),
 ('GBP/USD', 'GBP', 'USD', 1.291500, '+0.32%', 1),
 ('USD/GBP', 'USD', 'GBP', 0.774293, '-0.32%', 0),
-('USD/NGN', 'USD', 'NGN', 1485.000000, '-0.40%', 0),
-('NGN/USD', 'NGN', 'USD', 0.000673, '+0.40%', 1),
 ('EUR/GBP', 'EUR', 'GBP', 0.838095, '-0.17%', 0),
 ('GBP/EUR', 'GBP', 'EUR', 1.193182, '+0.17%', 1),
 ('BTC/USD', 'BTC', 'USD', 94250.000000, '+2.85%', 1),

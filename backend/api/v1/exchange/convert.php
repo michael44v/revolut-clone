@@ -19,7 +19,7 @@ $toCurrency = strtoupper(sanitize_string($input['toCurrency'] ?? ''));
 $amount = validate_positive_amount($input['amount'] ?? 0);
 
 if (!$amount || !validate_supported_currency($fromCurrency) || !validate_supported_currency($toCurrency)) {
-    json_error('Valid positive amount and supported currencies (USD, GBP, EUR, NGN) required', 400);
+    json_error('Valid positive amount and supported currencies (USD, GBP, EUR) required', 400);
 }
 
 $amountMinor = amount_to_minor($amount);

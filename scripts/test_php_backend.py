@@ -37,13 +37,12 @@ def test_api():
     wallets_res = request("/wallets", token=token)
     assert wallets_res["success"] is True
     wallets = wallets_res["data"]["wallets"]
-    assert len(wallets) == 4
-    # Check demo balances: USD $5,250.00, GBP £1,850.00, EUR €2,400.00, NGN ₦3,500,000.00
+    assert len(wallets) == 3
+    # Check demo balances: USD $5,250.00, GBP £1,850.00, EUR €2,400.00
     w_map = {w["currency"]: w["balance"] for w in wallets}
     assert w_map["USD"] == 5250.0, f"USD balance mismatch: {w_map['USD']}"
     assert w_map["GBP"] == 1850.0, f"GBP balance mismatch: {w_map['GBP']}"
     assert w_map["EUR"] == 2400.0, f"EUR balance mismatch: {w_map['EUR']}"
-    assert w_map["NGN"] == 3500000.0, f"NGN balance mismatch: {w_map['NGN']}"
     print("✓ All 4 multi-currency balances verified in minor unit precision.")
 
     print("--- 4. Testing Simulated Add Money (Deposit) ---")
@@ -127,7 +126,6 @@ def test_api():
     assert new_w_map["USD"] == 100.0, f"Expected 100.0 USD starter, got {new_w_map['USD']}"
     assert new_w_map["GBP"] == 50.0, f"Expected 50.0 GBP starter, got {new_w_map['GBP']}"
     assert new_w_map["EUR"] == 50.0, f"Expected 50.0 EUR starter, got {new_w_map['EUR']}"
-    assert new_w_map["NGN"] == 50000.0, f"Expected 50000.0 NGN starter, got {new_w_map['NGN']}"
     print("✓ New user registered and isolated starter balances strictly verified.")
 
     print("--- 12. Testing Full Dashboard Endpoint ---")

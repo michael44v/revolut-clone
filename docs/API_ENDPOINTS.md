@@ -77,8 +77,8 @@ legacy `.php` suffix, so both `/api/v1/cards` and `/revolut_api/backend/api/v1/c
     { "asset": "BTC", "name": "Bitcoin", "units": 500000, "amount": 0.005, "rateUsd": 94250, "usdValue": 471.25 }
   ],
   "totalUsdValue": 471.25,
-  "rates": { "USD": 1, "GBP": 1.2915, "EUR": 1.0824, "NGN": 0.000673 },
-  "fiatCurrencies": ["USD", "GBP", "EUR", "NGN"]
+  "rates": { "USD": 1, "GBP": 1.2915, "EUR": 1.0824 },
+  "fiatCurrencies": ["USD", "GBP", "EUR"]
 }
 ```
 

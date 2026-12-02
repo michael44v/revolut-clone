@@ -52,7 +52,7 @@ function get_user_crypto(int $userId): array {
     $stmt->close();
 
     $fiatRates = [];
-    foreach (['USD', 'GBP', 'EUR', 'NGN'] as $currency) {
+    foreach (['USD', 'GBP', 'EUR'] as $currency) {
         $fiatRates[$currency] = (float) ($rates[$currency] ?? 1.0);
     }
 
@@ -60,7 +60,7 @@ function get_user_crypto(int $userId): array {
         'holdings' => $holdings,
         'totalUsdValue' => round($totalUsdValue, 2),
         'rates' => $fiatRates,
-        'fiatCurrencies' => ['USD', 'GBP', 'EUR', 'NGN'],
+        'fiatCurrencies' => ['USD', 'GBP', 'EUR'],
     ];
 }
 

@@ -52,20 +52,6 @@ const INITIAL_DEMO_WALLETS = [
     iban: 'LT12325000009284729104',
     bic: 'REVOLT21',
   },
-  {
-    id: 'wlt_ngn_04',
-    currency: 'NGN',
-    name: 'Nigerian Naira',
-    symbol: '₦',
-    flag: '🇳🇬',
-    balance: 3500000.0,
-    minorUnits: 350000000,
-    isPrimary: false,
-    accountNumber: '0129482910',
-    bankName: 'Simulation FinTech Bank',
-    iban: 'NG02REV0129482910',
-    bic: 'REVONG22',
-  },
 ];
 
 const INITIAL_STARTER_WALLETS = [
@@ -109,20 +95,6 @@ const INITIAL_STARTER_WALLETS = [
     accountNumber: '1029384756',
     iban: 'LT12325000001029384756',
     bic: 'REVOLT21',
-  },
-  {
-    id: 'wlt_ngn_starter',
-    currency: 'NGN',
-    name: 'Nigerian Naira',
-    symbol: '₦',
-    flag: '🇳🇬',
-    balance: 50000.0,
-    minorUnits: 5000000,
-    isPrimary: false,
-    accountNumber: '0987654321',
-    bankName: 'Simulation FinTech Bank',
-    iban: 'NG02REV0987654321',
-    bic: 'REVONG22',
   },
 ];
 
@@ -332,7 +304,6 @@ export const EXCHANGE_RATES_TO_USD = {
   USD: 1.0,
   GBP: 1.2915,
   EUR: 1.0824,
-  NGN: 0.000673, // 1 USD = ~1485 NGN
 };
 
 // Rates map for direct conversion
@@ -347,7 +318,6 @@ export function getCurrencySymbol(curr) {
   switch (curr) {
     case 'GBP': return '£';
     case 'EUR': return '€';
-    case 'NGN': return '₦';
     case 'USD':
     default: return '$';
   }

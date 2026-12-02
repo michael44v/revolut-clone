@@ -87,7 +87,7 @@ Point document root to the `backend/` directory. The included `.htaccess` file r
   - **USD:** $5,250.00 (`525000` cents)
   - **GBP:** £1,850.00 (`185000` pence)
   - **EUR:** €2,400.00 (`240000` cents)
-  - **NGN:** ₦3,500,000.00 (`350000000` kobo)
+
 
 ---
 
@@ -107,4 +107,4 @@ Verifies 12 test suites:
 - Card freeze / unfreeze status toggling
 - Notification read status update
 - Analytics income vs. spend aggregation
-- Isolated starter balances for new registrations ($100 USD, £50 GBP, €50 EUR, ₦50,000 NGN)
+- Isolated starter balances for new registrations ($100 USD, £50 GBP, €50 EUR)

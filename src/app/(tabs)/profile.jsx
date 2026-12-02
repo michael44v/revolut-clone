@@ -276,6 +276,9 @@ export default function ProfileScreen() {
         {/* Two-Factor Authentication */}
         <View style={styles.section}>
           <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>TWO-FACTOR AUTHENTICATION</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8, lineHeight: 18 }}>
+            Setup: install Google Authenticator, toggle on to generate a secret, add it to the app (scan the otpauth URL or enter the secret), then type the 6-digit code to verify and enable.
+          </Text>
           <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.menuItem}>
               <View style={styles.menuLeft}>

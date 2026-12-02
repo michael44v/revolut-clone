@@ -333,7 +333,7 @@ if (txRes.success) {
               onAddCurrency={() => {
                 Alert.alert(
                   'Add Currency Wallet',
-                  'Multi-currency accounts support USD, GBP, EUR and NGN with immediate double-entry verification.',
+                  'Multi-currency accounts support USD, GBP and EUR with immediate double-entry verification.',
                   [{ text: 'Got it' }]
                 );
               }}

@@ -97,7 +97,6 @@ function get_all_rates_to_usd(): array {
     }
     if (!isset($rates['GBP'])) $rates['GBP'] = 1.2915;
     if (!isset($rates['EUR'])) $rates['EUR'] = 1.0824;
-    if (!isset($rates['NGN'])) $rates['NGN'] = 0.000673;
     return $rates;
 }
 
@@ -107,8 +106,7 @@ function initialize_user_starter_wallets(int $userId): void {
     $starterWallets = [
         ['USD', 'US Dollar', '$', '🇺🇸', 10000, 1, '9102837461', '021000021', 'US89BANK0210000219102837461', 'REVUS33X'],
         ['GBP', 'British Pound', '£', '🇬🇧', 5000, 0, '58392019', '04-00-75', 'GB29REVO04007558392019', 'REVOGB2L'],
-        ['EUR', 'Euro', '€', '🇪🇺', 5000, 0, '1029384756', NULL, 'LT12325000001029384756', 'REVOLT21'],
-        ['NGN', 'Nigerian Naira', '₦', '🇳🇬', 5000000, 0, '0987654321', NULL, 'NG02REV0987654321', 'REVONG22']
+        ['EUR', 'Euro', '€', '🇪🇺', 5000, 0, '1029384756', NULL, 'LT12325000001029384756', 'REVOLT21']
     ];
 
     $stmt = $conn->prepare("INSERT INTO wallets (wallet_uid, user_id, currency, name, symbol, flag, balance_minor, is_primary, account_number, routing_number, iban, bic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");

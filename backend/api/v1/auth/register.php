@@ -63,7 +63,7 @@ try {
     $stmtSet->execute();
     $stmtSet->close();
 
-    // Initialize starter wallets ($100 USD, £50 GBP, €50 EUR, ₦50,000 NGN)
+    // Initialize starter wallets ($100 USD, £50 GBP, €50 EUR)
     initialize_user_starter_wallets($userId);
 
     // Initialize starter crypto holdings (0.005 BTC, 0.05 ETH)

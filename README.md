@@ -10,13 +10,13 @@ A high-performance, mobile-first fintech simulation application inspired by Revo
 - **Welcome Screen:** Full-bleed hero banner, simulated currency badges, and one-tap demo account login.
 - **Interactive Onboarding:** 3-step feature tour showcasing multi-currency freedom, virtual cards, and smart savings pockets.
 - **Dual Authentication Modes:**
-  - **Demo Account:** Instant access with predefined balances ($5,250 USD, £1,850 GBP, €2,400 EUR, ₦3,500,000 NGN).
-  - **New User Registration:** Dynamic user creation with starter balances ($100 USD, £50 GBP, €50 EUR, ₦50,000 NGN) and complete data isolation.
+  - **Demo Account:** Instant access with predefined balances ($5,250 USD, £1,850 GBP, €2,400 EUR).
+  - **New User Registration:** Dynamic user creation with starter balances ($100 USD, £50 GBP, €50 EUR) and complete data isolation.
 - **Biometric / Face ID Support:** Cross-platform biometric hardware detection and toggle using `expo-local-authentication`.
 - **Session Persistence:** Cross-platform secure session management using `expo-secure-store` on native Android/iOS and `localStorage` on web.
 
 ### 2. Multi-Currency Wallets & Home Dashboard
-- **Live Balances:** Real-time synchronized wallets for USD, GBP, EUR, and NGN with deterministic exchange rates.
+- **Live Balances:** Real-time synchronized wallets for USD, GBP and EUR with deterministic exchange rates.
 - **Privacy Mode:** One-tap balance visibility toggle (`••••••••`).
 - **Quick Action Sheet:**
   - **Add Money:** Deposits simulated funds into selected wallets and updates ledger transactions.

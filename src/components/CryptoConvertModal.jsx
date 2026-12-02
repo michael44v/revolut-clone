@@ -12,7 +12,7 @@ import {
 import { X, Coins, Check, ArrowRight, Send } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 
-const FIAT_CURRENCIES = ['USD', 'GBP', 'EUR', 'NGN'];
+const FIAT_CURRENCIES = ['USD', 'GBP', 'EUR'];
 
 export default function CryptoConvertModal({
   visible,

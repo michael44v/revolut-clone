@@ -17,7 +17,7 @@ const SLIDES = [
   {
     id: '1',
     title: 'Multi-Currency Freedom',
-    description: 'Hold USD, GBP, EUR & NGN wallets with real-time double-entry ledger verification. Convert currencies instantly at transparent market rates.',
+    description: 'Hold USD, GBP & EUR wallets with real-time double-entry ledger verification. Convert currencies instantly at transparent market rates.',
     icon: Globe,
     color: '#635BFF',
     userImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=350&q=80',
