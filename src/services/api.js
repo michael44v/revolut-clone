@@ -12,7 +12,7 @@ import { storage } from '../utils/storage';
  * built-in server routes it, and it also tolerates legacy `.php` requests.
  */
 
-const DEFAULT_API_BASE_URL = 'https://bluevult.com/revolut_api/backend/api/v1';
+const DEFAULT_API_BASE_URL = 'https://volut.online/revolut_api/backend/api/v1';
 
 export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
 
