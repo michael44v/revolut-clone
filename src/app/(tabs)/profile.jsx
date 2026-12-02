@@ -18,7 +18,7 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import { authService } from '../../services/authService';
+import { authService, normalizeAvatarUrl } from '../../services/authService';
 import { biometricsService } from '../../utils/biometrics';
 import { storage } from '../../utils/storage';
 
@@ -86,7 +86,7 @@ export default function ProfileScreen() {
         setUploadingAvatar(false);
 
         if (res.success) {
-          const newAvatar = res.data?.avatarUrl || asset.uri;
+          const newAvatar = normalizeAvatarUrl(res.data?.avatarUrl) || asset.uri;
           updateUser({ avatar: newAvatar });
           Alert.alert('Success', 'Profile picture updated successfully in the database.');
         } else {

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { storage } from '../utils/storage';
-import { authService } from '../services/authService';
+import { authService, normalizeAvatarUrl } from '../services/authService';
 
 const AUTH_TOKEN_KEY = 'app_auth_jwt_token';
 const AUTH_USER_KEY = 'app_auth_user_data';
@@ -29,6 +29,7 @@ export const AuthProvider = ({ children }) => {
         const storedUserData = await storage.getItem(AUTH_USER_KEY);
         if (storedToken && storedUserData) {
           const parsedUser = JSON.parse(storedUserData);
+          if (parsedUser) parsedUser.avatar = normalizeAvatarUrl(parsedUser.avatar);
           setUser(parsedUser);
           setIsDemoUser(Boolean(parsedUser.isDemo));
           const { financialStore } = await import('../services/financialStore');
@@ -47,6 +48,7 @@ export const AuthProvider = ({ children }) => {
     const response = await authService.login(email, password, totpCode);
     if (response.success && response.data) {
       const { user: userData, token } = response.data;
+      if (userData) userData.avatar = normalizeAvatarUrl(userData.avatar);
       setUser(userData);
       setIsDemoUser(false);
       await storage.setItem(AUTH_TOKEN_KEY, token);
@@ -61,6 +63,7 @@ export const AuthProvider = ({ children }) => {
     const response = await authService.loginAsDemo();
     if (response.success && response.data) {
       const { user: userData, token } = response.data;
+      if (userData) userData.avatar = normalizeAvatarUrl(userData.avatar);
       setUser(userData);
       setIsDemoUser(true);
       await storage.setItem(AUTH_TOKEN_KEY, token);
@@ -74,6 +77,7 @@ export const AuthProvider = ({ children }) => {
     const response = await authService.register(name, email, password);
     if (response.success && response.data) {
       const { user: userData, token } = response.data;
+      if (userData) userData.avatar = normalizeAvatarUrl(userData.avatar);
       setUser(userData);
       setIsDemoUser(false);
       await storage.setItem(AUTH_TOKEN_KEY, token);
@@ -103,6 +107,7 @@ export const AuthProvider = ({ children }) => {
   const updateUser = (updater) => {
     setUser((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+      if (next) next.avatar = normalizeAvatarUrl(next.avatar);
       storage.setItem(AUTH_USER_KEY, JSON.stringify(next)).catch(() => {});
       return next;
     });

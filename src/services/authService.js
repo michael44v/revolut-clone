@@ -1,4 +1,16 @@
-import { apiRequest } from './api';
+import { apiRequest, API_BASE_URL } from './api';
+
+export function normalizeAvatarUrl(url) {
+  if (!url) return null;
+  if (/^(https?:\/\/|data:|file:)/i.test(url)) return url;
+  let path = String(url).trim();
+  if (!path.startsWith('/')) path = `/${path}`;
+  try {
+    return `${new URL(API_BASE_URL).origin}${path}`;
+  } catch (_e) {
+    return path;
+  }
+}
 import { financialStore } from './financialStore';
 
 /**
@@ -30,7 +42,7 @@ export const authService = {
     return {
       success: false,
       message: res?.message || 'Invalid email or password credentials',
-      data: null,
+      data: res?.data || null,
     };
   },
 
