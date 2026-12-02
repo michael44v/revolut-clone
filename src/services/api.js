@@ -43,6 +43,16 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
   // Defensive: the router accepts both styles, but always ask for the clean path.
   cleanEndpoint = cleanEndpoint.replace(/\.php(?=$|\?)/, '');
 
+  // volut.online is served by nginx as a directory tree: single-segment endpoints
+  // without a trailing slash get a 301 redirect that drops the request body on
+  // POST/PUT (and breaks query handling). Append a slash only for those.
+  const qIndex = cleanEndpoint.indexOf('?');
+  const pathPart = qIndex === -1 ? cleanEndpoint : cleanEndpoint.slice(0, qIndex);
+  const queryPart = qIndex === -1 ? '' : cleanEndpoint.slice(qIndex);
+  if (/^\/[^\/]+$/.test(pathPart) && !pathPart.endsWith('/')) {
+    cleanEndpoint = `${pathPart}/${queryPart}`;
+  }
+
   const fullUrl = `${API_BASE_URL}${cleanEndpoint}`;
 
   try {
