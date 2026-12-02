@@ -107,6 +107,22 @@ export const authService = {
     return await apiRequest('/auth/me');
   },
 
+  async get2faStatus() {
+    return await apiRequest('/auth/2fa/status');
+  },
+
+  async setup2fa() {
+    return await apiRequest('/auth/2fa/setup', { method: 'POST' });
+  },
+
+  async verify2fa(code) {
+    return await apiRequest('/auth/2fa/verify', { method: 'POST', body: { code } });
+  },
+
+  async disable2fa(code) {
+    return await apiRequest('/auth/2fa/disable', { method: 'POST', body: { code } });
+  },
+
   async updateAvatar(imageBase64OrUrl) {
     const isBase64 = imageBase64OrUrl.startsWith('data:') || imageBase64OrUrl.length > 500;
     const body = isBase64 ? { imageBase64: imageBase64OrUrl } : { avatarUrl: imageBase64OrUrl };

@@ -44,4 +44,38 @@ export const cryptoService = {
       data: null,
     };
   },
+
+  async buyCrypto({ asset, amount, fromCurrency }) {
+    const res = await apiRequest('/crypto/buy', {
+      method: 'POST',
+      body: { asset, amount, fromCurrency },
+    });
+
+    if (res?.success && res.data?.purchase) {
+      return res;
+    }
+
+    return {
+      success: false,
+      message: res?.message || 'Crypto purchase failed',
+      data: null,
+    };
+  },
+
+  async sendCrypto({ asset, amount, destinationType, destination }) {
+    const res = await apiRequest('/crypto/send', {
+      method: 'POST',
+      body: { asset, amount, destinationType, destination },
+    });
+
+    if (res?.success && res.data?.send) {
+      return res;
+    }
+
+    return {
+      success: false,
+      message: res?.message || 'Crypto send failed',
+      data: null,
+    };
+  },
 };

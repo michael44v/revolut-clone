@@ -14,6 +14,42 @@ function create_notification(int $userId, string $type, string $title, string $m
     $stmt->execute();
     $stmt->close();
 
+    // Best-effort push delivery via Expo Push API
+    try {
+        $stmtT = $conn->prepare("SELECT token FROM device_tokens WHERE user_id = ?");
+        $stmtT->bind_param("i", $userId);
+        $stmtT->execute();
+        $resT = $stmtT->get_result();
+        $tokens = [];
+        while ($row = $resT->fetch_assoc()) {
+            $tokens[] = $row['token'];
+        }
+        $stmtT->close();
+
+        if (!empty($tokens)) {
+            $payload = [];
+            foreach ($tokens as $t) {
+                $payload[] = [
+                    'to' => $t,
+                    'title' => $title,
+                    'body' => $message,
+                    'data' => ['type' => $type, 'notificationUid' => $notifUid],
+                    'sound' => 'default',
+                ];
+            }
+            $ch = curl_init('https://exp.host/--/api/v2/push/send');
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Accept: application/json']);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+            curl_exec($ch);
+            curl_close($ch);
+        }
+    } catch (Throwable $e) {
+        // Never fail the request because push delivery failed
+    }
+
     return $notifUid;
 }
 
@@ -31,7 +67,6 @@ function get_user_notifications(int $userId, int $limit = 30): array {
         $isRead = (bool) $row['is_read'];
         if (!$isRead) $unreadCount++;
 
-        // Format relative time
         $timeDiff = time() - strtotime($row['created_at']);
         if ($timeDiff < 60) {
             $timeStr = 'Just now';

@@ -15,6 +15,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { walletService } from '../../services/walletService';
 import { transactionService } from '../../services/transactionService';
 import { analyticsService, notificationService } from '../../services/dashboardService';
+import { cryptoService } from '../../services/cryptoService';
+import { pushNotificationService } from '../../services/pushNotificationService';
 import { financialStore } from '../../services/financialStore';
 
 import HomeHeader from '../../components/HomeHeader';
@@ -23,6 +25,7 @@ import QuickActions from '../../components/QuickActions';
 import WalletCarousel from '../../components/WalletCarousel';
 import RecentTransactions from '../../components/RecentTransactions';
 import SpendingAnalyticsCard from '../../components/SpendingAnalyticsCard';
+import CryptoConvertModal from '../../components/CryptoConvertModal';
 import ActionModal from '../../components/ActionModal';
 import NotificationModal from '../../components/NotificationModal';
 import { DashboardSkeleton } from '../../components/SkeletonLoader';
@@ -44,6 +47,11 @@ export default function HomeScreen() {
   const [notificationModalVisible, setNotificationModalVisible] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [cryptoHoldings, setCryptoHoldings] = useState([]);
+  const [cryptoRates, setCryptoRates] = useState({});
+  const [cryptoError, setCryptoError] = useState('');
+  const [cryptoVisible, setCryptoVisible] = useState(false);
+  const [cryptoMode, setCryptoMode] = useState('convert');
 
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent && wallets.length === 0) {
@@ -51,11 +59,12 @@ export default function HomeScreen() {
     }
     try {
       // Live fetch directly from backend MySQL database
-      const [walletRes, txRes, analyticsRes, notifRes] = await Promise.all([
+      const [walletRes, txRes, analyticsRes, notifRes, cryptoRes] = await Promise.all([
         walletService.getWallets(),
         transactionService.getTransactions(6),
         analyticsService.getMonthlySummary(),
         notificationService.getNotifications(),
+        cryptoService.getHoldings(),
       ]);
 
 if (walletRes.success) {
@@ -93,12 +102,24 @@ if (txRes.success) {
         setNotifications(notifRes.data.notifications);
         setUnreadCount(notifRes.data.unreadCount);
       }
+
+      if (cryptoRes && cryptoRes.success) {
+        setCryptoHoldings(cryptoRes.data.holdings || []);
+        setCryptoRates(cryptoRes.data.rates || {});
+        setCryptoError('');
+      } else {
+        setCryptoError(cryptoRes?.message || 'Crypto unavailable');
+      }
     } catch (e) {
       console.warn('Error loading dashboard data from backend:', e);
     } finally {
       setIsLoading(false);
     }
   }, [wallets.length]);
+
+  useEffect(() => {
+    pushNotificationService.register().catch(() => {});
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -171,6 +192,43 @@ if (txRes.success) {
     return res;
   };
 
+  const openCrypto = (mode) => {
+    setCryptoMode(mode);
+    setCryptoVisible(true);
+  };
+
+  const handleCryptoConvert = async (payload) => {
+    const res = await cryptoService.convertToCash({
+      asset: payload.asset,
+      amount: payload.amount,
+      toCurrency: payload.toCurrency,
+      recipient: payload.recipient,
+    });
+    await loadData(true);
+    return res;
+  };
+
+  const handleCryptoBuy = async (payload) => {
+    const res = await cryptoService.buyCrypto({
+      asset: payload.asset,
+      amount: payload.amount,
+      fromCurrency: payload.fromCurrency,
+    });
+    await loadData(true);
+    return res;
+  };
+
+  const handleCryptoSend = async (payload) => {
+    const res = await cryptoService.sendCrypto({
+      asset: payload.asset,
+      amount: payload.amount,
+      destinationType: payload.destinationType,
+      destination: payload.destination,
+    });
+    await loadData(true);
+    return res;
+  };
+
   const handleMarkAllNotificationsRead = async () => {
     const res = await notificationService.markAllAsRead();
     if (res.success) {
@@ -215,6 +273,58 @@ if (txRes.success) {
 
             <QuickActions onActionPress={handleActionPress} />
 
+            {/* Crypto section (before accounts/wallets) */}
+            <View style={[styles.cryptoSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.cryptoHeader}>
+                <Text style={[styles.cryptoTitle, { color: colors.text }]}>Crypto</Text>
+                <Text style={[styles.cryptoSubtitle, { color: colors.textSecondary }]}>
+                  USD + crypto holdings
+                </Text>
+              </View>
+              {cryptoHoldings.length === 0 ? (
+                <Text style={[styles.cryptoEmpty, { color: colors.textSecondary }]}>
+                  {cryptoError || 'No crypto holdings yet.'}
+                </Text>
+              ) : (
+                cryptoHoldings.map((holding) => (
+                  <View key={holding.asset} style={[styles.cryptoRow, { borderBottomColor: colors.border }]}>
+                    <View>
+                      <Text style={[styles.cryptoAsset, { color: colors.text }]}>{holding.asset}</Text>
+                      <Text style={[styles.cryptoName, { color: colors.textSecondary }]}>{holding.name}</Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={[styles.cryptoAmount, { color: colors.text }]}>
+                        {Number(holding.amount).toFixed(8)}
+                      </Text>
+                      <Text style={[styles.cryptoUsd, { color: colors.textSecondary }]}>
+                        ≈ ${Number(holding.usdValue).toFixed(2)}
+                      </Text>
+                    </View>
+                  </View>
+                ))
+              )}
+              <View style={styles.cryptoActions}>
+                <TouchableOpacity
+                  style={[styles.cryptoActionBtn, { backgroundColor: colors.primary }]}
+                  onPress={() => openCrypto('convert')}
+                >
+                  <Text style={styles.cryptoActionText}>Convert</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.cryptoActionBtn, { backgroundColor: colors.primaryLight }]}
+                  onPress={() => openCrypto('buy')}
+                >
+                  <Text style={[styles.cryptoActionText, { color: colors.primary }]}>Buy</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.cryptoActionBtn, { backgroundColor: colors.primaryLight }]}
+                  onPress={() => openCrypto('send')}
+                >
+                  <Text style={[styles.cryptoActionText, { color: colors.primary }]}>Send</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
             <WalletCarousel
               wallets={wallets}
               selectedWalletId={selectedWallet?.id}
@@ -258,6 +368,20 @@ if (txRes.success) {
         unreadCount={unreadCount}
         onClose={() => setNotificationModalVisible(false)}
         onMarkAllAsRead={handleMarkAllNotificationsRead}
+      />
+
+      {/* Crypto Modal */}
+      <CryptoConvertModal
+        visible={cryptoVisible}
+        mode={cryptoMode}
+        holdings={cryptoHoldings}
+        rates={cryptoRates}
+        wallets={wallets}
+        holdingsError={cryptoError}
+        onClose={() => setCryptoVisible(false)}
+        onConvert={handleCryptoConvert}
+        onBuy={handleCryptoBuy}
+        onSend={handleCryptoSend}
       />
 
       {/* Transaction Details Modal */}
@@ -387,4 +511,33 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
   },
+  cryptoSection: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+  },
+  cryptoHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 8,
+  },
+  cryptoTitle: { fontSize: 16, fontWeight: '700' },
+  cryptoSubtitle: { fontSize: 12 },
+  cryptoEmpty: { fontSize: 13, paddingVertical: 8 },
+  cryptoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  cryptoAsset: { fontSize: 15, fontWeight: '700' },
+  cryptoName: { fontSize: 11 },
+  cryptoAmount: { fontSize: 14, fontWeight: '600' },
+  cryptoUsd: { fontSize: 11 },
+  cryptoActions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  cryptoActionBtn: { flex: 1, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  cryptoActionText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
 });

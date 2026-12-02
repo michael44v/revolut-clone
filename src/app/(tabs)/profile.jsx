@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert, Image, ActivityIndicator, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -33,6 +33,10 @@ export default function ProfileScreen() {
   const [biometricType, setBiometricType] = useState('Face ID');
   const [pushNotifsEnabled, setPushNotifsEnabled] = useState(true);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [twoFaEnabled, setTwoFaEnabled] = useState(false);
+  const [twoFaSecret, setTwoFaSecret] = useState('');
+  const [twoFaCode, setTwoFaCode] = useState('');
+  const [twoFaLoading, setTwoFaLoading] = useState(false);
 
   useEffect(() => {
     async function checkBio() {
@@ -44,6 +48,13 @@ export default function ProfileScreen() {
       }
     }
     checkBio();
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      const res = await authService.get2faStatus();
+      if (res?.success) setTwoFaEnabled(!!res.data?.enabled);
+    })();
   }, []);
 
   const handlePickAvatar = async () => {
@@ -99,6 +110,53 @@ export default function ProfileScreen() {
     } else {
       setBiometricsEnabled(false);
       await storage.setItem(BIOMETRICS_PREF_KEY, 'false');
+    }
+  };
+
+  const handleSetup2fa = async () => {
+    setTwoFaLoading(true);
+    const res = await authService.setup2fa();
+    setTwoFaLoading(false);
+    if (res?.success) {
+      setTwoFaSecret(res.data.secret);
+      Alert.alert(
+        'Scan in Google Authenticator',
+        `Secret: ${res.data.secret}\n\nOr open: ${res.data.otpauthUrl}`
+      );
+    } else {
+      Alert.alert('Error', res?.message || 'Failed to start 2FA setup');
+    }
+  };
+
+  const handleVerify2fa = async () => {
+    if (!twoFaCode.trim()) return;
+    setTwoFaLoading(true);
+    const res = await authService.verify2fa(twoFaCode.trim());
+    setTwoFaLoading(false);
+    if (res?.success) {
+      setTwoFaEnabled(true);
+      setTwoFaSecret('');
+      setTwoFaCode('');
+      Alert.alert('Success', 'Two-factor authentication enabled.');
+    } else {
+      Alert.alert('Error', res?.message || 'Invalid code');
+    }
+  };
+
+  const handleDisable2fa = async () => {
+    if (!twoFaCode.trim()) {
+      Alert.alert('Enter code', 'Enter your current 2FA code to disable.');
+      return;
+    }
+    setTwoFaLoading(true);
+    const res = await authService.disable2fa(twoFaCode.trim());
+    setTwoFaLoading(false);
+    if (res?.success) {
+      setTwoFaEnabled(false);
+      setTwoFaCode('');
+      Alert.alert('Success', 'Two-factor authentication disabled.');
+    } else {
+      Alert.alert('Error', res?.message || 'Failed to disable 2FA');
     }
   };
 
@@ -212,6 +270,83 @@ export default function ProfileScreen() {
               </View>
               <ChevronRight size={18} color={colors.textSecondary} />
             </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Two-Factor Authentication */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>TWO-FACTOR AUTHENTICATION</Text>
+          <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.menuItem}>
+              <View style={styles.menuLeft}>
+                <View style={[styles.iconBox, { backgroundColor: colors.cardSecondary }]}>
+                  <Shield size={18} color={colors.primary} />
+                </View>
+                <View>
+                  <Text style={[styles.menuTitle, { color: colors.text }]}>Google Authenticator</Text>
+                  <Text style={[styles.menuSub, { color: colors.textSecondary }]}>
+                    {twoFaEnabled ? 'Enabled' : 'Optional 2FA for logins & transfers'}
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={twoFaEnabled}
+                onValueChange={(val) => {
+                  if (val) handleSetup2fa();
+                  else handleDisable2fa();
+                }}
+                thumbColor="#FFFFFF"
+                trackColor={{ false: '#D1D5DB', true: colors.primary }}
+              />
+            </View>
+
+            {!twoFaEnabled && twoFaSecret ? (
+              <View style={{ padding: 16 }}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8 }}>
+                  Enter the 6-digit code from Google Authenticator to enable 2FA.
+                </Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]}
+                  placeholder="123456"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="numeric"
+                  value={twoFaCode}
+                  onChangeText={setTwoFaCode}
+                  maxLength={6}
+                />
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: colors.primary, marginTop: 10 }]}
+                  onPress={handleVerify2fa}
+                  disabled={twoFaLoading}
+                >
+                  <Text style={styles.actionBtnText}>{twoFaLoading ? 'Verifying...' : 'Verify & Enable'}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            {twoFaEnabled ? (
+              <View style={{ padding: 16 }}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8 }}>
+                  Enter a current code to disable 2FA.
+                </Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]}
+                  placeholder="123456"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="numeric"
+                  value={twoFaCode}
+                  onChangeText={setTwoFaCode}
+                  maxLength={6}
+                />
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: colors.danger, marginTop: 10 }]}
+                  onPress={handleDisable2fa}
+                  disabled={twoFaLoading}
+                >
+                  <Text style={styles.actionBtnText}>{twoFaLoading ? 'Disabling...' : 'Disable 2FA'}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
           </View>
         </View>
 
@@ -467,6 +602,24 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   logoutBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  input: {
+    height: 50,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    borderWidth: 1,
+  },
+  actionBtn: {
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBtnText: {
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '600',
   },
