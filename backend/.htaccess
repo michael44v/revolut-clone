@@ -1,8 +1,8 @@
 RewriteEngine On
 
-# Handle Preflight OPTIONS
+# Handle Preflight OPTIONS: route to index.php so handle_cors() emits CORS headers
 RewriteCond %{REQUEST_METHOD} OPTIONS
-RewriteRule ^(.*)$ $1 [R=200,L]
+RewriteRule ^(.*)$ index.php [QSA,L]
 
 # Redirect everything through index.php
 RewriteCond %{REQUEST_FILENAME} !-f
