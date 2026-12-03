@@ -15,6 +15,10 @@ require_once __DIR__ . '/../../../includes/pin_functions.php';
 $user = require_authenticated_user();
 $input = get_json_input();
 
+if (($user['kyc_status'] ?? '') !== 'verified') {
+    json_error('KYC verification required to transfer money', 403, ['needsKyc' => true]);
+}
+
 $recipient = sanitize_string($input['recipientName'] ?? ($input['recipient'] ?? ''));
 $amount = validate_positive_amount($input['amount'] ?? 0);
 $currency = strtoupper(sanitize_string($input['currency'] ?? 'USD'));

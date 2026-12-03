@@ -13,6 +13,10 @@ require_once __DIR__ . '/../../../includes/pin_functions.php';
 $user = require_authenticated_user();
 $input = get_json_input();
 
+if (($user['kyc_status'] ?? '') !== 'verified') {
+    json_error('KYC verification required to send crypto', 403, ['needsKyc' => true]);
+}
+
 $asset = strtoupper(trim($input['asset'] ?? ''));
 $amount = (float) ($input['amount'] ?? 0);
 $destinationType = strtolower(trim($input['destinationType'] ?? 'tag'));

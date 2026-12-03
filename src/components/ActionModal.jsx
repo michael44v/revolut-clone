@@ -9,6 +9,8 @@ import {
   ActivityIndicator,
   ScrollView,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { X, Check, ShieldCheck, ArrowRight, Repeat } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
@@ -168,7 +170,11 @@ export default function ActionModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide">
-      <View style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}>
+      <KeyboardAvoidingView
+        style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 24 : 0}
+      >
         <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: colors.text }]}>
@@ -187,7 +193,7 @@ export default function ActionModal({
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 10 }}>
             {statusMessage ? (
               <View style={[styles.statusBox, { backgroundColor: colors.successLight }]}>
                 <Check size={20} color={colors.success} />
@@ -637,7 +643,7 @@ export default function ActionModal({
             )}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

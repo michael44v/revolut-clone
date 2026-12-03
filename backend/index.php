@@ -52,6 +52,7 @@ $routeMap = [
     'users/lookup' => 'api/v1/users/lookup.php',
     'users/update_profile' => 'api/v1/users/update_profile.php',
     'users/update_avatar' => 'api/v1/users/update_avatar.php',
+    'users/kyc' => 'api/v1/users/kyc.php',
     'wallets' => 'api/v1/wallets/index.php',
     'wallets/details' => 'api/v1/wallets/details.php',
     'wallets/transactions' => 'api/v1/wallets/transactions.php',

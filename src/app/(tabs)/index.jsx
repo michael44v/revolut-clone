@@ -140,7 +140,7 @@ if (txRes.success) {
       if (isMounted) {
         loadData(true);
       }
-    }, 8000);
+    }, 5000);
 
     const unsubscribe = financialStore.subscribe(() => {
       if (isMounted) {
@@ -171,6 +171,10 @@ if (txRes.success) {
   };
 
   const handleTransfer = async ({ recipientName, amount, currency, reference, totpCode, pin }) => {
+    if (user?.kycStatus !== 'verified') {
+      Alert.alert('KYC Required', 'Complete KYC verification in your Profile before transferring money.');
+      return { success: false, message: 'KYC verification required' };
+    }
     const res = await transactionService.createSimulatedTransfer({
       recipientName,
       amount,
@@ -184,6 +188,10 @@ if (txRes.success) {
   };
 
   const handleRequest = async ({ fromName, amount, currency, note }) => {
+    if (user?.kycStatus !== 'verified') {
+      Alert.alert('KYC Required', 'Complete KYC verification in your Profile before requesting money.');
+      return { success: false, message: 'KYC verification required' };
+    }
     const res = await transactionService.createSimulatedRequest({
       fromName,
       amount,
@@ -227,6 +235,10 @@ if (txRes.success) {
   };
 
   const handleCryptoSend = async (payload) => {
+    if (user?.kycStatus !== 'verified') {
+      Alert.alert('KYC Required', 'Complete KYC verification in your Profile before sending crypto.');
+      return { success: false, message: 'KYC verification required' };
+    }
     const res = await cryptoService.sendCrypto({
       asset: payload.asset,
       amount: payload.amount,

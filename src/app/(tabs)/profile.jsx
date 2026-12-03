@@ -41,6 +41,8 @@ export default function ProfileScreen() {
   const [pinCode, setPinCode] = useState('');
   const [pinLoading, setPinLoading] = useState(false);
   const [hasPin, setHasPin] = useState(false);
+  const [kycTier, setKycTier] = useState(user?.tier || 'Basic');
+  const [kycLoading, setKycLoading] = useState(false);
 
   useEffect(() => {
     async function checkBio() {
@@ -187,6 +189,29 @@ export default function ProfileScreen() {
       Alert.alert('Success', 'Two-factor authentication disabled.');
     } else {
       Alert.alert('Error', res?.message || 'Failed to disable 2FA');
+    }
+  };
+
+  const handleKycVerify = async () => {
+    setKycLoading(true);
+    try {
+      const res = await apiRequest('/users/kyc', {
+        method: 'POST',
+        body: { tier: kycTier },
+      });
+      if (res?.success && res?.data?.profile) {
+        updateUser({
+          kycStatus: res.data.profile.kycStatus,
+          tier: res.data.profile.tier,
+        });
+        Alert.alert('Success', `KYC verified — ${res.data.profile.tier} tier.`);
+      } else {
+        Alert.alert('Error', res?.message || 'KYC verification failed');
+      }
+    } catch (_e) {
+      Alert.alert('Error', 'KYC verification failed');
+    } finally {
+      setKycLoading(false);
     }
   };
 
@@ -440,6 +465,73 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* KYC Verification */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>KYC VERIFICATION</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8, lineHeight: 18 }}>
+            Verify your identity to enable transfers and payment requests. Choose one of three tiers.
+          </Text>
+          <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={{ padding: 16, gap: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {['Basic', 'Standard', 'Premium'].map((tier) => (
+                  <TouchableOpacity
+                    key={tier}
+                    style={[
+                      styles.pill,
+                      {
+                        flex: 1,
+                        backgroundColor: kycTier === tier ? colors.primary : colors.chip,
+                        alignItems: 'center',
+                      },
+                    ]}
+                    onPress={() => setKycTier(tier)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.pillText,
+                        { color: kycTier === tier ? '#FFFFFF' : colors.text },
+                      ]}
+                    >
+                      {tier}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Status</Text>
+                <Text
+                  style={{
+                    color: user?.kycStatus === 'verified' ? colors.success : colors.warning,
+                    fontSize: 12,
+                    fontWeight: '700',
+                    textTransform: 'capitalize',
+                  }}
+                >
+                  {user?.kycStatus || 'unverified'}
+                  {user?.tier ? ` • ${user.tier}` : ''}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.actionBtn, { backgroundColor: colors.primary }]}
+                disabled={kycLoading}
+                onPress={handleKycVerify}
+              >
+                <Text style={styles.actionBtnText}>
+                  {kycLoading
+                    ? 'Verifying...'
+                    : user?.kycStatus === 'verified'
+                    ? 'Update KYC Tier'
+                    : 'Complete KYC Verification'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
         {/* Preferences Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>PREFERENCES</Text>
@@ -682,6 +774,16 @@ const styles = StyleSheet.create({
   menuSub: {
     fontSize: 12,
     marginTop: 1,
+  },
+  pill: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  pillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   logoutBtn: {
     flexDirection: 'row',

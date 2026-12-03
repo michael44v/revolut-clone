@@ -16,6 +16,10 @@ require_once __DIR__ . '/../../../includes/wallet_functions.php';
 $user = require_authenticated_user();
 $input = get_json_input();
 
+if (($user['kyc_status'] ?? '') !== 'verified') {
+    json_error('KYC verification required to request money', 403, ['needsKyc' => true]);
+}
+
 $payer = sanitize_string($input['fromName'] ?? ($input['payer'] ?? ''));
 $amount = validate_positive_amount($input['amount'] ?? 0);
 $currency = strtoupper(sanitize_string($input['currency'] ?? 'USD'));
