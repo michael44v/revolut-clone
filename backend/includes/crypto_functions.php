@@ -399,8 +399,10 @@ function crypto_send(int $userId, string $asset, int $units, string $destination
 
         $recipientUserId = null;
         if ($destinationType === 'tag') {
-            $stmtUser = $conn->prepare("SELECT id FROM users WHERE revtag = ? LIMIT 1");
-            $stmtUser->bind_param("s", $destination);
+            $destNorm = ltrim(trim($destination), '@');
+            $destWithAt = '@' . $destNorm;
+            $stmtUser = $conn->prepare("SELECT id FROM users WHERE revtag = ? OR revtag = ? OR email = ? OR name = ? LIMIT 1");
+            $stmtUser->bind_param("ssss", $destination, $destWithAt, $destination, $destination);
             $stmtUser->execute();
             $recipient = $stmtUser->get_result()->fetch_assoc();
             $stmtUser->close();

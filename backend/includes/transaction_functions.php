@@ -133,9 +133,13 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
         $stmtL1->execute();
         $stmtL1->close();
 
-        // Check if recipient is a registered user with a wallet to complete inter-account credit
-        $stmtRecip = $conn->prepare("SELECT id FROM users WHERE revtag = ? OR email = ? LIMIT 1");
-        $stmtRecip->bind_param("ss", $recipientName, $recipientName);
+        // Check if recipient is a registered user with a wallet to complete inter-account credit.
+        // Normalize the typed identifier the same way users/lookup.php does so that a
+        // tag typed with or without a leading "@", an email, or a full name all resolve.
+        $recipientNorm = ltrim(trim($recipientName), '@');
+        $stmtRecip = $conn->prepare("SELECT id FROM users WHERE revtag = ? OR revtag = ? OR email = ? OR name = ? LIMIT 1");
+        $tagWithAt = '@' . $recipientNorm;
+        $stmtRecip->bind_param("ssss", $recipientName, $tagWithAt, $recipientName, $recipientName);
         $stmtRecip->execute();
         $recipUser = $stmtRecip->get_result()->fetch_assoc();
         $stmtRecip->close();
@@ -143,6 +147,17 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
         if ($recipUser) {
             $recipUserId = (int) $recipUser['id'];
             $recipWallet = get_wallet_by_currency($recipUserId, $currency);
+            // Ensure the recipient has a wallet for this currency (create a zero-balance one if missing).
+            if (!$recipWallet) {
+                $walletUid = 'wlt_' . strtolower($currency) . '_' . bin2hex(random_bytes(4));
+                $sym = get_currency_symbol($currency);
+                $wName = $currency . ' Wallet';
+                $stmtNewWallet = $conn->prepare("INSERT INTO wallets (wallet_uid, user_id, currency, name, symbol, flag, balance_minor, is_primary) VALUES (?, ?, ?, ?, ?, '', 0, 0)");
+                $stmtNewWallet->bind_param("sisss", $walletUid, $recipUserId, $currency, $wName, $sym);
+                $stmtNewWallet->execute();
+                $stmtNewWallet->close();
+                $recipWallet = get_wallet_by_currency($recipUserId, $currency);
+            }
             if ($recipWallet) {
                 $stmtRecipUpdate = $conn->prepare("UPDATE wallets SET balance_minor = balance_minor + ? WHERE id = ?");
                 $stmtRecipUpdate->bind_param("ii", $amountMinor, $recipWallet['internalId']);
