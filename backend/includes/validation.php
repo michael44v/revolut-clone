@@ -32,13 +32,14 @@ function minor_to_amount(int $minor): float {
 }
 
 function validate_supported_currency(string $curr): bool {
-    return in_array(strtoupper($curr), ['USD', 'GBP', 'EUR'], true);
+    return in_array(strtoupper($curr), ['USD', 'GBP', 'EUR', 'CAD'], true);
 }
 
 function get_currency_symbol(string $curr): string {
     return match (strtoupper($curr)) {
         'GBP' => '£',
         'EUR' => '€',
+        'CAD' => 'C$',
         default => '$'
     };
 }
@@ -47,6 +48,7 @@ function get_currency_flag(string $curr): string {
     return match (strtoupper($curr)) {
         'GBP' => '🇬🇧',
         'EUR' => '🇪🇺',
+        'CAD' => '🇨🇦',
         default => '🇺🇸'
     };
 }

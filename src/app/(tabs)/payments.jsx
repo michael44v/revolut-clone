@@ -44,7 +44,13 @@ export default function PaymentsScreen() {
     async function loadTransactions() {
       const res = await transactionService.getTransactions(30);
       if (res.success && isMounted) {
-        setTransactions(res.data.transactions);
+        const list = Array.isArray(res.data?.transactions) ? res.data.transactions : [];
+        const sorted = [...list].sort((a, b) => {
+          const ta = a?.timestamp ? new Date(a.timestamp).getTime() : 0;
+          const tb = b?.timestamp ? new Date(b.timestamp).getTime() : 0;
+          return tb - ta;
+        });
+        setTransactions(sorted);
       }
     }
 

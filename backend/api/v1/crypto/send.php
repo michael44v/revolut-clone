@@ -28,6 +28,9 @@ if ($asset === '' || $amount <= 0 || $destination === '') {
 
 $units = crypto_amount_to_units($amount);
 
+if (!user_has_pin((int) $user['id'])) {
+    json_error('Set up a transaction PIN first', 401, ['needsPinSetup' => true]);
+}
 if (user_has_pin((int) $user['id'])) {
     $pin = trim($input['pin'] ?? '');
     if ($pin === '' || !verify_user_pin((int) $user['id'], $pin)) {

@@ -90,11 +90,14 @@ if (walletRes.success) {
 }
 
 if (txRes.success) {
-  setTransactions(
-    Array.isArray(txRes.data?.transactions)
-      ? txRes.data.transactions
-      : []
-  );
+  const list = Array.isArray(txRes.data?.transactions) ? txRes.data.transactions : [];
+  const sorted = [...list].sort((a, b) => {
+    const ta = a?.timestamp ? new Date(a.timestamp).getTime() : 0;
+    const tb = b?.timestamp ? new Date(b.timestamp).getTime() : 0;
+    if (tb !== ta) return tb - ta;
+    return 0;
+  });
+  setTransactions(sorted);
 }
 
       if (analyticsRes.success) {
@@ -251,18 +254,6 @@ if (txRes.success) {
         unreadNotificationsCount={unreadCount}
       />
 
-      {user?.tag ? (
-        <View style={[styles.tagRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.tagLabel, { color: colors.textSecondary }]}>Your tag</Text>
-          <Text selectable style={[styles.tagValue, { color: colors.text }]}>
-            @{user.tag}
-          </Text>
-          <Text style={[styles.tagHint, { color: colors.textMuted }]}>
-            (long-press to copy)
-          </Text>
-        </View>
-      ) : null}
-
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -287,6 +278,7 @@ if (txRes.success) {
               onCurrencySelectPress={() => {
                 setActiveModalAction('exchange');
               }}
+              userTag={user?.tag}
             />
 
             <QuickActions onActionPress={handleActionPress} />

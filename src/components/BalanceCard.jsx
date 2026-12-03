@@ -1,6 +1,7 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Eye, EyeOff, TrendingUp, ChevronRight } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import { Eye, EyeOff, TrendingUp, ChevronRight, Copy, Check } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../context/ThemeContext';
 
 export default function BalanceCard({
@@ -9,7 +10,9 @@ export default function BalanceCard({
   onToggleVisibility,
   activeCurrency,
   onCurrencySelectPress,
+  userTag,
 }) {
+  const [copied, setCopied] = useState(false);
   const { colors } = useTheme();
 
   const formattedAmount = isBalanceVisible
@@ -44,7 +47,33 @@ export default function BalanceCard({
         </TouchableOpacity>
       </View>
 
+      {userTag ? (
+        <TouchableOpacity
+          style={[styles.tagPill, { backgroundColor: colors.chip, borderColor: colors.border }]}
+          onPress={async () => {
+            try {
+              await Clipboard.setStringAsync(userTag);
+            } catch (_e) {}
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1200);
+          }}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.tagPillText, { color: colors.text }]}>{userTag}</Text>
+          <Copy size={13} color={colors.textSecondary} />
+        </TouchableOpacity>
+      ) : null}
+
       <Text style={[styles.balanceText, { color: colors.text }]}>{formattedAmount}</Text>
+
+      <Modal visible={copied} transparent animationType="fade">
+        <View style={styles.copiedOverlay}>
+          <View style={[styles.copiedBox, { backgroundColor: colors.card }]}>
+            <Check size={18} color={colors.success} />
+            <Text style={[styles.copiedText, { color: colors.text }]}>Copied</Text>
+          </View>
+        </View>
+      </Modal>
 
       <View style={styles.subInfoRow}>
         <View style={[styles.gainBadge, { backgroundColor: colors.successLight }]}>
@@ -131,5 +160,42 @@ const styles = StyleSheet.create({
   simulationNote: {
     fontSize: 11,
     fontWeight: '500',
+  },
+  tagPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  tagPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  copiedOverlay: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copiedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+  },
+  copiedText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

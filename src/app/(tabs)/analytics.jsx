@@ -210,7 +210,7 @@ export default function AnalyticsScreen() {
             </View>
             <Text style={[styles.inputLabel, { color: colors.textSecondary, marginTop: 10 }]}>Currency</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-              {['USD', 'GBP', 'EUR'].map((c) => (
+              {['USD', 'GBP', 'EUR', 'CAD'].map((c) => (
                 <TouchableOpacity
                   key={c}
                   style={[styles.typePill, { backgroundColor: planCurrency === c ? colors.primary : colors.chip }]}

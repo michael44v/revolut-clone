@@ -232,7 +232,7 @@ export const savingsService = {
 
   async createPocket({ name, targetAmount, currency, type, color }) {
     const pockets = (await this.getPockets()).data || [];
-    const symbol = currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : '$';
+    const symbol = currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : currency === 'CAD' ? 'C$' : '$';
     const newPocket = {
       id: 'pck_' + Date.now(),
       name: name || 'New Plan',

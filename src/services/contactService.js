@@ -7,6 +7,11 @@ import { apiRequest } from './api';
  */
 
 export const contactService = {
+  async lookupUser(q) {
+    const res = await apiRequest(`/users/lookup?q=${encodeURIComponent(q)}`);
+    if (res?.success && res.data?.user) return res;
+    return { success: false, message: res?.message || 'User not found' };
+  },
   async getRecentContacts(limit = 8) {
     const res = await apiRequest(`/contacts?limit=${limit}`);
 

@@ -27,7 +27,10 @@ if (!$recipient || !$amount || !validate_supported_currency($currency)) {
 
 $amountMinor = amount_to_minor($amount);
 
-// Transaction PIN gating: if the user has a PIN set, require and verify it.
+// Transaction PIN is mandatory for transfers.
+if (!user_has_pin((int) $user['id'])) {
+    json_error('Set up a transaction PIN first', 401, ['needsPinSetup' => true]);
+}
 if (user_has_pin((int) $user['id'])) {
     $pin = trim($input['pin'] ?? '');
     if ($pin === '') {

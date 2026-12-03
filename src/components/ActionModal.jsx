@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -8,10 +8,12 @@ import {
   StyleSheet,
   ActivityIndicator,
   ScrollView,
+  Image,
 } from 'react-native';
 import { X, Check, ShieldCheck, ArrowRight, Repeat } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { getExchangeRate } from '../services/financialStore';
+import { contactService } from '../services/contactService';
 
 export default function ActionModal({
   visible,
@@ -35,6 +37,8 @@ export default function ActionModal({
   const [requires2fa, setRequires2fa] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [pin, setPin] = useState('');
+  const [recipientInfo, setRecipientInfo] = useState(null);
+  const [recipientLoading, setRecipientLoading] = useState(false);
 
   const resetFields = () => {
     setAmount('');
@@ -44,7 +48,35 @@ export default function ActionModal({
     setLoading(false);
     setRequires2fa(false);
     setTotpCode('');
+    setRecipientInfo(null);
+    setRecipientLoading(false);
   };
+
+  useEffect(() => {
+    if (actionType !== 'send' && actionType !== 'request') {
+      const id = setTimeout(() => setRecipientInfo(null), 0);
+      return () => clearTimeout(id);
+    }
+    const q = recipient.trim();
+    if (q.length < 2) {
+      const id = setTimeout(() => setRecipientInfo(null), 0);
+      return () => clearTimeout(id);
+    }
+    let cancelled = false;
+    const loadingId = setTimeout(() => setRecipientLoading(true), 0);
+    const t = setTimeout(async () => {
+      const res = await contactService.lookupUser(q);
+      if (cancelled) return;
+      setRecipientLoading(false);
+      if (res?.success) setRecipientInfo(res.data.user);
+      else setRecipientInfo(null);
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(loadingId);
+      clearTimeout(t);
+    };
+  }, [recipient, actionType]);
 
   const handleModalClose = () => {
     resetFields();
@@ -242,6 +274,33 @@ export default function ActionModal({
                   onChangeText={setRecipient}
                 />
 
+                {recipientLoading ? (
+                  <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>Searching...</Text>
+                ) : recipientInfo ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, padding: 8, borderRadius: 12, backgroundColor: colors.cardSecondary }}>
+                    {recipientInfo.avatar ? (
+                      <Image source={{ uri: recipientInfo.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
+                    ) : (
+                      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{(recipientInfo.name || '?').charAt(0)}</Text>
+                      </View>
+                    )}
+                    <View>
+                      <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>{recipientInfo.name}</Text>
+                      <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{recipientInfo.revtag}</Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {(() => {
+                  const w = wallets.find((x) => x.currency === selectedCurrency);
+                  return w ? (
+                    <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>
+                      Available {selectedCurrency} balance: {w.symbol}{Number(w.balance).toFixed(2)}
+                    </Text>
+                  ) : null;
+                })()}
+
                 <Text style={[styles.inputLabel, { color: colors.textSecondary, marginTop: 12 }]}>
                   Source Wallet
                 </Text>
@@ -357,6 +416,33 @@ export default function ActionModal({
                   value={recipient}
                   onChangeText={setRecipient}
                 />
+
+                {recipientLoading ? (
+                  <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>Searching...</Text>
+                ) : recipientInfo ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, padding: 8, borderRadius: 12, backgroundColor: colors.cardSecondary }}>
+                    {recipientInfo.avatar ? (
+                      <Image source={{ uri: recipientInfo.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
+                    ) : (
+                      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{(recipientInfo.name || '?').charAt(0)}</Text>
+                      </View>
+                    )}
+                    <View>
+                      <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>{recipientInfo.name}</Text>
+                      <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{recipientInfo.revtag}</Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {(() => {
+                  const w = wallets.find((x) => x.currency === selectedCurrency);
+                  return w ? (
+                    <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>
+                      Available {selectedCurrency} balance: {w.symbol}{Number(w.balance).toFixed(2)}
+                    </Text>
+                  ) : null;
+                })()}
 
                 <Text style={[styles.inputLabel, { color: colors.textSecondary, marginTop: 12 }]}>
                   Wallet Currency
