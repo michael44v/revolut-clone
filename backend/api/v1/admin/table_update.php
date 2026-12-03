@@ -11,6 +11,7 @@ $input = get_json_input();
 
 $table = trim((string) ($input['table'] ?? ''));
 $column = trim((string) ($input['column'] ?? ''));
+$valuesInput = $input['values'] ?? null;
 $id = $input['id'] ?? null;
 $value = array_key_exists('value', $input) ? $input['value'] : null;
 
@@ -44,9 +45,6 @@ if ($cRes) {
     }
     $cRes->free();
 }
-if (!in_array($column, $columns, true)) {
-    json_error('Column not found', 404);
-}
 if ($pk === null) {
     json_error('Table has no primary key', 400);
 }
@@ -54,15 +52,52 @@ if ($id === null) {
     json_error('Row id is required', 400);
 }
 
-if ($value === null) {
-    $stmt = $conn->prepare("UPDATE `{$table}` SET `{$column}` = NULL WHERE `{$pk}` = ?");
-    if (!$stmt) json_error('Failed to prepare update', 500);
-    $stmt->bind_param('s', $id);
+// Build SET clause for single column or multiple values.
+$setCols = [];
+$params = [];
+$types = '';
+if (is_array($valuesInput) && !empty($valuesInput)) {
+    foreach ($valuesInput as $col => $val) {
+        if (!preg_match('/^[a-zA-Z0-9_]+$/', (string) $col)) {
+            json_error('Invalid column name', 400);
+        }
+        if (!in_array($col, $columns, true)) {
+            json_error("Unknown column: {$col}", 400);
+        }
+        if ($val === null) {
+            $setCols[] = "`{$col}` = NULL";
+        } else {
+            $setCols[] = "`{$col}` = ?";
+            $params[] = (string) $val;
+            $types .= 's';
+        }
+    }
 } else {
-    $stmt = $conn->prepare("UPDATE `{$table}` SET `{$column}` = ? WHERE `{$pk}` = ?");
-    if (!$stmt) json_error('Failed to prepare update', 500);
-    $stmt->bind_param('ss', $value, $id);
+    if ($column === '' || !in_array($column, $columns, true)) {
+        json_error('Column not found', 404);
+    }
+    if ($value === null) {
+        $setCols[] = "`{$column}` = NULL";
+    } else {
+        $setCols[] = "`{$column}` = ?";
+        $params[] = (string) $value;
+        $types .= 's';
+    }
 }
+
+if (empty($setCols)) {
+    json_error('No columns to update', 400);
+}
+
+$sql = "UPDATE `{$table}` SET " . implode(', ', $setCols) . " WHERE `{$pk}` = ?";
+$params[] = (string) $id;
+$types .= 's';
+
+$stmt = $conn->prepare($sql);
+if (!$stmt) {
+    json_error('Failed to prepare update', 500);
+}
+$stmt->bind_param($types, ...$params);
 $stmt->execute();
 $affected = $stmt->affected_rows;
 $stmt->close();

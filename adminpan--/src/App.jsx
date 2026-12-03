@@ -424,8 +424,8 @@ function TablesExplorer() {
   const [error, setError] = useState('');
   const [offset, setOffset] = useState(0);
   const [editRow, setEditRow] = useState(null);
-  const [editColumn, setEditColumn] = useState('');
-  const [editValue, setEditValue] = useState('');
+  const [editValues, setEditValues] = useState({});
+  const [addRow, setAddRow] = useState(null);
   const [saving, setSaving] = useState(false);
 
   async function loadTables() {
@@ -474,9 +474,7 @@ function TablesExplorer() {
 
   function openEdit(row) {
     setEditRow(row);
-    const cols = data?.columns || [];
-    setEditColumn(cols[0] || '');
-    setEditValue(row[cols[0]] ?? '');
+    setEditValues({ ...row });
   }
 
   async function saveEdit() {
@@ -494,11 +492,58 @@ function TablesExplorer() {
         body: {
           table: selected,
           id: editRow[pk],
-          column: editColumn,
-          value: editValue,
+          values: editValues,
         },
       });
       setEditRow(null);
+      await loadTable(selected, offset);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openAdd() {
+    const init = {};
+    (data?.columns || []).forEach((c) => {
+      init[c] = '';
+    });
+    setAddRow(init);
+  }
+
+  async function saveAdd() {
+    if (!addRow || !data) return;
+    setSaving(true);
+    setError('');
+    try {
+      const pk = data.primaryKey;
+      const payload = { ...addRow };
+      if (pk && payload[pk] === '') delete payload[pk];
+      await api('admin/table/insert', {
+        method: 'POST',
+        body: { table: selected, data: payload },
+      });
+      setAddRow(null);
+      await loadTable(selected, offset);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteRow(row) {
+    if (!data?.primaryKey) return;
+    const pk = data.primaryKey;
+    if (!window.confirm('Delete this row?')) return;
+    setSaving(true);
+    setError('');
+    try {
+      await api('admin/table/delete', {
+        method: 'POST',
+        body: { table: selected, id: row[pk] },
+      });
       await loadTable(selected, offset);
     } catch (err) {
       setError(err.message);
@@ -518,6 +563,9 @@ function TablesExplorer() {
           ))}
         </select>
         <button onClick={() => loadTable(selected, offset)}>Refresh</button>
+        {data?.primaryKey && (
+          <button onClick={openAdd}>Add row</button>
+        )}
       </div>
       {error && <div className="error">{error}</div>}
       {loading && <p className="muted">Loading…</p>}
@@ -544,9 +592,14 @@ function TablesExplorer() {
                         {String(r[c] ?? '')}
                       </td>
                     ))}
-                    <td>
+                    <td className="actions">
                       {data.primaryKey && (
-                        <button onClick={() => openEdit(r)}>Edit</button>
+                        <>
+                          <button onClick={() => openEdit(r)}>Edit</button>
+                          <button className="danger" onClick={() => deleteRow(r)}>
+                            Delete
+                          </button>
+                        </>
                       )}
                     </td>
                   </tr>
@@ -575,24 +628,49 @@ function TablesExplorer() {
         <div className="modal-backdrop">
           <div className="modal">
             <h3>Edit row</h3>
-            <label>Column</label>
-            <select value={editColumn} onChange={(e) => {
-              setEditColumn(e.target.value);
-              setEditValue(editRow[e.target.value] ?? '');
-            }}>
-              {(data?.columns || []).map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <label>Value</label>
-            <input value={editValue} onChange={(e) => setEditValue(e.target.value)} />
+            {(data?.columns || []).map((c) => (
+              <div key={c}>
+                <label>{c}</label>
+                <input
+                  value={editValues[c] ?? ''}
+                  onChange={(e) =>
+                    setEditValues((prev) => ({ ...prev, [c]: e.target.value }))
+                  }
+                />
+              </div>
+            ))}
             <div className="actions" style={{ marginTop: 12 }}>
               <button onClick={saveEdit} disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
               <button className="danger" onClick={() => setEditRow(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {addRow && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <h3>Add row</h3>
+            {(data?.columns || []).map((c) => (
+              <div key={c}>
+                <label>{c}</label>
+                <input
+                  value={addRow[c] ?? ''}
+                  onChange={(e) =>
+                    setAddRow((prev) => ({ ...prev, [c]: e.target.value }))
+                  }
+                />
+              </div>
+            ))}
+            <div className="actions" style={{ marginTop: 12 }}>
+              <button onClick={saveAdd} disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button className="danger" onClick={() => setAddRow(null)}>
                 Cancel
               </button>
             </div>
