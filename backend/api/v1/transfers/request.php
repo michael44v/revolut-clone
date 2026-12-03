@@ -30,11 +30,25 @@ if (!$payer || !$amount || !validate_supported_currency($currency)) {
 }
 
 $conn = get_db_connection();
+
+// Resolve payer to a registered user (if possible) so incoming requests can be listed.
+$payerId = null;
+$payerNorm = ltrim(trim($payer), '@');
+$payerWithAt = '@' . $payerNorm;
+$stmtPayer = $conn->prepare("SELECT id FROM users WHERE revtag = ? OR revtag = ? OR email = ? OR name = ? LIMIT 1");
+$stmtPayer->bind_param("ssss", $payer, $payerWithAt, $payer, $payer);
+$stmtPayer->execute();
+$payerRow = $stmtPayer->get_result()->fetch_assoc();
+$stmtPayer->close();
+if ($payerRow) {
+    $payerId = (int) $payerRow['id'];
+}
+
 $reqUid = 'req_' . time() . '_' . bin2hex(random_bytes(3));
 $amountMinor = amount_to_minor($amount);
 
-$stmt = $conn->prepare("INSERT INTO transfer_requests (request_uid, requester_id, payer_identifier, amount_minor, currency, note, status) VALUES (?, ?, ?, ?, ?, ?, 'pending')");
-$stmt->bind_param("sisiss", $reqUid, $user['id'], $payer, $amountMinor, $currency, $note);
+$stmt = $conn->prepare("INSERT INTO transfer_requests (request_uid, requester_id, payer_id, payer_identifier, amount_minor, currency, note, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')");
+$stmt->bind_param("siisiss", $reqUid, $user['id'], $payerId, $payer, $amountMinor, $currency, $note);
 $stmt->execute();
 $stmt->close();
 

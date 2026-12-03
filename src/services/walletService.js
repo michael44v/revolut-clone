@@ -89,11 +89,15 @@ export const walletService = {
     });
 
     if (res?.success && res?.data) {
-      await financialStore.exchangeCurrency({
-        fromCurrency,
-        toCurrency,
-        amount,
-      });
+      try {
+        await financialStore.exchangeCurrency({
+          fromCurrency,
+          toCurrency,
+          amount,
+        });
+      } catch (_e) {
+        // Local mirror failed; ignore so the successful server response still resolves.
+      }
       return res;
     }
 

@@ -105,10 +105,10 @@ function initialize_user_starter_wallets(int $userId): void {
     $conn = get_db_connection();
 
     $starterWallets = [
-        ['USD', 'US Dollar', '$', '🇺🇸', 10000, 1, '9102837461', '021000021', 'US89BANK0210000219102837461', 'REVUS33X'],
-        ['GBP', 'British Pound', '£', '🇬🇧', 5000, 0, '58392019', '04-00-75', 'GB29REVO04007558392019', 'REVOGB2L'],
-        ['EUR', 'Euro', '€', '🇪🇺', 5000, 0, '1029384756', NULL, 'LT12325000001029384756', 'REVOLT21'],
-        ['CAD', 'Canadian Dollar', 'C$', '🇨🇦', 5000, 0, '7301928374', NULL, 'CA123456789012345678', 'REVOCAD1']
+        ['USD', 'US Dollar', '$', '🇺🇸', 0, 1, '9102837461', '021000021', 'US89BANK0210000219102837461', 'REVUS33X'],
+        ['GBP', 'British Pound', '£', '🇬🇧', 0, 0, '58392019', '04-00-75', 'GB29REVO04007558392019', 'REVOGB2L'],
+        ['EUR', 'Euro', '€', '🇪🇺', 0, 0, '1029384756', NULL, 'LT12325000001029384756', 'REVOLT21'],
+        ['CAD', 'Canadian Dollar', 'C$', '🇨🇦', 0, 0, '7301928374', NULL, 'CA123456789012345678', 'REVOCAD1']
     ];
 
     $stmt = $conn->prepare("INSERT INTO wallets (wallet_uid, user_id, currency, name, symbol, flag, balance_minor, is_primary, account_number, routing_number, iban, bic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");

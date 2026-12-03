@@ -161,4 +161,28 @@ export const transactionService = {
       };
     }
   },
+
+  async getIncomingRequests() {
+    const res = await apiRequest('/transfers/requests/incoming');
+    if (res?.success && Array.isArray(res?.data?.requests)) {
+      return res;
+    }
+    return { success: false, message: res?.message || 'Failed to load requests', data: { requests: [] } };
+  },
+
+  async acceptRequest({ requestUid, pin }) {
+    const res = await apiRequest('/transfers/requests/accept', {
+      method: 'POST',
+      body: { requestUid, pin },
+    });
+    return res;
+  },
+
+  async declineRequest(requestUid) {
+    const res = await apiRequest('/transfers/requests/decline', {
+      method: 'POST',
+      body: { requestUid },
+    });
+    return res;
+  },
 };

@@ -14,7 +14,7 @@ import {
 import { X, Coins, Check, ArrowRight } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 
-const FIAT_CURRENCIES = ['USD', 'GBP', 'EUR'];
+const FIAT_CURRENCIES = ['USD', 'GBP', 'EUR', 'CAD'];
 
 export default function CryptoConvertModal({
   visible,

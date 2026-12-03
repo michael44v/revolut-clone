@@ -38,6 +38,12 @@ export default function PaymentsScreen() {
   const [cryptoError, setCryptoError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const [requestsVisible, setRequestsVisible] = useState(false);
+  const [incomingRequests, setIncomingRequests] = useState([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestPins, setRequestPins] = useState({});
+  const [requestActionLoading, setRequestActionLoading] = useState('');
+
   useEffect(() => {
     let isMounted = true;
 
@@ -104,6 +110,47 @@ export default function PaymentsScreen() {
     return res;
   };
 
+  const loadIncomingRequests = async () => {
+    setRequestsLoading(true);
+    const res = await transactionService.getIncomingRequests();
+    setIncomingRequests(Array.isArray(res?.data?.requests) ? res.data.requests : []);
+    setRequestsLoading(false);
+  };
+
+  const openRequests = () => {
+    setRequestsVisible(true);
+    loadIncomingRequests();
+  };
+
+  const handleAcceptRequest = async (req) => {
+    const pin = (requestPins[req.requestUid] || '').trim();
+    if (!pin) {
+      alert('Enter your transaction PIN');
+      return;
+    }
+    setRequestActionLoading(req.requestUid);
+    const res = await transactionService.acceptRequest({ requestUid: req.requestUid, pin });
+    setRequestActionLoading('');
+    if (res?.success) {
+      setIncomingRequests((prev) => prev.filter((r) => r.requestUid !== req.requestUid));
+      setRefreshKey((k) => k + 1);
+    } else {
+      alert(res?.message || 'Failed to approve request');
+    }
+  };
+
+  const handleDeclineRequest = async (req) => {
+    setRequestActionLoading(req.requestUid);
+    const res = await transactionService.declineRequest(req.requestUid);
+    setRequestActionLoading('');
+    if (res?.success) {
+      setIncomingRequests((prev) => prev.filter((r) => r.requestUid !== req.requestUid));
+      setRefreshKey((k) => k + 1);
+    } else {
+      alert(res?.message || 'Failed to decline request');
+    }
+  };
+
   const filteredTransactions = transactions.filter((item) => {
     // Search query
     const matchesSearch =
@@ -131,14 +178,24 @@ export default function PaymentsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Transfers & Payments</Text>
-        <TouchableOpacity
-          style={[styles.cryptoBtn, { backgroundColor: colors.primaryLight }]}
-          onPress={() => setCryptoVisible(true)}
-          activeOpacity={0.8}
-        >
-          <Coins size={14} color={colors.primary} />
-          <Text style={[styles.cryptoBtnText, { color: colors.primary }]}>Crypto</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity
+            style={[styles.cryptoBtn, { backgroundColor: colors.primaryLight }]}
+            onPress={openRequests}
+            activeOpacity={0.8}
+          >
+            <ArrowDownLeft size={14} color={colors.primary} />
+            <Text style={[styles.cryptoBtnText, { color: colors.primary }]}>Requests</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.cryptoBtn, { backgroundColor: colors.primaryLight }]}
+            onPress={() => setCryptoVisible(true)}
+            activeOpacity={0.8}
+          >
+            <Coins size={14} color={colors.primary} />
+            <Text style={[styles.cryptoBtnText, { color: colors.primary }]}>Crypto</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -303,6 +360,66 @@ export default function PaymentsScreen() {
         onClose={() => setCryptoVisible(false)}
         onConvert={handleCryptoConvert}
       />
+
+      {/* Incoming Payment Requests Modal */}
+      <Modal visible={requestsVisible} transparent animationType="slide">
+        <View style={[styles.detailOverlay, { backgroundColor: colors.modalOverlay }]}>
+          <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border, maxHeight: '80%' }]}>
+            <Text style={[styles.detailTitle, { color: colors.text }]}>Payment Requests</Text>
+            {requestsLoading ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : incomingRequests.length === 0 ? (
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No pending requests.</Text>
+            ) : (
+              <View style={{ width: '100%' }}>
+                {incomingRequests.map((req) => (
+                  <View key={req.requestUid} style={{ marginBottom: 12, width: '100%' }}>
+                    <Text style={{ color: colors.text, fontWeight: '600' }}>
+                      {req.requesterName} ({req.requesterTag})
+                    </Text>
+                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                      {req.symbol}{Number(req.amount).toFixed(2)} {req.currency} - {req.note}
+                    </Text>
+                    <TextInput
+                      style={[styles.searchInput, { backgroundColor: colors.cardSecondary, marginTop: 8, paddingHorizontal: 12, height: 40, borderRadius: 10, borderWidth: 1, borderColor: colors.border, color: colors.text }]}
+                      placeholder="Transaction PIN"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="number-pad"
+                      secureTextEntry
+                      value={requestPins[req.requestUid] || ''}
+                      onChangeText={(v) => setRequestPins((p) => ({ ...p, [req.requestUid]: v }))}
+                    />
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                      <TouchableOpacity
+                        style={[styles.closeDetailBtn, { backgroundColor: colors.success, flex: 1, height: 40 }]}
+                        onPress={() => handleAcceptRequest(req)}
+                        disabled={requestActionLoading === req.requestUid}
+                      >
+                        <Text style={styles.closeDetailText}>
+                          {requestActionLoading === req.requestUid ? 'Processing...' : 'Approve'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.closeDetailBtn, { backgroundColor: colors.danger, flex: 1, height: 40 }]}
+                        onPress={() => handleDeclineRequest(req)}
+                        disabled={requestActionLoading === req.requestUid}
+                      >
+                        <Text style={styles.closeDetailText}>Decline</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+            <TouchableOpacity
+              style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, marginTop: 12 }]}
+              onPress={() => setRequestsVisible(false)}
+            >
+              <Text style={[styles.closeDetailText, { color: colors.text }]}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Transaction Details Modal */}
       {selectedTx && (

@@ -52,6 +52,19 @@ const INITIAL_DEMO_WALLETS = [
     iban: 'LT12325000009284729104',
     bic: 'REVOLT21',
   },
+  {
+    id: 'wlt_cad_04',
+    currency: 'CAD',
+    name: 'Canadian Dollar',
+    symbol: 'C$',
+    flag: '🇨🇦',
+    balance: 1500.0,
+    minorUnits: 150000,
+    isPrimary: false,
+    accountNumber: '7301928374',
+    iban: 'CA123456789012345678',
+    bic: 'REVOCAD1',
+  },
 ];
 
 const INITIAL_STARTER_WALLETS = [
@@ -61,8 +74,8 @@ const INITIAL_STARTER_WALLETS = [
     name: 'US Dollar',
     symbol: '$',
     flag: '🇺🇸',
-    balance: 100.0,
-    minorUnits: 10000,
+    balance: 0.0,
+    minorUnits: 0,
     isPrimary: true,
     accountNumber: '9102837461',
     routingNumber: '021000021',
@@ -75,8 +88,8 @@ const INITIAL_STARTER_WALLETS = [
     name: 'British Pound',
     symbol: '£',
     flag: '🇬🇧',
-    balance: 50.0,
-    minorUnits: 5000,
+    balance: 0.0,
+    minorUnits: 0,
     isPrimary: false,
     accountNumber: '58392019',
     sortCode: '04-00-75',
@@ -89,12 +102,25 @@ const INITIAL_STARTER_WALLETS = [
     name: 'Euro',
     symbol: '€',
     flag: '🇪🇺',
-    balance: 50.0,
-    minorUnits: 5000,
+    balance: 0.0,
+    minorUnits: 0,
     isPrimary: false,
     accountNumber: '1029384756',
     iban: 'LT12325000001029384756',
     bic: 'REVOLT21',
+  },
+  {
+    id: 'wlt_cad_starter',
+    currency: 'CAD',
+    name: 'Canadian Dollar',
+    symbol: 'C$',
+    flag: '🇨🇦',
+    balance: 0.0,
+    minorUnits: 0,
+    isPrimary: false,
+    accountNumber: '7301928374',
+    iban: 'CA123456789012345678',
+    bic: 'REVOCAD1',
   },
 ];
 
@@ -304,6 +330,7 @@ export const EXCHANGE_RATES_TO_USD = {
   USD: 1.0,
   GBP: 1.2915,
   EUR: 1.0824,
+  CAD: 0.735,
 };
 
 // Rates map for direct conversion
@@ -318,6 +345,7 @@ export function getCurrencySymbol(curr) {
   switch (curr) {
     case 'GBP': return '£';
     case 'EUR': return '€';
+    case 'CAD': return 'C$';
     case 'USD':
     default: return '$';
   }

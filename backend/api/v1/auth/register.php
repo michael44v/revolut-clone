@@ -63,14 +63,11 @@ try {
     $stmtSet->execute();
     $stmtSet->close();
 
-    // Initialize starter wallets ($100 USD, £50 GBP, €50 EUR)
+    // Initialize wallet accounts with zero balances
     initialize_user_starter_wallets($userId);
 
-    // Initialize starter crypto holdings (0.005 BTC, 0.05 ETH)
-    initialize_user_starter_crypto($userId);
-
     // Initial welcome notification
-    create_notification($userId, 'security', 'Welcome to Revolut Simulation', 'Your account has been registered with isolated starter balances.', 'Shield');
+    create_notification($userId, 'security', 'Welcome to Revolut Simulation', 'Your account has been registered. All balances start at zero.', 'Shield');
 
     $conn->commit();
 
