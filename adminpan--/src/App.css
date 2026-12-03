@@ -53,3 +53,7 @@ tr:last-child td { border-bottom: none; }
 .actions button { background: var(--primary); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
 .actions button.danger { background: var(--danger); }
 a { color: var(--primary); }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; width: 420px; display: flex; flex-direction: column; gap: 10px; }
+.modal h3 { margin: 0 0 8px; }
+.modal input, .modal select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 14px; }

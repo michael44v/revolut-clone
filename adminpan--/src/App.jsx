@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api';
 import './App.css';
 
-const TABS = ['Dashboard', 'Users', 'KYC Review', 'Transactions', 'Logs'];
+const TABS = ['Dashboard', 'Users', 'Tables', 'Metrics', 'KYC Review', 'Transactions', 'Logs'];
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState('alex.rivera@example.com');
@@ -203,6 +203,10 @@ export default function App() {
         )}
 
         {tab === 'Users' && <UserTable users={users} />}
+
+        {tab === 'Tables' && <TablesExplorer />}
+
+        {tab === 'Metrics' && <MetricsView />}
 
         {tab === 'KYC Review' && (
           <div>
@@ -408,6 +412,236 @@ function LogTable({ rows }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function TablesExplorer() {
+  const [tables, setTables] = useState([]);
+  const [selected, setSelected] = useState('');
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [editRow, setEditRow] = useState(null);
+  const [editColumn, setEditColumn] = useState('');
+  const [editValue, setEditValue] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function loadTables() {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api('admin/tables');
+      setTables(res.tables || []);
+      if (!selected && res.tables && res.tables.length) {
+        setSelected(res.tables[0]);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadTable(name, newOffset = 0) {
+    if (!name) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api(`admin/table?name=${encodeURIComponent(name)}&limit=50&offset=${newOffset}`);
+      setData(res);
+      setOffset(newOffset);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadTables();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (selected) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      loadTable(selected, 0);
+    }
+  }, [selected]);
+
+  function openEdit(row) {
+    setEditRow(row);
+    const cols = data?.columns || [];
+    setEditColumn(cols[0] || '');
+    setEditValue(row[cols[0]] ?? '');
+  }
+
+  async function saveEdit() {
+    if (!editRow || !data) return;
+    const pk = data.primaryKey;
+    if (!pk) {
+      setError('This table has no primary key; editing is disabled.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await api('admin/table/update', {
+        method: 'POST',
+        body: {
+          table: selected,
+          id: editRow[pk],
+          column: editColumn,
+          value: editValue,
+        },
+      });
+      setEditRow(null);
+      await loadTable(selected, offset);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="filters">
+        <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+          {tables.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+        <button onClick={() => loadTable(selected, offset)}>Refresh</button>
+      </div>
+      {error && <div className="error">{error}</div>}
+      {loading && <p className="muted">Loading…</p>}
+      {data && (
+        <div>
+          <p className="muted">
+            {data.total} rows · primary key: {data.primaryKey || 'none'}
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  {data.columns.map((c) => (
+                    <th key={c}>{c}</th>
+                  ))}
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((r, i) => (
+                  <tr key={i}>
+                    {data.columns.map((c) => (
+                      <td key={c} className="mono">
+                        {String(r[c] ?? '')}
+                      </td>
+                    ))}
+                    <td>
+                      {data.primaryKey && (
+                        <button onClick={() => openEdit(r)}>Edit</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="filters" style={{ marginTop: 12 }}>
+            <button
+              disabled={offset === 0}
+              onClick={() => loadTable(selected, Math.max(0, offset - 50))}
+            >
+              Prev
+            </button>
+            <button
+              disabled={offset + 50 >= data.total}
+              onClick={() => loadTable(selected, offset + 50)}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+
+      {editRow && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <h3>Edit row</h3>
+            <label>Column</label>
+            <select value={editColumn} onChange={(e) => {
+              setEditColumn(e.target.value);
+              setEditValue(editRow[e.target.value] ?? '');
+            }}>
+              {(data?.columns || []).map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <label>Value</label>
+            <input value={editValue} onChange={(e) => setEditValue(e.target.value)} />
+            <div className="actions" style={{ marginTop: 12 }}>
+              <button onClick={saveEdit} disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button className="danger" onClick={() => setEditRow(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MetricsView() {
+  const [metrics, setMetrics] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api('admin/metrics');
+      setMetrics(res);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, []);
+
+  return (
+    <div>
+      <button onClick={load} style={{ marginBottom: 12 }}>Refresh</button>
+      {error && <div className="error">{error}</div>}
+      {loading && <p className="muted">Loading…</p>}
+      {metrics && (
+        <div>
+          <div className="stats-grid">
+            <StatCard label="Requests (24h)" value={metrics.requests24h} />
+            <StatCard label="Errors (24h)" value={metrics.errors24h} />
+            {Object.entries(metrics.counts || {}).map(([k, v]) => (
+              <StatCard key={k} label={k} value={v} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
