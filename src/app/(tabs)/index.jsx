@@ -8,7 +8,6 @@ import {
   Modal,
   Text,
   TouchableOpacity,
-  Switch,
   Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,7 +34,7 @@ import { DashboardSkeleton } from '../../components/SkeletonLoader';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { colors, isDark, setThemeMode } = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -252,27 +251,17 @@ if (txRes.success) {
         unreadNotificationsCount={unreadCount}
       />
 
-      {user?.revtag ? (
+      {user?.tag ? (
         <View style={[styles.tagRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.tagLabel, { color: colors.textSecondary }]}>Your tag</Text>
           <Text selectable style={[styles.tagValue, { color: colors.text }]}>
-            @{user.revtag}
+            @{user.tag}
           </Text>
           <Text style={[styles.tagHint, { color: colors.textMuted }]}>
             (long-press to copy)
           </Text>
         </View>
       ) : null}
-
-      <View style={[styles.themeRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.tagLabel, { color: colors.textSecondary }]}>Dark mode</Text>
-        <Switch
-          value={isDark}
-          onValueChange={(val) => setThemeMode(val ? 'dark' : 'light')}
-          thumbColor="#FFFFFF"
-          trackColor={{ false: '#D1D5DB', true: colors.primary }}
-        />
-      </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
