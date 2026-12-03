@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { Eye, EyeOff, TrendingUp, ChevronRight, Copy, Check } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { useTheme } from '../context/ThemeContext';
 
 export default function BalanceCard({
@@ -51,6 +52,9 @@ export default function BalanceCard({
         <TouchableOpacity
           style={[styles.tagPill, { backgroundColor: colors.chip, borderColor: colors.border }]}
           onPress={async () => {
+            try {
+              await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            } catch (_e) {}
             try {
               await Clipboard.setStringAsync(userTag);
             } catch (_e) {}

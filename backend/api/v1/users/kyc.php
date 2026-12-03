@@ -1,13 +1,15 @@
 <?php
 /**
  * POST /api/v1/users/kyc.php
- * Submit KYC verification and select one of the three tiers.
+ * Submit KYC verification: requires an ID document upload (base64 data URL or URL).
+ * Sets kyc_status='verified' and selected tier (Basic/Standard/Premium).
  */
 
 require_once __DIR__ . '/../../../config/cors.php';
 handle_cors();
 
 require_once __DIR__ . '/../../../config/database.php';
+require_once __DIR__ . '/../../../config/app.php';
 require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
@@ -16,24 +18,53 @@ $user = require_authenticated_user();
 $input = get_json_input();
 
 $allowedTiers = ['Basic', 'Standard', 'Premium'];
-$tier = sanitize_string($input['tier'] ?? 'Basic');
+$tier = sanitize_string($input['tier'] ?? 'Standard');
 if (!in_array($tier, $allowedTiers, true)) {
     json_error('Invalid KYC tier. Choose Basic, Standard or Premium.', 400);
 }
 
-// Optional personal details (stored as best-effort; schema only persists tier/kyc_status).
+$doc = trim($input['idDocument'] ?? ($input['id_document'] ?? ''));
+if ($doc === '') {
+    json_error('ID document upload is required for KYC verification', 400, ['needsDocument' => true]);
+}
+
+// Save base64 data URL to disk if provided; otherwise accept a URL as-is.
+$docUrl = null;
+if (preg_match('#^data:image/(png|jpe?g|webp);base64,#i', $doc)) {
+    $uploadDir = __DIR__ . '/../../../uploads/kyc/';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0755, true);
+    }
+    $parts = explode(',', $doc, 2);
+    $meta = $parts[0];
+    $data = base64_decode($parts[1] ?? '', true);
+    if ($data === false) {
+        json_error('Invalid ID document encoding', 400);
+    }
+    preg_match('#^data:image/([a-zA-Z0-9+]+);base64,#', $meta, $m);
+    $ext = strtolower($m[1] ?? 'png');
+    if ($ext === 'jpeg') $ext = 'jpg';
+    $fileName = 'kyc_' . $user['id'] . '_' . time() . '.' . $ext;
+    if (@file_put_contents($uploadDir . $fileName, $data) === false) {
+        json_error('Failed to store ID document', 500);
+    }
+    $appConfig = require __DIR__ . '/../../../config/app.php';
+    $docUrl = rtrim($appConfig['app_url'] ?? '', '/') . '/uploads/kyc/' . $fileName;
+} else {
+    $docUrl = filter_var($doc, FILTER_SANITIZE_URL);
+}
+
 $fullName = sanitize_string($input['fullName'] ?? ($user['name'] ?? ''));
 $phone = sanitize_string($input['phone'] ?? ($user['phone'] ?? ''));
 
 $conn = get_db_connection();
 
-$stmt = $conn->prepare("UPDATE users SET kyc_status = 'verified', tier = ?, name = COALESCE(NULLIF(?, ''), name), phone = COALESCE(NULLIF(?, ''), phone) WHERE id = ?");
-$stmt->bind_param("sssi", $tier, $fullName, $phone, $user['id']);
+$stmt = $conn->prepare("UPDATE users SET kyc_status = 'verified', tier = ?, kyc_document_url = ?, name = COALESCE(NULLIF(?, ''), name), phone = COALESCE(NULLIF(?, ''), phone) WHERE id = ?");
+$stmt->bind_param("ssssi", $tier, $docUrl, $fullName, $phone, $user['id']);
 $stmt->execute();
 $stmt->close();
 
-// Refresh user record
-$stmt = $conn->prepare("SELECT user_uid, name, email, phone, avatar_url, revtag, kyc_status, tier, is_demo FROM users WHERE id = ? LIMIT 1");
+$stmt = $conn->prepare("SELECT user_uid, name, email, phone, avatar_url, revtag, kyc_status, tier, kyc_document_url, is_demo FROM users WHERE id = ? LIMIT 1");
 $stmt->bind_param("i", $user['id']);
 $stmt->execute();
 $refreshed = $stmt->get_result()->fetch_assoc();
@@ -49,6 +80,7 @@ json_success('KYC verification completed', [
         'tag' => $refreshed['revtag'],
         'tier' => $refreshed['tier'],
         'kycStatus' => $refreshed['kyc_status'],
+        'kycDocumentUrl' => $refreshed['kyc_document_url'],
         'isDemo' => (bool) $refreshed['is_demo'],
     ],
 ]);

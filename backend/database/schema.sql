@@ -29,6 +29,7 @@ CREATE TABLE `users` (
   `revtag` VARCHAR(64) NOT NULL UNIQUE,
   `kyc_status` ENUM('unverified', 'pending', 'verified', 'rejected') DEFAULT 'verified',
   `tier` VARCHAR(50) DEFAULT 'Standard',
+  `kyc_document_url` VARCHAR(500) DEFAULT NULL,
   `is_demo` TINYINT(1) DEFAULT 0,
   `last_auth_at` DATETIME NULL,
   `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,

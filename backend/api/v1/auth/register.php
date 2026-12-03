@@ -51,7 +51,7 @@ $hash = password_hash($password, PASSWORD_BCRYPT);
 
 $conn->begin_transaction();
 try {
-    $stmt = $conn->prepare("INSERT INTO users (user_uid, name, email, password_hash, revtag, kyc_status, tier, is_demo) VALUES (?, ?, ?, ?, ?, 'verified', 'Standard', 0)");
+    $stmt = $conn->prepare("INSERT INTO users (user_uid, name, email, password_hash, revtag, kyc_status, tier, is_demo) VALUES (?, ?, ?, ?, ?, 'unverified', 'Standard', 0)");
     $stmt->bind_param("sssss", $userUid, $name, $email, $hash, $revtag);
     $stmt->execute();
     $userId = $stmt->insert_id;
@@ -79,7 +79,7 @@ try {
         'email' => $email,
         'avatar' => null,
         'tag' => $revtag,
-        'kycStatus' => 'verified',
+        'kycStatus' => 'unverified',
         'tier' => 'Standard',
         'isDemo' => false,
         'createdAt' => date('c')
