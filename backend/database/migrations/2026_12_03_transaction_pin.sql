@@ -1,6 +1,6 @@
 -- Add transaction PIN support to users table
 ALTER TABLE `users`
-  ADD COLUMN `transaction_pin_hash` VARCHAR(255) DEFAULT NULL AFTER `avatar_url`;
+  ADD COLUMN IF NOT EXISTS `transaction_pin_hash` VARCHAR(255) DEFAULT NULL AFTER `avatar_url`;
 
 CREATE TABLE IF NOT EXISTS `user_pins` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
