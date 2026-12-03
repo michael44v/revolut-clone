@@ -19,6 +19,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { authService, normalizeAvatarUrl } from '../../services/authService';
+import { apiRequest } from '../../services/api';
 import { biometricsService } from '../../utils/biometrics';
 import { storage } from '../../utils/storage';
 
@@ -37,6 +38,9 @@ export default function ProfileScreen() {
   const [twoFaSecret, setTwoFaSecret] = useState('');
   const [twoFaCode, setTwoFaCode] = useState('');
   const [twoFaLoading, setTwoFaLoading] = useState(false);
+  const [pinCode, setPinCode] = useState('');
+  const [pinLoading, setPinLoading] = useState(false);
+  const [hasPin, setHasPin] = useState(false);
 
   useEffect(() => {
     async function checkBio() {
@@ -54,6 +58,12 @@ export default function ProfileScreen() {
     (async () => {
       const res = await authService.get2faStatus();
       if (res?.success) setTwoFaEnabled(!!res.data?.enabled);
+    })();
+    (async () => {
+      try {
+        const res = await apiRequest('/auth/pin/status');
+        if (res?.success) setHasPin(!!res.data?.hasPin);
+      } catch (_e) {}
     })();
   }, []);
 
@@ -82,8 +92,8 @@ export default function ProfileScreen() {
           : asset.uri;
 
         // Upload to Cloudinary when configured, then persist the resulting URL.
-        const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
-        const uploadPreset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+        const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || 'dguvkirdr';
+        const uploadPreset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'futyApp';
         let uploadedUrl = null;
         if (cloudName && uploadPreset) {
           try {
@@ -290,6 +300,63 @@ export default function ProfileScreen() {
               </View>
               <ChevronRight size={18} color={colors.textSecondary} />
             </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Transaction PIN */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>TRANSACTION PIN</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8, lineHeight: 18 }}>
+            A 4-6 digit PIN required to authorize transfers and crypto sends.
+          </Text>
+          <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.menuItem}>
+              <View style={styles.menuLeft}>
+                <View style={[styles.iconBox, { backgroundColor: colors.cardSecondary }]}>
+                  <Shield size={18} color={colors.primary} />
+                </View>
+                <View>
+                  <Text style={[styles.menuTitle, { color: colors.text }]}>Transaction PIN</Text>
+                  <Text style={[styles.menuSub, { color: colors.textSecondary }]}>
+                    {hasPin ? 'Set — required for transfers' : 'Not set — tap to create'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            <View style={{ padding: 16 }}>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]}
+                placeholder={hasPin ? 'Enter new PIN to change' : 'Enter 4-6 digit PIN'}
+                placeholderTextColor={colors.textMuted}
+                keyboardType="number-pad"
+                value={pinCode}
+                onChangeText={setPinCode}
+                maxLength={6}
+                secureTextEntry
+              />
+              <TouchableOpacity
+                style={[styles.actionBtn, { backgroundColor: colors.primary, marginTop: 10 }]}
+                disabled={pinLoading || pinCode.length < 4}
+                onPress={async () => {
+                  setPinLoading(true);
+                  try {
+                    const res = await apiRequest('/auth/pin/setup', { method: 'POST', body: { pin: pinCode } });
+                    if (res?.success) {
+                      setHasPin(true);
+                      setPinCode('');
+                      Alert.alert('Success', 'Transaction PIN set.');
+                    } else {
+                      Alert.alert('Error', res?.message || 'Failed to set PIN');
+                    }
+                  } catch (_e) {
+                    Alert.alert('Error', 'Failed to set PIN');
+                  }
+                  setPinLoading(false);
+                }}
+              >
+                <Text style={styles.actionBtnText}>{pinLoading ? 'Saving...' : hasPin ? 'Change PIN' : 'Set PIN'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 

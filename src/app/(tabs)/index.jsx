@@ -8,10 +8,13 @@ import {
   Modal,
   Text,
   TouchableOpacity,
+  Switch,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { walletService } from '../../services/walletService';
 import { transactionService } from '../../services/transactionService';
 import { analyticsService, notificationService } from '../../services/dashboardService';
@@ -32,7 +35,8 @@ import { DashboardSkeleton } from '../../components/SkeletonLoader';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark, setThemeMode } = useTheme();
+  const { user } = useAuth();
 
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -164,13 +168,14 @@ if (txRes.success) {
     await loadData(true);
   };
 
-  const handleTransfer = async ({ recipientName, amount, currency, reference, totpCode }) => {
+  const handleTransfer = async ({ recipientName, amount, currency, reference, totpCode, pin }) => {
     const res = await transactionService.createSimulatedTransfer({
       recipientName,
       amount,
       currency,
       reference,
       totpCode,
+      pin,
     });
     await loadData(true);
     return res;
@@ -225,6 +230,7 @@ if (txRes.success) {
       amount: payload.amount,
       destinationType: payload.destinationType,
       destination: payload.destination,
+      pin: payload.pin,
     });
     await loadData(true);
     return res;
@@ -245,6 +251,28 @@ if (txRes.success) {
         onNotificationPress={() => setNotificationModalVisible(true)}
         unreadNotificationsCount={unreadCount}
       />
+
+      {user?.revtag ? (
+        <View style={[styles.tagRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.tagLabel, { color: colors.textSecondary }]}>Your tag</Text>
+          <Text selectable style={[styles.tagValue, { color: colors.text }]}>
+            @{user.revtag}
+          </Text>
+          <Text style={[styles.tagHint, { color: colors.textMuted }]}>
+            (long-press to copy)
+          </Text>
+        </View>
+      ) : null}
+
+      <View style={[styles.themeRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.tagLabel, { color: colors.textSecondary }]}>Dark mode</Text>
+        <Switch
+          value={isDark}
+          onValueChange={(val) => setThemeMode(val ? 'dark' : 'light')}
+          thumbColor="#FFFFFF"
+          trackColor={{ false: '#D1D5DB', true: colors.primary }}
+        />
+      </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -433,12 +461,25 @@ if (txRes.success) {
                 ) : null}
               </View>
 
-              <TouchableOpacity
-                style={[styles.closeDetailBtn, { backgroundColor: colors.primary }]}
-                onPress={() => setSelectedTx(null)}
-              >
-                <Text style={styles.closeDetailText}>Close Receipt</Text>
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
+                <TouchableOpacity
+                  style={[styles.closeDetailBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                  onPress={() => {
+                    const tx = selectedTx;
+                    Share.share({
+                      message: `Transaction Receipt\n${tx.title}\nAmount: ${tx.symbol}${Math.abs(tx.amount).toFixed(2)}\nStatus: ${tx.status}\nReference: ${tx.reference}`,
+                    }).catch(() => {});
+                  }}
+                >
+                  <Text style={styles.closeDetailText}>Share / Download</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, flex: 1 }]}
+                  onPress={() => setSelectedTx(null)}
+                >
+                  <Text style={[styles.closeDetailText, { color: colors.text }]}>Close</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </Modal>
@@ -450,6 +491,29 @@ if (txRes.success) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  tagRow: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tagLabel: { fontSize: 12, fontWeight: '600' },
+  tagValue: { fontSize: 14, fontWeight: '700', flex: 1 },
+  tagHint: { fontSize: 10 },
+  themeRow: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   scrollContent: {
     paddingBottom: 24,

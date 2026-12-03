@@ -16,6 +16,9 @@ $asset = strtoupper(trim($input['asset'] ?? ''));
 $fromCurrency = strtoupper(trim($input['fromCurrency'] ?? 'USD'));
 $amount = (float) ($input['amount'] ?? 0);
 $idempotencyKey = $input['idempotencyKey'] ?? null;
+if ($idempotencyKey === null || $idempotencyKey === '') {
+    $idempotencyKey = 'buy_' . (int) $user['id'] . '_' . uniqid('', true);
+}
 
 if ($asset === '' || $amount <= 0) {
     json_error('asset and a positive amount are required', 400);

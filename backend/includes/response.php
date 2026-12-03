@@ -17,6 +17,25 @@ function json_response(bool $success, string $message, $data = null, int $status
     ];
 
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    // Append a request log entry for the admin dashboard.
+    $logDir = __DIR__ . '/../logs';
+    if (!is_dir($logDir)) {
+        @mkdir($logDir, 0755, true);
+    }
+    $logFile = $logDir . '/requests.log';
+    $logEntry = [
+        'time' => date('c'),
+        'method' => $_SERVER['REQUEST_METHOD'] ?? 'GET',
+        'route' => parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/',
+        'status' => $statusCode,
+        'success' => $success,
+        'message' => $message,
+        'ip' => $_SERVER['REMOTE_ADDR'] ?? '',
+        'ua' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+    ];
+    @file_put_contents($logFile, json_encode($logEntry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
+
     exit;
 }
 

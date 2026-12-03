@@ -92,6 +92,7 @@ function initialize_user_starter_crypto(int $userId): void {
  * pay the resulting cash to another user.
  */
 function crypto_convert_to_cash(int $userId, string $asset, int $units, string $toCurrency, ?string $idempotencyKey = null): array {
+    $idempotencyKey = $idempotencyKey ?: ('conv_' . $userId . '_' . uniqid('', true));
     $asset = strtoupper($asset);
     $toCurrency = strtoupper($toCurrency);
 
@@ -225,6 +226,7 @@ function crypto_convert_to_cash(int $userId, string $asset, int $units, string $
  * writing a balanced transaction + ledger entries.
  */
 function crypto_buy(int $userId, string $asset, string $fromCurrency, float $fiatAmount, ?string $idempotencyKey = null): array {
+    $idempotencyKey = $idempotencyKey ?: ('buy_' . $userId . '_' . uniqid('', true));
     $asset = strtoupper($asset);
     $fromCurrency = strtoupper($fromCurrency);
 
@@ -348,6 +350,7 @@ function crypto_buy(int $userId, string $asset, string $fromCurrency, float $fia
  * Send crypto to another user (by revtag) or to an external address.
  */
 function crypto_send(int $userId, string $asset, int $units, string $destinationType, string $destination, ?string $idempotencyKey = null): array {
+    $idempotencyKey = $idempotencyKey ?: ('snd_' . $userId . '_' . uniqid('', true));
     $asset = strtoupper($asset);
     $destinationType = strtolower($destinationType);
 

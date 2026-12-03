@@ -30,6 +30,9 @@ $toCurrency = strtoupper(sanitize_string($input['toCurrency'] ?? ''));
 $recipient = sanitize_string($input['recipient'] ?? ($input['recipientName'] ?? ''));
 $reference = sanitize_string($input['reference'] ?? '');
 $idempotencyKey = $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ($input['idempotencyKey'] ?? null);
+if ($idempotencyKey === null || $idempotencyKey === '') {
+    $idempotencyKey = 'conv_' . (int) $user['id'] . '_' . uniqid('', true);
+}
 
 if (!$asset || !$amount || !validate_supported_currency($toCurrency)) {
     json_error('Valid asset, amount and target currency (USD, GBP, EUR) required', 400);

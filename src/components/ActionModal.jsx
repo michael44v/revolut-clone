@@ -34,6 +34,7 @@ export default function ActionModal({
   const [statusMessage, setStatusMessage] = useState('');
   const [requires2fa, setRequires2fa] = useState(false);
   const [totpCode, setTotpCode] = useState('');
+  const [pin, setPin] = useState('');
 
   const resetFields = () => {
     setAmount('');
@@ -72,6 +73,7 @@ export default function ActionModal({
       currency: selectedCurrency,
       reference,
       totpCode: requires2fa ? totpCode : '',
+      pin: pin.trim(),
     });
     setLoading(false);
     if (res && res.success === false) {
@@ -312,6 +314,23 @@ export default function ActionModal({
                     />
                   </View>
                 ) : null}
+
+                <View style={{ marginTop: 12 }}>
+                  <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Transaction PIN (if set)</Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
+                    ]}
+                    placeholder="••••"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="number-pad"
+                    value={pin}
+                    onChangeText={setPin}
+                    maxLength={6}
+                    secureTextEntry
+                  />
+                </View>
 
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: colors.primary }]}

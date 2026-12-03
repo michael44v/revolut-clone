@@ -197,32 +197,60 @@ export const notificationService = {
 
 export const savingsService = {
   async getPockets() {
-    return {
-      success: true,
-      message: 'Savings pockets retrieved',
-      data: [
-        {
-          id: 'pck_01',
-          name: 'Tokyo Trip ✈️',
-          targetAmount: 4000,
-          currentAmount: 2650,
-          currency: 'USD',
-          symbol: '$',
-          targetDate: 'Dec 2025',
-          color: '#635BFF',
-        },
-        {
-          id: 'pck_02',
-          name: 'Emergency Rainy Day ☔️',
-          targetAmount: 10000,
-          currentAmount: 7800,
-          currency: 'USD',
-          symbol: '$',
-          targetDate: 'Ongoing',
-          color: '#16A36A',
-        },
-      ],
+    let stored = [];
+    try {
+      const raw = await (await import('../utils/storage')).storage.getItem('savings_pockets');
+      if (raw) stored = JSON.parse(raw);
+    } catch (_e) {}
+    const seed = [
+      {
+        id: 'pck_01',
+        name: 'Tokyo Trip ✈️',
+        targetAmount: 4000,
+        currentAmount: 2650,
+        currency: 'USD',
+        symbol: '$',
+        targetDate: 'Dec 2025',
+        color: '#635BFF',
+        type: 'flexible',
+      },
+      {
+        id: 'pck_02',
+        name: 'Emergency Rainy Day ☔️',
+        targetAmount: 10000,
+        currentAmount: 7800,
+        currency: 'USD',
+        symbol: '$',
+        targetDate: 'Ongoing',
+        color: '#16A36A',
+        type: 'fixed',
+      },
+    ];
+    const merged = stored.length ? stored : seed;
+    return { success: true, message: 'Savings pockets retrieved', data: merged };
+  },
+
+  async createPocket({ name, targetAmount, currency, type, color }) {
+    const pockets = (await this.getPockets()).data || [];
+    const symbol = currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : '$';
+    const newPocket = {
+      id: 'pck_' + Date.now(),
+      name: name || 'New Plan',
+      targetAmount: Number(targetAmount) || 0,
+      currentAmount: 0,
+      currency,
+      symbol,
+      targetDate: type === 'fixed' ? 'Fixed term' : 'Flexible',
+      color: color || '#635BFF',
+      type: type || 'flexible',
+      createdAt: new Date().toISOString(),
     };
+    pockets.push(newPocket);
+    try {
+      const { storage } = await import('../utils/storage');
+      await storage.setItem('savings_pockets', JSON.stringify(pockets));
+    } catch (_e) {}
+    return { success: true, message: 'Savings plan created', data: newPocket };
   },
 };
 

@@ -35,6 +35,7 @@ export default function CryptoConvertModal({
   const [recipient, setRecipient] = useState('');
   const [destinationType, setDestinationType] = useState('tag');
   const [destination, setDestination] = useState('');
+  const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -126,6 +127,7 @@ export default function CryptoConvertModal({
         amount: numericAmount,
         destinationType,
         destination: destination.trim(),
+        pin: pin.trim(),
       });
       setLoading(false);
       if (res && res.success) {
@@ -326,6 +328,24 @@ export default function CryptoConvertModal({
                           value={destination}
                           onChangeText={setDestination}
                         />
+                        <View style={{ marginTop: 12 }}>
+                          <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+                            Transaction PIN (if set)
+                          </Text>
+                          <TextInput
+                            style={[
+                              styles.input,
+                              { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
+                            ]}
+                            placeholder="••••"
+                            placeholderTextColor={colors.textMuted}
+                            keyboardType="number-pad"
+                            value={pin}
+                            onChangeText={setPin}
+                            maxLength={6}
+                            secureTextEntry
+                          />
+                        </View>
                       </>
                     ) : (
                       <>

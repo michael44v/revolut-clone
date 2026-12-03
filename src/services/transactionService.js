@@ -77,9 +77,11 @@ export const transactionService = {
     currency,
     reference,
     totpCode,
+    pin,
   }) {
     const body = { recipientName, amount, currency, reference };
     if (totpCode) body.totpCode = totpCode;
+    if (pin) body.pin = pin;
     const res = await apiRequest('/transfers/send', {
       method: 'POST',
       body,

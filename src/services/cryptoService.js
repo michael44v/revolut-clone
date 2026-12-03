@@ -62,10 +62,10 @@ export const cryptoService = {
     };
   },
 
-  async sendCrypto({ asset, amount, destinationType, destination }) {
+  async sendCrypto({ asset, amount, destinationType, destination, pin }) {
     const res = await apiRequest('/crypto/send', {
       method: 'POST',
-      body: { asset, amount, destinationType, destination },
+      body: { asset, amount, destinationType, destination, pin: pin || '' },
     });
 
     if (res?.success && res.data?.send) {

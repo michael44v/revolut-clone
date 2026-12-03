@@ -45,6 +45,9 @@ $routeMap = [
     'auth/2fa/verify' => 'api/v1/auth/2fa_verify.php',
     'auth/2fa/status' => 'api/v1/auth/2fa_status.php',
     'auth/2fa/disable' => 'api/v1/auth/2fa_disable.php',
+    'auth/pin/status' => 'api/v1/auth/pin_status.php',
+    'auth/pin/setup' => 'api/v1/auth/pin_setup.php',
+    'auth/pin/verify' => 'api/v1/auth/pin_verify.php',
     'users/profile' => 'api/v1/users/profile.php',
     'users/update_profile' => 'api/v1/users/update_profile.php',
     'users/update_avatar' => 'api/v1/users/update_avatar.php',
@@ -72,6 +75,8 @@ $routeMap = [
     'notifications/mark_read' => 'api/v1/notifications/mark_read.php',
     'notifications/mark_all_read' => 'api/v1/notifications/mark_all_read.php',
     'dashboard' => 'api/v1/dashboard/index.php',
+    'admin/logs' => 'logs_dashboard.php',
+    'logs' => 'logs_dashboard.php',
 ];
 
 if ($route !== '' && isset($routeMap[$route])) {

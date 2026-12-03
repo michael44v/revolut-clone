@@ -9,6 +9,7 @@ import {
   Modal,
   Image,
   ActivityIndicator,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Send, ArrowDownLeft, Repeat, Coins } from 'lucide-react-native';
@@ -339,12 +340,25 @@ export default function PaymentsScreen() {
                 </View>
               </View>
 
-              <TouchableOpacity
-                style={[styles.closeDetailBtn, { backgroundColor: colors.primary }]}
-                onPress={() => setSelectedTx(null)}
-              >
-                <Text style={styles.closeDetailText}>Close Receipt</Text>
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
+                <TouchableOpacity
+                  style={[styles.closeDetailBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                  onPress={() => {
+                    const tx = selectedTx;
+                    Share.share({
+                      message: `Transaction Receipt\n${tx.title}\nAmount: ${tx.symbol}${Math.abs(tx.amount).toFixed(2)}\nStatus: ${tx.status}\nReference: ${tx.reference}`,
+                    }).catch(() => {});
+                  }}
+                >
+                  <Text style={styles.closeDetailText}>Share / Download</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, flex: 1 }]}
+                  onPress={() => setSelectedTx(null)}
+                >
+                  <Text style={[styles.closeDetailText, { color: colors.text }]}>Close</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </Modal>
