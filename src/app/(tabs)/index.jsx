@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { walletService } from '../../services/walletService';
+import { apiRequest } from '../../services/api';
 import { transactionService } from '../../services/transactionService';
 import { analyticsService, notificationService } from '../../services/dashboardService';
 import { cryptoService } from '../../services/cryptoService';
@@ -171,6 +172,13 @@ if (txRes.success) {
   };
 
   const handleTransfer = async ({ recipientName, amount, currency, reference, totpCode, pin }) => {
+    try {
+      const pinRes = await apiRequest('/auth/pin/status');
+      if (!pinRes?.success || !pinRes?.data?.hasPin) {
+        Alert.alert('PIN Required', 'Please set up a transaction PIN in your Profile before transferring money.');
+        return { success: false, message: 'Transaction PIN required' };
+      }
+    } catch (_e) {}
     if (user?.kycStatus !== 'verified') {
       Alert.alert('KYC Required', 'Complete KYC verification in your Profile before transferring money.');
       return { success: false, message: 'KYC verification required' };
@@ -235,6 +243,13 @@ if (txRes.success) {
   };
 
   const handleCryptoSend = async (payload) => {
+    try {
+      const pinRes = await apiRequest('/auth/pin/status');
+      if (!pinRes?.success || !pinRes?.data?.hasPin) {
+        Alert.alert('PIN Required', 'Please set up a transaction PIN in your Profile before sending crypto.');
+        return { success: false, message: 'Transaction PIN required' };
+      }
+    } catch (_e) {}
     if (user?.kycStatus !== 'verified') {
       Alert.alert('KYC Required', 'Complete KYC verification in your Profile before sending crypto.');
       return { success: false, message: 'KYC verification required' };
