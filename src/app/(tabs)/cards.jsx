@@ -22,7 +22,7 @@ export default function CardsScreen() {
   const [kycLoading, setKycLoading] = useState(false);
 
   const handleGetCard = () => {
-    if (user?.kycStatus !== 'verified') {
+    if (user?.kycStatus !== 'verified' || user?.tier === 'Standard') {
       setKycVisible(true);
       return;
     }

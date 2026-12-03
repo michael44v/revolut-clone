@@ -425,7 +425,7 @@ function crypto_send(int $userId, string $asset, int $units, string $destination
         // Use a null wallet (crypto asset) for sender ledger debit
         $stmtTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, idempotency_key, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         // amount_minor stored as units (integer) for crypto ledger consistency
-        $stmtTx->bind_param("siisssssssssiss", $txUid, $userId, $idempotencyKey, $title, $subtitle, $category, $iconName, $type, $status, $asset, $asset, $units, $reference, $destination);
+        $stmtTx->bind_param("sissssssssisss", $txUid, $userId, $idempotencyKey, $title, $subtitle, $category, $iconName, $type, $status, $asset, $asset, $units, $reference, $destination);
         $stmtTx->execute();
         $txId = $stmtTx->insert_id;
         $stmtTx->close();
@@ -441,7 +441,7 @@ function crypto_send(int $userId, string $asset, int $units, string $destination
             $rTitle = "Received {$asset}";
             $rSubtitle = number_format($assetAmount, 8) . " {$asset} ← " . ($destinationType === 'tag' ? $destination : 'external');
             $stmtRTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmtRTx->bind_param("sisssssssssiss", $recipientTxUid, $recipientUserId, $rTitle, $rSubtitle, $category, $iconName, 'credit', $status, $asset, $asset, $units, $reference, $destination);
+            $stmtRTx->bind_param("sissssssssiss", $recipientTxUid, $recipientUserId, $rTitle, $rSubtitle, $category, $iconName, 'credit', $status, $asset, $asset, $units, $reference, $destination);
             $stmtRTx->execute();
             $recipientTxId = $stmtRTx->insert_id;
             $stmtRTx->close();

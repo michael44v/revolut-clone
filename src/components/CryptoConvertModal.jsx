@@ -10,9 +10,11 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { X, Coins, Check, ArrowRight } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
+import { contactService } from '../services/contactService';
 
 const FIAT_CURRENCIES = ['USD', 'GBP', 'EUR', 'CAD'];
 
@@ -41,6 +43,8 @@ export default function CryptoConvertModal({
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [recipientInfo, setRecipientInfo] = useState(null);
+  const [recipientLoading, setRecipientLoading] = useState(false);
 
   const available = holdings.filter((holding) => Number(holding.units) > 0);
   const fromWallet = (wallets || []).find((wallet) => wallet.currency === fromCurrency);
@@ -86,6 +90,35 @@ export default function CryptoConvertModal({
     onClose();
   };
 
+  useEffect(() => {
+    if (mode !== 'send' || destinationType !== 'tag') {
+      const t = setTimeout(() => {
+        setRecipientInfo(null);
+        setRecipientLoading(false);
+      }, 0);
+      return () => clearTimeout(t);
+    }
+    const q = destination.trim();
+    if (q.length < 2) {
+      const t = setTimeout(() => setRecipientInfo(null), 0);
+      return () => clearTimeout(t);
+    }
+    let cancelled = false;
+    const t0 = setTimeout(() => setRecipientLoading(true), 0);
+    const t = setTimeout(async () => {
+      const res = await contactService.lookupUser(q);
+      if (cancelled) return;
+      setRecipientLoading(false);
+      if (res?.success) setRecipientInfo(res.data.user);
+      else setRecipientInfo(null);
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(t0);
+      clearTimeout(t);
+    };
+  }, [destination, destinationType, mode]);
+
   const handleSubmit = async () => {
     setError('');
     setMessage('');
@@ -123,6 +156,10 @@ export default function CryptoConvertModal({
       }
     } else if (mode === 'send') {
       if (!asset || !numericAmount || numericAmount <= 0 || !destination.trim()) return;
+      if (destinationType === 'tag' && !recipientInfo) {
+        setError('Recipient tag not found');
+        return;
+      }
       setLoading(true);
       const res = await onSend({
         asset,
@@ -334,6 +371,27 @@ export default function CryptoConvertModal({
                           value={destination}
                           onChangeText={setDestination}
                         />
+                        {destinationType === 'tag' ? (
+                          recipientLoading ? (
+                            <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>Searching...</Text>
+                          ) : recipientInfo ? (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, padding: 8, borderRadius: 12, backgroundColor: colors.cardSecondary }}>
+                              {recipientInfo.avatar ? (
+                                <Image source={{ uri: recipientInfo.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
+                              ) : (
+                                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                                  <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{(recipientInfo.name || '?').charAt(0)}</Text>
+                                </View>
+                              )}
+                              <View>
+                                <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>{recipientInfo.name}</Text>
+                                <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{recipientInfo.revtag}</Text>
+                              </View>
+                            </View>
+                          ) : destination.trim().length >= 2 ? (
+                            <Text style={{ color: colors.danger, fontSize: 12, marginTop: 6 }}>Recipient tag not found</Text>
+                          ) : null
+                        ) : null}
                         <View style={{ marginTop: 12 }}>
                           <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
                             Transaction PIN (if set)
