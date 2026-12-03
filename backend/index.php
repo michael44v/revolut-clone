@@ -82,6 +82,9 @@ $routeMap = [
     'notifications/mark_all_read' => 'api/v1/notifications/mark_all_read.php',
     'dashboard' => 'api/v1/dashboard/index.php',
     'admin/logs' => 'logs_dashboard.php',
+    'admin/users' => 'api/v1/admin/users.php',
+    'admin/transactions' => 'api/v1/admin/transactions.php',
+    'admin/kyc/decide' => 'api/v1/admin/kyc_decide.php',
     'logs' => 'logs_dashboard.php',
 ];
 

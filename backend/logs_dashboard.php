@@ -31,6 +31,20 @@ foreach ($entries as $e) {
     }
     $filtered[] = $e;
 }
+<?php
+if (($_GET['format'] ?? '') === 'json') {
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode([
+        'success' => true,
+        'message' => 'Request logs retrieved',
+        'data' => [
+            'entries' => array_values($filtered),
+            'total' => count($entries),
+            'shown' => count($filtered),
+        ],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
