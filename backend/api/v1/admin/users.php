@@ -5,7 +5,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/response.php';
 
-$user = require_authenticated_user();
+$user = require_admin_user();
 $conn = get_db_connection();
 
 $stmt = $conn->prepare("SELECT id, user_uid, name, email, phone, revtag, kyc_status, tier, kyc_document_url, is_demo, created_at FROM users ORDER BY id DESC LIMIT 200");

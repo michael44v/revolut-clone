@@ -5,7 +5,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/response.php';
 
-$user = require_authenticated_user();
+$user = require_admin_user();
 $conn = get_db_connection();
 
 $tables = ['users','wallets','transactions','cards','crypto_holdings','exchange_rates','ledger_entries','notifications','transfer_requests','user_2fa','user_pins','user_sessions','user_settings'];

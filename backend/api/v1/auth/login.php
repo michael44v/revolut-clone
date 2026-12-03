@@ -24,7 +24,7 @@ if (!$email || !$password) {
 }
 
 $conn = get_db_connection();
-$stmt = $conn->prepare("SELECT id, user_uid, name, email, password_hash, avatar_url, revtag, kyc_status, tier, is_demo, created_at FROM users WHERE email = ? LIMIT 1");
+$stmt = $conn->prepare("SELECT id, user_uid, name, email, password_hash, avatar_url, revtag, kyc_status, tier, is_demo, is_admin, created_at FROM users WHERE email = ? LIMIT 1");
 $stmt->bind_param("s", $email);
 $stmt->execute();
 $res = $stmt->get_result();
@@ -72,6 +72,7 @@ $userData = [
     'kycStatus' => $user['kyc_status'],
     'tier' => $user['tier'],
     'isDemo' => (bool) $user['is_demo'],
+    'isAdmin' => (bool) $user['is_admin'],
     'createdAt' => date('c', strtotime($user['created_at']))
 ];
 

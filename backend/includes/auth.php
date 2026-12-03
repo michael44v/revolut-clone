@@ -38,7 +38,7 @@ function require_authenticated_user(): array {
     $userId = (int) $payload['sub'];
     $conn = get_db_connection();
 
-    $stmt = $conn->prepare("SELECT id, user_uid, name, email, phone, avatar_url, revtag, kyc_status, tier, is_demo FROM users WHERE id = ? LIMIT 1");
+    $stmt = $conn->prepare("SELECT id, user_uid, name, email, phone, avatar_url, revtag, kyc_status, tier, is_demo, is_admin FROM users WHERE id = ? LIMIT 1");
     $stmt->bind_param("i", $userId);
     $stmt->execute();
     $res = $stmt->get_result();
@@ -49,6 +49,14 @@ function require_authenticated_user(): array {
         json_error('User account does not exist or has been disabled', 401);
     }
 
+    return $user;
+}
+
+function require_admin_user(): array {
+    $user = require_authenticated_user();
+    if (empty($user['is_admin'])) {
+        json_error('Admin access required', 403);
+    }
     return $user;
 }
 

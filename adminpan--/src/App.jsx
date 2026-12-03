@@ -19,6 +19,9 @@ function Login({ onLogin }) {
         method: 'POST',
         body: { email, password },
       });
+      if (!data.user?.isAdmin) {
+        throw new Error('Admin access required');
+      }
       setToken(data.token);
       onLogin(data.user);
     } catch (err) {
@@ -69,7 +72,13 @@ export default function App() {
   useEffect(() => {
     if (getToken()) {
       api('auth/me')
-        .then((data) => setUser(data))
+        .then((data) => {
+          if (!data?.isAdmin) {
+            setToken(null);
+            return;
+          }
+          setUser(data);
+        })
         .catch(() => setToken(null));
     }
   }, []);

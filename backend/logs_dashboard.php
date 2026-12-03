@@ -6,6 +6,10 @@
 require_once __DIR__ . '/config/cors.php';
 handle_cors();
 
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/response.php';
+$adminUser = require_admin_user();
+
 $logFile = __DIR__ . '/logs/requests.log';
 $entries = [];
 if (is_file($logFile)) {

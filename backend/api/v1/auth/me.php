@@ -19,7 +19,8 @@ $userData = [
     'tag' => $user['revtag'],
     'kycStatus' => $user['kyc_status'],
     'tier' => $user['tier'],
-    'isDemo' => (bool) $user['is_demo']
+    'isDemo' => (bool) $user['is_demo'],
+    'isAdmin' => (bool) $user['is_admin']
 ];
 
 json_success('Authenticated user retrieved', ['user' => $userData]);

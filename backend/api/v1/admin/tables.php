@@ -5,7 +5,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/response.php';
 
-$user = require_authenticated_user();
+$user = require_admin_user();
 $conn = get_db_connection();
 
 $res = $conn->query("SHOW TABLES");
