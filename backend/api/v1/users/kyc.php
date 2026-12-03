@@ -46,10 +46,6 @@ $docUrl = null;
 if ($doc === '') {
     $docUrl = $existingDoc;
 } else if (preg_match('#^data:image/(png|jpe?g|webp);base64,#i', $doc)) {
-    $uploadDir = __DIR__ . '/../../../uploads/kyc/';
-    if (!is_dir($uploadDir)) {
-        @mkdir($uploadDir, 0755, true);
-    }
     $parts = explode(',', $doc, 2);
     $meta = $parts[0];
     $data = base64_decode($parts[1] ?? '', true);
@@ -60,11 +56,47 @@ if ($doc === '') {
     $ext = strtolower($m[1] ?? 'png');
     if ($ext === 'jpeg') $ext = 'jpg';
     $fileName = 'kyc_' . $user['id'] . '_' . time() . '.' . $ext;
-    if (@file_put_contents($uploadDir . $fileName, $data) === false) {
-        json_error('Failed to store ID document', 500);
+
+    $cloudName = getenv('CLOUDINARY_CLOUD_NAME') ?: 'dguvkirdr';
+    $uploadPreset = getenv('CLOUDINARY_UPLOAD_PRESET') ?: 'futyApp';
+    $uploadedUrl = null;
+    if ($cloudName && $uploadPreset && function_exists('curl_init')) {
+        $mime = 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext);
+        $tmpFile = tempnam(sys_get_temp_dir(), 'kyc_');
+        @file_put_contents($tmpFile, $data);
+        $cfile = new CURLFile($tmpFile, $mime, $fileName);
+        $post = ['file' => $cfile, 'upload_preset' => $uploadPreset];
+        $ch = curl_init("https://api.cloudinary.com/v1_1/{$cloudName}/image/upload");
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        $resp = curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        @unlink($tmpFile);
+        if ($httpCode >= 200 && $httpCode < 300 && $resp) {
+            $json = json_decode($resp, true);
+            if (is_array($json) && !empty($json['secure_url'])) {
+                $uploadedUrl = $json['secure_url'];
+            }
+        }
     }
-    $appConfig = require __DIR__ . '/../../../config/app.php';
-    $docUrl = rtrim($appConfig['app_url'] ?? '', '/') . '/uploads/kyc/' . $fileName;
+
+    if ($uploadedUrl) {
+        $docUrl = $uploadedUrl;
+    } else {
+        // Fallback to local storage if Cloudinary is unavailable.
+        $uploadDir = __DIR__ . '/../../../uploads/kyc/';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0755, true);
+        }
+        if (@file_put_contents($uploadDir . $fileName, $data) === false) {
+            json_error('Failed to store ID document', 500);
+        }
+        $appConfig = require __DIR__ . '/../../../config/app.php';
+        $docUrl = rtrim($appConfig['app_url'] ?? '', '/') . '/uploads/kyc/' . $fileName;
+    }
 } else {
     $docUrl = filter_var($doc, FILTER_SANITIZE_URL);
 }
