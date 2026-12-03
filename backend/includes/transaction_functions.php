@@ -141,7 +141,8 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
         $stmtRecip->close();
 
         if ($recipUser) {
-            $recipWallet = get_wallet_by_currency((int) $recipUser['id'], $currency);
+            $recipUserId = (int) $recipUser['id'];
+            $recipWallet = get_wallet_by_currency($recipUserId, $currency);
             if ($recipWallet) {
                 $stmtRecipUpdate = $conn->prepare("UPDATE wallets SET balance_minor = balance_minor + ? WHERE id = ?");
                 $stmtRecipUpdate->bind_param("ii", $amountMinor, $recipWallet['internalId']);
@@ -154,6 +155,28 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
                 $stmtL2->bind_param("iiiss", $txId, $recipWallet['internalId'], $amountMinor, $currency, $descCredit);
                 $stmtL2->execute();
                 $stmtL2->close();
+
+                // Fetch sender identifier for counterparty
+                $stmtSender = $conn->prepare("SELECT revtag, name FROM users WHERE id = ? LIMIT 1");
+                $stmtSender->bind_param("i", $userId);
+                $stmtSender->execute();
+                $sender = $stmtSender->get_result()->fetch_assoc();
+                $stmtSender->close();
+                $senderLabel = $sender['revtag'] ?? ($sender['name'] ?? ('User #' . $userId));
+
+                // Recipient transaction record (credit)
+                $recipTxUid = 'tx_' . time() . '_' . bin2hex(random_bytes(3));
+                $rTitle = "Received {$currency} from {$senderLabel}";
+                $rSubtitle = $reference ?: 'Personal Transfer';
+                $rCategory = 'Transfer';
+                $rIcon = 'ArrowDownLeft';
+                $rType = 'credit';
+                $rStatus = 'completed';
+                $rRef = 'TRF-' . substr((string) time(), -6);
+                $stmtRTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmtRTx->bind_param("siisssssssssis", $recipTxUid, $recipUserId, $recipWallet['internalId'], $rTitle, $rSubtitle, $rCategory, $rIcon, $rType, $rStatus, $currency, $symbol, $amountMinor, $rRef, $senderLabel);
+                $stmtRTx->execute();
+                $stmtRTx->close();
             }
         }
 
@@ -166,6 +189,16 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
             "Sent {$symbol}" . number_format(minor_to_amount($amountMinor), 2) . " to {$recipientName}.",
             'ArrowUpRight'
         );
+
+        if (!empty($recipUser) && isset($senderLabel)) {
+            create_notification(
+                (int) $recipUser['id'],
+                'transfer',
+                'Money Received',
+                "Received {$symbol}" . number_format(minor_to_amount($amountMinor), 2) . " from {$senderLabel}.",
+                'ArrowDownLeft'
+            );
+        }
 
         return [
             'transaction_uid' => $txUid,
