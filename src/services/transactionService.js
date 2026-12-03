@@ -97,26 +97,15 @@ export const transactionService = {
       return res;
     }
 
-    try {
-      const result = await financialStore.sendTransfer({
-        recipientName,
-        amount,
-        currency,
-        reference,
-      });
-
-      return {
-        success: true,
-        message: 'Transfer completed successfully',
-        data: result.transaction,
-      };
-    } catch (err) {
-      return {
-        success: false,
-        message: err.message || 'Transfer failed',
-        data: null,
-      };
-    }
+    // Do not fall back to a local transfer: backend PIN/KYC/balance checks
+    // must be enforced. Surface the server's response (or error) instead.
+    return {
+      success: false,
+      message: res?.message || 'Transfer failed',
+      data: null,
+      needsPin: Boolean(res?.needsPin || res?.data?.needsPin),
+      needsPinSetup: Boolean(res?.needsPinSetup || res?.data?.needsPinSetup),
+    };
   },
 
   async createSimulatedRequest({

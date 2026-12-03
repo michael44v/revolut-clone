@@ -56,6 +56,7 @@ export default function HomeScreen() {
   const [cryptoError, setCryptoError] = useState('');
   const [cryptoVisible, setCryptoVisible] = useState(false);
   const [cryptoMode, setCryptoMode] = useState('convert');
+  const [pinSetupVisible, setPinSetupVisible] = useState(false);
 
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent && wallets.length === 0) {
@@ -175,7 +176,7 @@ if (txRes.success) {
     try {
       const pinRes = await apiRequest('/auth/pin/status');
       if (!pinRes?.success || !pinRes?.data?.hasPin) {
-        Alert.alert('PIN Required', 'Please set up a transaction PIN in your Profile before transferring money.');
+        setPinSetupVisible(true);
         return { success: false, message: 'Transaction PIN required' };
       }
     } catch (_e) {}
@@ -246,7 +247,7 @@ if (txRes.success) {
     try {
       const pinRes = await apiRequest('/auth/pin/status');
       if (!pinRes?.success || !pinRes?.data?.hasPin) {
-        Alert.alert('PIN Required', 'Please set up a transaction PIN in your Profile before sending crypto.');
+        setPinSetupVisible(true);
         return { success: false, message: 'Transaction PIN required' };
       }
     } catch (_e) {}
@@ -492,6 +493,35 @@ if (txRes.success) {
           </View>
         </Modal>
       )}
+
+      {/* Transaction PIN Setup Modal */}
+      <Modal visible={pinSetupVisible} transparent animationType="fade">
+        <View style={[styles.detailOverlay, { backgroundColor: colors.modalOverlay }]}>
+          <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.detailTitle, { color: colors.text }]}>Transaction PIN Required</Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 20, textAlign: 'center' }}>
+              You need to set up a transaction PIN before you can transfer money or send crypto.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
+              <TouchableOpacity
+                style={[styles.closeDetailBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                onPress={() => {
+                  setPinSetupVisible(false);
+                  router.push('/(tabs)/profile');
+                }}
+              >
+                <Text style={styles.closeDetailText}>Set now</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, flex: 1 }]}
+                onPress={() => setPinSetupVisible(false)}
+              >
+                <Text style={[styles.closeDetailText, { color: colors.text }]}>Later</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
