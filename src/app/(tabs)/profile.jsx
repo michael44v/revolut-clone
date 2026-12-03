@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert, Image, ActivityIndicator, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
 import {
   Shield,
   Moon,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import * as ImagePicker from 'expo-image-picker';
 import { authService, normalizeAvatarUrl } from '../../services/authService';
 import { apiRequest } from '../../services/api';
 import { biometricsService } from '../../utils/biometrics';
@@ -42,6 +42,7 @@ export default function ProfileScreen() {
   const [pinLoading, setPinLoading] = useState(false);
   const [hasPin, setHasPin] = useState(false);
   const [kycTier, setKycTier] = useState(user?.tier || 'Basic');
+  const [idDocument, setIdDocument] = useState(null);
   const [kycLoading, setKycLoading] = useState(false);
 
   useEffect(() => {
@@ -192,18 +193,38 @@ export default function ProfileScreen() {
     }
   };
 
+  const pickIdDocument = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      quality: 0.7,
+      base64: true,
+    });
+    if (!res.canceled && res.assets && res.assets.length > 0) {
+      const asset = res.assets[0];
+      setIdDocument(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+    }
+  };
+
   const handleKycVerify = async () => {
+    if (user?.kycStatus !== 'verified' && !idDocument) {
+      Alert.alert('ID Required', 'Please upload an ID document to continue.');
+      return;
+    }
     setKycLoading(true);
     try {
+      const body = { tier: kycTier };
+      if (idDocument) body.idDocument = idDocument;
       const res = await apiRequest('/users/kyc', {
         method: 'POST',
-        body: { tier: kycTier },
+        body,
       });
       if (res?.success && res?.data?.profile) {
         updateUser({
           kycStatus: res.data.profile.kycStatus,
           tier: res.data.profile.tier,
         });
+        setIdDocument(null);
         Alert.alert('Success', `KYC verified — ${res.data.profile.tier} tier.`);
       } else {
         Alert.alert('Error', res?.message || 'KYC verification failed');
@@ -499,6 +520,20 @@ export default function ProfileScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+
+              <TouchableOpacity
+                style={[styles.actionBtn, { backgroundColor: colors.primaryLight }]}
+                onPress={pickIdDocument}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.actionBtnText, { color: colors.primary }]}>
+                  {idDocument ? 'ID Document Selected' : 'Upload ID Document'}
+                </Text>
+              </TouchableOpacity>
+
+              {idDocument ? (
+                <Image source={{ uri: idDocument }} style={{ width: '100%', height: 120, borderRadius: 12 }} resizeMode="cover" />
+              ) : null}
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Status</Text>

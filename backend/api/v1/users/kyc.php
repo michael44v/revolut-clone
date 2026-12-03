@@ -24,13 +24,28 @@ if (!in_array($tier, $allowedTiers, true)) {
 }
 
 $doc = trim($input['idDocument'] ?? ($input['id_document'] ?? ''));
-if ($doc === '') {
+
+// Fetch existing document (if any) for users updating their tier.
+$existingDoc = null;
+$existingStatus = $user['kyc_status'] ?? 'unverified';
+$conn = get_db_connection();
+$stmtEx = $conn->prepare("SELECT kyc_document_url, kyc_status FROM users WHERE id = ? LIMIT 1");
+$stmtEx->bind_param("i", $user['id']);
+$stmtEx->execute();
+$exRow = $stmtEx->get_result()->fetch_assoc();
+$stmtEx->close();
+$existingDoc = $exRow['kyc_document_url'] ?? null;
+$existingStatus = $exRow['kyc_status'] ?? $existingStatus;
+
+if ($doc === '' && ($existingStatus !== 'verified' || empty($existingDoc))) {
     json_error('ID document upload is required for KYC verification', 400, ['needsDocument' => true]);
 }
 
 // Save base64 data URL to disk if provided; otherwise accept a URL as-is.
 $docUrl = null;
-if (preg_match('#^data:image/(png|jpe?g|webp);base64,#i', $doc)) {
+if ($doc === '') {
+    $docUrl = $existingDoc;
+} else if (preg_match('#^data:image/(png|jpe?g|webp);base64,#i', $doc)) {
     $uploadDir = __DIR__ . '/../../../uploads/kyc/';
     if (!is_dir($uploadDir)) {
         @mkdir($uploadDir, 0755, true);

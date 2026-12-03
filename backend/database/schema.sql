@@ -27,7 +27,7 @@ CREATE TABLE `users` (
   `phone` VARCHAR(32) DEFAULT NULL,
   `avatar_url` VARCHAR(500) DEFAULT NULL,
   `revtag` VARCHAR(64) NOT NULL UNIQUE,
-  `kyc_status` ENUM('unverified', 'pending', 'verified', 'rejected') DEFAULT 'verified',
+  `kyc_status` ENUM('unverified', 'pending', 'verified', 'rejected') DEFAULT 'unverified',
   `tier` VARCHAR(50) DEFAULT 'Standard',
   `kyc_document_url` VARCHAR(500) DEFAULT NULL,
   `is_demo` TINYINT(1) DEFAULT 0,
