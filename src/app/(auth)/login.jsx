@@ -87,19 +87,24 @@ export default function LoginScreen() {
     }
     setError('');
     setLoading(true);
-    const res = await login(email, password, requires2fa ? totpCode : '');
-    setLoading(false);
-    if (res.success) {
-      if (biometricAvailable) {
-        SecureStore.setItemAsync('biometric_creds', JSON.stringify({ email, password })).catch(() => {});
-        setHasBiometricCreds(true);
+    try {
+      const res = await login(email, password, requires2fa ? totpCode : '');
+      if (res.success) {
+        if (biometricAvailable) {
+          SecureStore.setItemAsync('biometric_creds', JSON.stringify({ email, password })).catch(() => {});
+          setHasBiometricCreds(true);
+        }
+        router.replace('/(tabs)');
+      } else if (res.requires2fa) {
+        setRequires2fa(true);
+        setError(res.message || 'Enter your 2FA code to continue');
+      } else {
+        setError(res.message || 'Unable to sign in. Please try again.');
       }
-      router.replace('/(tabs)');
-    } else if (res.requires2fa) {
-      setRequires2fa(true);
-      setError(res.message || 'Enter your 2FA code to continue');
-    } else {
-      setError(res.message);
+    } catch (_e) {
+      setError('Unable to sign in. Please check your connection and try again.');
+    } finally {
+      setLoading(false);
     }
   };
 

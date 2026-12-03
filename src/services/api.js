@@ -18,6 +18,109 @@ export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_BASE
 
 const AUTH_TOKEN_KEY = 'app_auth_jwt_token';
 
+// Mobile networks (and Expo's fetch implementation) occasionally drop or
+// cancel a request before the response arrives. One quick retry hides that,
+// while the short first timeout keeps a dead connection from hanging the UI.
+const configuredTimeout = Number(process.env.EXPO_PUBLIC_API_TIMEOUT_MS);
+const BASE_TIMEOUT_MS =
+  Number.isFinite(configuredTimeout) && configuredTimeout >= 3000 ? configuredTimeout : 15000;
+const ATTEMPT_TIMEOUTS_MS = [Math.min(BASE_TIMEOUT_MS, 9000), BASE_TIMEOUT_MS];
+
+function isCancelOrAbort(err) {
+  if (!err) return false;
+  const message = String(err.message || '');
+  return (
+    err.name === 'AbortError' ||
+    err.name === 'TimeoutError' ||
+    /abort|cancel|timed out|timeout/i.test(message)
+  );
+}
+
+function networkFailure(err) {
+  const cancelled = isCancelOrAbort(err);
+  const raw = `${err?.name || 'Error'}: ${err?.message || 'Network request failed'}`;
+  return {
+    success: false,
+    message: cancelled
+      ? 'The server took too long to respond. Please check your connection and try again.'
+      : 'Unable to reach the server. Please check your internet connection and try again.',
+    data: null,
+    isNetworkError: true,
+    debug: raw,
+  };
+}
+
+function buildRequestUrl(endpoint) {
+  let cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+
+  // Defensive: the router accepts both styles, but always ask for the clean path.
+  cleanEndpoint = cleanEndpoint.replace(/\.php(?=$|\?)/, '');
+
+  // volut.online is served by nginx as a directory tree: single-segment endpoints
+  // without a trailing slash get a 301 redirect that drops the request body on
+  // POST/PUT (and breaks query handling). Append a slash only for those.
+  const qIndex = cleanEndpoint.indexOf('?');
+  const pathPart = qIndex === -1 ? cleanEndpoint : cleanEndpoint.slice(0, qIndex);
+  const queryPart = qIndex === -1 ? '' : cleanEndpoint.slice(qIndex);
+  if (/^\/[^\/]+$/.test(pathPart) && !pathPart.endsWith('/')) {
+    cleanEndpoint = `${pathPart}/${queryPart}`;
+  }
+
+  return `${API_BASE_URL}${cleanEndpoint}`;
+}
+
+/**
+ * Send the request over React Native's built-in XMLHttpRequest (OkHttp on
+ * Android, NSURLSession on iOS) instead of the global `fetch`.
+ *
+ * Expo SDK 58 installs its own `expo/fetch` as the global fetch, and that
+ * implementation reports every aborted request as
+ * "fetch failed: Fetch request has been canceled", can deadlock on abort and
+ * intermittently drops response bodies on Android. XMLHttpRequest has working
+ * timeouts, real cancellation and stable body handling on both platforms.
+ */
+function sendRequest(url, method, headers, body, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const xhr = new globalThis.XMLHttpRequest();
+    let settled = false;
+
+    const fail = (name, message) => {
+      if (settled) return;
+      settled = true;
+      const error = new Error(message);
+      error.name = name;
+      reject(error);
+    };
+
+    xhr.open(method, url, true);
+    xhr.timeout = timeoutMs;
+
+    Object.entries(headers).forEach(([header, value]) => {
+      if (value === undefined || value === null || value === '') return;
+      try {
+        xhr.setRequestHeader(header, String(value));
+      } catch (_e) {
+        // Ignore headers the platform refuses to set.
+      }
+    });
+
+    xhr.onload = () => {
+      if (settled) return;
+      settled = true;
+      resolve({ status: xhr.status, text: xhr.responseText || '' });
+    };
+    xhr.onerror = () => fail('TypeError', 'Network request failed');
+    xhr.ontimeout = () => fail('TimeoutError', 'Request timed out');
+    xhr.onabort = () => fail('AbortError', 'Request aborted');
+
+    try {
+      xhr.send(body ? JSON.stringify(body) : null);
+    } catch (_e) {
+      fail('TypeError', 'Network request failed');
+    }
+  });
+}
+
 export async function apiRequest(endpoint, { method = 'GET', body, token, headers = {} } = {}) {
   let authToken = token;
   if (!authToken) {
@@ -38,56 +141,50 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
     requestHeaders.Authorization = `Bearer ${authToken}`;
   }
 
-  let cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const fullUrl = buildRequestUrl(endpoint);
 
-  // Defensive: the router accepts both styles, but always ask for the clean path.
-  cleanEndpoint = cleanEndpoint.replace(/\.php(?=$|\?)/, '');
+  let response = null;
+  let lastError = null;
 
-  // volut.online is served by nginx as a directory tree: single-segment endpoints
-  // without a trailing slash get a 301 redirect that drops the request body on
-  // POST/PUT (and breaks query handling). Append a slash only for those.
-  const qIndex = cleanEndpoint.indexOf('?');
-  const pathPart = qIndex === -1 ? cleanEndpoint : cleanEndpoint.slice(0, qIndex);
-  const queryPart = qIndex === -1 ? '' : cleanEndpoint.slice(qIndex);
-  if (/^\/[^\/]+$/.test(pathPart) && !pathPart.endsWith('/')) {
-    cleanEndpoint = `${pathPart}/${queryPart}`;
+  for (let attempt = 0; attempt < ATTEMPT_TIMEOUTS_MS.length; attempt += 1) {
+    try {
+      response = await sendRequest(fullUrl, method, requestHeaders, body, ATTEMPT_TIMEOUTS_MS[attempt]);
+      break;
+    } catch (err) {
+      lastError = err;
+      const canRetry = attempt < ATTEMPT_TIMEOUTS_MS.length - 1;
+      // Only retry transport-level failures; the server never answered.
+      if (!canRetry) {
+        return networkFailure(err);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
   }
 
-  const fullUrl = `${API_BASE_URL}${cleanEndpoint}`;
+  if (!response) {
+    return networkFailure(lastError);
+  }
 
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
+  const rawText = response.text || '';
 
-    const response = await fetch(fullUrl, {
-      method,
-      headers: requestHeaders,
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
-
-    let data;
-    try {
-      data = await response.json();
-    } catch (_e) {
-      const text = await response.text().catch(() => '');
-      return {
-        success: false,
-        message: `Server returned an invalid response (${response.status})`,
-        data: null,
-        isNetworkError: true,
-        raw: text.slice(0, 200),
-      };
-    }
-    return data;
-  } catch (err) {
+  if (!rawText) {
     return {
       success: false,
-      message: err.name === 'AbortError' ? 'Request timed out' : (err?.message ? `${err.name || 'Error'}: ${err.message}` : 'Network error occurred'),
+      message: `The server returned an empty response (${response.status}). Please try again.`,
       data: null,
       isNetworkError: true,
+    };
+  }
+
+  try {
+    return JSON.parse(rawText);
+  } catch (_e) {
+    return {
+      success: false,
+      message: `The server returned an invalid response (${response.status})`,
+      data: null,
+      isNetworkError: true,
+      raw: rawText.slice(0, 200),
     };
   }
 }
