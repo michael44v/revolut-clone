@@ -23,8 +23,8 @@ const AUTH_TOKEN_KEY = 'app_auth_jwt_token';
 // while the short first timeout keeps a dead connection from hanging the UI.
 const configuredTimeout = Number(process.env.EXPO_PUBLIC_API_TIMEOUT_MS);
 const BASE_TIMEOUT_MS =
-  Number.isFinite(configuredTimeout) && configuredTimeout >= 3000 ? configuredTimeout : 15000;
-const ATTEMPT_TIMEOUTS_MS = [Math.min(BASE_TIMEOUT_MS, 9000), BASE_TIMEOUT_MS];
+  Number.isFinite(configuredTimeout) && configuredTimeout >= 3000 ? configuredTimeout : 30000;
+const ATTEMPT_TIMEOUTS_MS = [Math.min(BASE_TIMEOUT_MS, 15000), BASE_TIMEOUT_MS];
 
 function isCancelOrAbort(err) {
   if (!err) return false;
@@ -36,14 +36,14 @@ function isCancelOrAbort(err) {
   );
 }
 
-function networkFailure(err) {
+function networkFailure(err, url) {
   const cancelled = isCancelOrAbort(err);
   const raw = `${err?.name || 'Error'}: ${err?.message || 'Network request failed'}`;
   return {
     success: false,
     message: cancelled
-      ? 'The server took too long to respond. Please check your connection and try again.'
-      : 'Unable to reach the server. Please check your internet connection and try again.',
+      ? `The server took too long to respond (${url}). Please check your connection and try again.`
+      : `Unable to reach the server (${url}). Please check your internet connection and try again.`,
     data: null,
     isNetworkError: true,
     debug: raw,
@@ -152,17 +152,18 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
       break;
     } catch (err) {
       lastError = err;
+      console.warn('[api] request failed', fullUrl, err?.name, err?.message, 'attempt', attempt + 1);
       const canRetry = attempt < ATTEMPT_TIMEOUTS_MS.length - 1;
       // Only retry transport-level failures; the server never answered.
       if (!canRetry) {
-        return networkFailure(err);
+        return networkFailure(err, fullUrl);
       }
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
 
   if (!response) {
-    return networkFailure(lastError);
+    return networkFailure(lastError, fullUrl);
   }
 
   const rawText = response.text || '';
