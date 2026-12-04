@@ -12,7 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { X, Check, ShieldCheck, ArrowRight, Repeat } from 'lucide-react-native';
+import { X, Check, ShieldCheck, ArrowRight, Repeat, AlertCircle } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { getExchangeRate } from '../services/financialStore';
 import { contactService } from '../services/contactService';
@@ -41,6 +41,7 @@ export default function ActionModal({
   const [pin, setPin] = useState('');
   const [recipientInfo, setRecipientInfo] = useState(null);
   const [recipientLoading, setRecipientLoading] = useState(false);
+  const [statusError, setStatusError] = useState(false);
 
   const resetFields = () => {
     setAmount('');
@@ -52,6 +53,7 @@ export default function ActionModal({
     setTotpCode('');
     setRecipientInfo(null);
     setRecipientLoading(false);
+    setStatusError(false);
   };
 
   useEffect(() => {
@@ -96,13 +98,18 @@ export default function ActionModal({
 
   const handleTransferSubmit = async () => {
     if (!amount || !recipient || Number(amount) <= 0) return;
+    if (!recipientInfo) {
+      setStatusError(true);
+      setStatusMessage('Recipient not found. Check the @tag, email or name and try again.');
+      return;
+    }
     if (requires2fa && !totpCode) {
       setStatusMessage('Please enter your 2FA code');
       return;
     }
     setLoading(true);
     const res = await onSubmitTransfer({
-      recipientName: recipient,
+      recipientName: recipientInfo.revtag || recipientInfo.name,
       amount: Number(amount),
       currency: selectedCurrency,
       reference,
@@ -114,11 +121,14 @@ export default function ActionModal({
       const is2fa = Boolean(res?.requires2fa || res?.data?.requires2fa);
       if (is2fa) {
         setRequires2fa(true);
+        setStatusError(false);
         setStatusMessage(res.message || '2FA code required');
       } else {
-        setStatusMessage(res.message);
+        setStatusError(true);
+        setStatusMessage(res.message || 'Transfer failed');
       }
     } else {
+      setStatusError(false);
       setStatusMessage(`Transferred ${selectedCurrency} ${Number(amount).toFixed(2)} to ${recipient}`);
       setTimeout(handleModalClose, 1200);
     }
@@ -126,16 +136,27 @@ export default function ActionModal({
 
   const handleRequestSubmit = async () => {
     if (!amount || !recipient || Number(amount) <= 0) return;
-    setLoading(true);
-    if (onSubmitRequest) {
-      await onSubmitRequest({
-        fromName: recipient,
-        amount: Number(amount),
-        currency: selectedCurrency,
-        note: reference,
-      });
+    if (!recipientInfo) {
+      setStatusError(true);
+      setStatusMessage('Recipient not found. Check the @tag, email or name and try again.');
+      return;
     }
+    setLoading(true);
+    const res = onSubmitRequest
+      ? await onSubmitRequest({
+          fromName: recipientInfo.revtag || recipientInfo.name,
+          amount: Number(amount),
+          currency: selectedCurrency,
+          note: reference,
+        })
+      : null;
     setLoading(false);
+    if (res && res.success === false) {
+      setStatusError(true);
+      setStatusMessage(res.message || 'Payment request failed');
+      return;
+    }
+    setStatusError(false);
     setStatusMessage(`Requested ${selectedCurrency} ${Number(amount).toFixed(2)} from ${recipient}`);
     setTimeout(handleModalClose, 1200);
   };
@@ -195,9 +216,25 @@ export default function ActionModal({
 
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 10 }}>
             {statusMessage ? (
-              <View style={[styles.statusBox, { backgroundColor: colors.successLight }]}>
-                <Check size={20} color={colors.success} />
-                <Text style={[styles.statusText, { color: colors.success }]}>{statusMessage}</Text>
+              <View
+                style={[
+                  styles.statusBox,
+                  { backgroundColor: statusError ? colors.dangerLight : colors.successLight },
+                ]}
+              >
+                {statusError ? (
+                  <AlertCircle size={20} color={colors.danger} />
+                ) : (
+                  <Check size={20} color={colors.success} />
+                )}
+                <Text
+                  style={[
+                    styles.statusText,
+                    { color: statusError ? colors.danger : colors.success },
+                  ]}
+                >
+                  {statusMessage}
+                </Text>
               </View>
             ) : actionType === 'add' ? (
               <View style={styles.body}>
@@ -296,6 +333,12 @@ export default function ActionModal({
                       <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{recipientInfo.revtag}</Text>
                     </View>
                   </View>
+                ) : null}
+
+                {!recipientLoading && recipient.trim().length >= 2 && !recipientInfo ? (
+                  <Text style={{ color: colors.danger, fontSize: 12, marginTop: 6 }}>
+                    User not found — check the tag, email or name.
+                  </Text>
                 ) : null}
 
                 {(() => {
@@ -439,6 +482,12 @@ export default function ActionModal({
                       <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{recipientInfo.revtag}</Text>
                     </View>
                   </View>
+                ) : null}
+
+                {!recipientLoading && recipient.trim().length >= 2 && !recipientInfo ? (
+                  <Text style={{ color: colors.danger, fontSize: 12, marginTop: 6 }}>
+                    User not found — check the tag, email or name.
+                  </Text>
                 ) : null}
 
                 {(() => {

@@ -316,14 +316,28 @@ function KycTable({ users, onDecide }) {
               <td>
                 <span className={`badge ${u.kyc_status}`}>{u.kyc_status}</span>
               </td>
-              <td>
-                {u.kyc_document_url ? (
-                  <a href={u.kyc_document_url} target="_blank" rel="noreferrer">
-                    View
-                  </a>
-                ) : (
-                  '—'
-                )}
+              <td className="docs">
+                {u.kyc_document_type ? (
+                  <div className="doc-type">{u.kyc_document_type.replace('_', ' ')}</div>
+                ) : null}
+                <div className="doc-links">
+                  {(u.kyc_document_front_url || u.kyc_document_url) ? (
+                    <a href={u.kyc_document_front_url || u.kyc_document_url} target="_blank" rel="noreferrer">
+                      Front
+                    </a>
+                  ) : null}
+                  {u.kyc_document_back_url ? (
+                    <a href={u.kyc_document_back_url} target="_blank" rel="noreferrer">
+                      Back
+                    </a>
+                  ) : null}
+                  {u.kyc_selfie_url ? (
+                    <a href={u.kyc_selfie_url} target="_blank" rel="noreferrer">
+                      Selfie
+                    </a>
+                  ) : null}
+                  {!u.kyc_document_front_url && !u.kyc_document_back_url && !u.kyc_selfie_url && !u.kyc_document_url ? '—' : null}
+                </div>
               </td>
               <td>
                 <select

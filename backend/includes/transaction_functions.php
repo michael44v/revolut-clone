@@ -83,6 +83,19 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
     $conn->begin_transaction();
 
     try {
+        // The recipient must be an existing user: never move money to an
+        // unknown tag, email or name.
+        $recipientNorm = ltrim(trim($recipientName), '@');
+        $stmtCheck = $conn->prepare("SELECT id FROM users WHERE revtag = ? OR revtag = ? OR email = ? OR name = ? LIMIT 1");
+        $tagWithAt = '@' . $recipientNorm;
+        $stmtCheck->bind_param("ssss", $recipientName, $tagWithAt, $recipientName, $recipientName);
+        $stmtCheck->execute();
+        $recipientExists = $stmtCheck->get_result()->fetch_assoc();
+        $stmtCheck->close();
+        if (!$recipientExists) {
+            throw new Exception('Recipient not found. Check the tag, email or name.');
+        }
+
         $wallet = get_wallet_by_currency($userId, $currency);
         if (!$wallet) {
             throw new Exception("Wallet for {$currency} not found");

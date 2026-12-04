@@ -40,9 +40,10 @@ $stmtPayer->bind_param("ssss", $payer, $payerWithAt, $payer, $payer);
 $stmtPayer->execute();
 $payerRow = $stmtPayer->get_result()->fetch_assoc();
 $stmtPayer->close();
-if ($payerRow) {
-    $payerId = (int) $payerRow['id'];
+if (!$payerRow) {
+    json_error('Recipient not found. Check the tag, email or name.', 404, ['recipientNotFound' => true]);
 }
+$payerId = (int) $payerRow['id'];
 
 $reqUid = 'req_' . time() . '_' . bin2hex(random_bytes(3));
 $amountMinor = amount_to_minor($amount);

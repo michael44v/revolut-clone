@@ -33,7 +33,7 @@ if ($affected < 0) {
     json_error('Failed to update KYC status', 500);
 }
 
-$stmt = $conn->prepare("SELECT id, user_uid, name, email, revtag, kyc_status, tier, kyc_document_url FROM users WHERE id = ? LIMIT 1");
+$stmt = $conn->prepare("SELECT id, user_uid, name, email, revtag, kyc_status, tier, kyc_document_type, kyc_document_front_url, kyc_document_back_url, kyc_selfie_url, kyc_document_url FROM users WHERE id = ? LIMIT 1");
 $stmt->bind_param('i', $userId);
 $stmt->execute();
 $res = $stmt->get_result();

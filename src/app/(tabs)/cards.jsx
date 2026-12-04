@@ -1,70 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Modal, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Lock, Unlock, Plus, ShieldCheck, Eye, EyeOff, Globe, CreditCard } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { cardService } from '../../services/dashboardService';
 import { financialStore } from '../../services/financialStore';
-import { apiRequest } from '../../services/api';
-import * as ImagePicker from 'expo-image-picker';
 
 export default function CardsScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
-  const { user, updateUser } = useAuth();
+  const { user } = useAuth();
   const [cards, setCards] = useState([]);
   const [showNumbers, setShowNumbers] = useState(false);
 
-  const [kycVisible, setKycVisible] = useState(false);
-  const [kycTier, setKycTier] = useState('Standard');
-  const [idDocument, setIdDocument] = useState(null);
-  const [kycLoading, setKycLoading] = useState(false);
-
   const handleGetCard = () => {
     if (user?.kycStatus !== 'verified' || user?.tier === 'Standard') {
-      setKycVisible(true);
+      router.push('/kyc');
       return;
     }
     Alert.alert('New Card', 'Instant disposable virtual card generated and activated.');
-  };
-
-  const pickIdDocument = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.7,
-      base64: true,
-    });
-    if (!res.canceled && res.assets && res.assets.length > 0) {
-      const asset = res.assets[0];
-      setIdDocument(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
-    }
-  };
-
-  const submitKyc = async () => {
-    if (!idDocument) {
-      Alert.alert('ID Required', 'Please upload an ID document to continue.');
-      return;
-    }
-    setKycLoading(true);
-    try {
-      const res = await apiRequest('/users/kyc', {
-        method: 'POST',
-        body: { tier: kycTier, idDocument },
-      });
-      if (res?.success && res?.data?.profile) {
-        updateUser(res.data.profile);
-        setKycVisible(false);
-        Alert.alert('KYC Verified', 'You can now apply for a virtual card.');
-      } else {
-        Alert.alert('Error', res?.message || 'KYC verification failed');
-      }
-    } catch (_e) {
-      Alert.alert('Error', 'KYC verification failed');
-    } finally {
-      setKycLoading(false);
-    }
   };
 
   useEffect(() => {
@@ -257,67 +214,6 @@ const toggleFreeze = async (cardId) => {
           </Text>
         </View>
       </ScrollView>
-
-      {/* KYC Verification Modal */}
-      <Modal visible={kycVisible} transparent animationType="slide">
-        <View style={[styles.detailOverlay, { backgroundColor: colors.modalOverlay }]}>
-          <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.detailTitle, { color: colors.text }]}>KYC Verification</Text>
-            <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 12, textAlign: 'center' }}>
-              Upload a valid ID document to verify your identity before applying for a card.
-            </Text>
-
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-              {['Basic', 'Standard', 'Premium'].map((tier) => (
-                <TouchableOpacity
-                  key={tier}
-                  style={[styles.filterChip, { backgroundColor: kycTier === tier ? colors.primary : colors.chip, flex: 1 }]}
-                  onPress={() => setKycTier(tier)}
-                >
-                  <Text style={{ color: kycTier === tier ? '#FFFFFF' : colors.text, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
-                    {tier}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <TouchableOpacity
-              style={[styles.newCardBtn, { backgroundColor: colors.primaryLight, alignSelf: 'stretch', justifyContent: 'center', marginBottom: 12 }]}
-              onPress={pickIdDocument}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.newCardText, { color: colors.primary }]}>
-                {idDocument ? 'ID Document Selected' : 'Upload ID Document'}
-              </Text>
-            </TouchableOpacity>
-
-            {idDocument ? (
-              <Image source={{ uri: idDocument }} style={{ width: '100%', height: 120, borderRadius: 12, marginBottom: 12 }} resizeMode="cover" />
-            ) : null}
-
-            <TouchableOpacity
-              style={[styles.newCardBtn, { backgroundColor: colors.primary, alignSelf: 'stretch', justifyContent: 'center', marginBottom: 8 }]}
-              onPress={submitKyc}
-              disabled={kycLoading}
-              activeOpacity={0.8}
-            >
-              {kycLoading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={[styles.newCardText, { color: '#FFFFFF' }]}>Submit KYC</Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.newCardBtn, { backgroundColor: colors.cardSecondary, alignSelf: 'stretch', justifyContent: 'center' }]}
-              onPress={() => setKycVisible(false)}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.newCardText, { color: colors.text }]}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
 
     </SafeAreaView>
   );

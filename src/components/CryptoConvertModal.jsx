@@ -91,16 +91,14 @@ export default function CryptoConvertModal({
   };
 
   useEffect(() => {
-    if (mode !== 'send' || destinationType !== 'tag') {
+    const isTagSend = mode === 'send' && destinationType === 'tag';
+    const isConvert = mode === 'convert';
+    const q = isTagSend ? destination.trim() : isConvert ? recipient.trim() : '';
+    if (!q || q.length < 2) {
       const t = setTimeout(() => {
         setRecipientInfo(null);
         setRecipientLoading(false);
       }, 0);
-      return () => clearTimeout(t);
-    }
-    const q = destination.trim();
-    if (q.length < 2) {
-      const t = setTimeout(() => setRecipientInfo(null), 0);
       return () => clearTimeout(t);
     }
     let cancelled = false;
@@ -117,7 +115,7 @@ export default function CryptoConvertModal({
       clearTimeout(t0);
       clearTimeout(t);
     };
-  }, [destination, destinationType, mode]);
+  }, [destination, destinationType, mode, recipient]);
 
   const handleSubmit = async () => {
     setError('');
@@ -125,12 +123,16 @@ export default function CryptoConvertModal({
 
     if (mode === 'convert') {
       if (!selected || !numericAmount || numericAmount <= 0) return;
+      if (recipient.trim() && !recipientInfo) {
+        setError('Recipient not found. Check the tag, email or name.');
+        return;
+      }
       setLoading(true);
       const res = await onConvert({
         asset: selected.asset,
         amount: numericAmount,
         toCurrency,
-        recipient: recipient.trim(),
+        recipient: recipientInfo ? recipientInfo.revtag || recipientInfo.name : '',
       });
       setLoading(false);
       if (res && res.success) {
@@ -495,6 +497,19 @@ export default function CryptoConvertModal({
                         <Text style={[styles.helperText, { color: colors.textMuted }]}>
                           Leave empty to keep the cash in your {toCurrency} wallet.
                         </Text>
+                        {recipient.trim().length >= 2 ? (
+                          recipientLoading ? (
+                            <Text style={[styles.helperText, { color: colors.textSecondary }]}>Searching...</Text>
+                          ) : recipientInfo ? (
+                            <Text style={[styles.helperText, { color: colors.success }]}>
+                              Sending cash to {recipientInfo.name} ({recipientInfo.revtag})
+                            </Text>
+                          ) : (
+                            <Text style={[styles.helperText, { color: colors.danger }]}>
+                              Recipient not found — check the tag, email or name.
+                            </Text>
+                          )
+                        ) : null}
                       </>
                     )}
 

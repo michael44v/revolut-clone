@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Bell, Sparkles } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { KycStatusBadge } from './KycBadge';
 
 export default function HomeHeader({ onNotificationPress, onProfilePress, unreadNotificationsCount = 0 }) {
   const { colors } = useTheme();
@@ -44,7 +45,10 @@ export default function HomeHeader({ onNotificationPress, onProfilePress, unread
               </View>
             )}
           </View>
-          <Text style={[styles.userName, { color: colors.text }]}>{displayName}</Text>
+          <View style={styles.nameRow}>
+            <Text style={[styles.userName, { color: colors.text }]}>{displayName}</Text>
+            <KycStatusBadge status={user?.kycStatus} />
+          </View>
         </View>
       </TouchableOpacity>
 
@@ -116,6 +120,11 @@ const styles = StyleSheet.create({
   demoTagText: {
     fontSize: 10,
     fontWeight: '700',
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   userName: {
     fontSize: 17,

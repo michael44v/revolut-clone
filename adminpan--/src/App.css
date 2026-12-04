@@ -40,6 +40,9 @@ th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--bo
 th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .4px; }
 tr:last-child td { border-bottom: none; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+.docs { font-size: 12px; }
+.docs .doc-type { text-transform: capitalize; color: var(--muted); margin-bottom: 2px; }
+.docs .doc-links { display: flex; gap: 8px; }
 .badge.verified, .badge.status-2 { background: rgba(22,163,106,.15); color: var(--success); }
 .badge.pending { background: rgba(245,158,11,.15); color: var(--warn); }
 .badge.unverified, .badge.rejected { background: rgba(239,68,68,.15); color: var(--danger); }

@@ -50,6 +50,12 @@ $stmtUp->bind_param("s", $requestUid);
 $stmtUp->execute();
 $stmtUp->close();
 
+$reference = 'REQ-' . substr($requestUid, -6);
+$stmtTx = $conn->prepare("UPDATE transactions SET status = 'declined' WHERE user_id = ? AND reference = ?");
+$stmtTx->bind_param("is", $req['requester_id'], $reference);
+$stmtTx->execute();
+$stmtTx->close();
+
 create_notification((int) $req['requester_id'], 'transfer', 'Request Declined', "Your payment request was declined.", 'X');
 
 json_success('Request declined', ['request_uid' => $requestUid]);

@@ -8,7 +8,7 @@ require_once __DIR__ . '/../../../includes/response.php';
 $user = require_admin_user();
 $conn = get_db_connection();
 
-$stmt = $conn->prepare("SELECT id, user_uid, name, email, phone, revtag, kyc_status, tier, kyc_document_url, is_demo, created_at FROM users ORDER BY id DESC LIMIT 200");
+$stmt = $conn->prepare("SELECT id, user_uid, name, email, phone, revtag, kyc_status, tier, kyc_document_type, kyc_document_front_url, kyc_document_back_url, kyc_selfie_url, kyc_document_url, is_demo, created_at FROM users ORDER BY id DESC LIMIT 200");
 $stmt->execute();
 $res = $stmt->get_result();
 

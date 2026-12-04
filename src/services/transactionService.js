@@ -120,35 +120,16 @@ export const transactionService = {
     });
 
     if (res?.success && res?.data) {
-      await financialStore.requestPayment({
-        fromName,
-        amount,
-        currency,
-        note,
-      });
       return res;
     }
 
-    try {
-      const result = await financialStore.requestPayment({
-        fromName,
-        amount,
-        currency,
-        note,
-      });
-
-      return {
-        success: true,
-        message: 'Payment request initiated',
-        data: result.transaction,
-      };
-    } catch (err) {
-      return {
-        success: false,
-        message: err.message || 'Payment request failed',
-        data: null,
-      };
-    }
+    // Do not fall back to a local request: the payer must exist on the server
+    // and the request has to be cancellable from the backend.
+    return {
+      success: false,
+      message: res?.message || 'Payment request failed',
+      data: null,
+    };
   },
 
   async getIncomingRequests() {
@@ -157,6 +138,22 @@ export const transactionService = {
       return res;
     }
     return { success: false, message: res?.message || 'Failed to load requests', data: { requests: [] } };
+  },
+
+  async getOutgoingRequests() {
+    const res = await apiRequest('/transfers/requests/outgoing');
+    if (res?.success && Array.isArray(res?.data?.requests)) {
+      return res;
+    }
+    return { success: false, message: res?.message || 'Failed to load requests', data: { requests: [] } };
+  },
+
+  async cancelRequest(requestUid) {
+    const res = await apiRequest('/transfers/requests/cancel', {
+      method: 'POST',
+      body: { requestUid },
+    });
+    return res;
   },
 
   async acceptRequest({ requestUid, pin }) {

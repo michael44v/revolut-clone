@@ -76,6 +76,12 @@ try {
     $stmtUp->execute();
     $stmtUp->close();
 
+    $requestRef = 'REQ-' . substr($requestUid, -6);
+    $stmtTx = $conn->prepare("UPDATE transactions SET status = 'completed' WHERE user_id = ? AND reference = ?");
+    $stmtTx->bind_param("is", $req['requester_id'], $requestRef);
+    $stmtTx->execute();
+    $stmtTx->close();
+
     create_notification((int) $req['requester_id'], 'transfer', 'Request Approved', "Your payment request of " . get_currency_symbol($currency) . number_format(minor_to_amount($amountMinor), 2) . " was approved.", 'Check');
 
     json_success('Request approved', [

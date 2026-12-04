@@ -10,6 +10,8 @@ import {
   Image,
   ActivityIndicator,
   Share,
+  ScrollView,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Send, ArrowDownLeft, Repeat, Coins } from 'lucide-react-native';
@@ -40,6 +42,7 @@ export default function PaymentsScreen() {
 
   const [requestsVisible, setRequestsVisible] = useState(false);
   const [incomingRequests, setIncomingRequests] = useState([]);
+  const [outgoingRequests, setOutgoingRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [requestPins, setRequestPins] = useState({});
   const [requestActionLoading, setRequestActionLoading] = useState('');
@@ -110,16 +113,20 @@ export default function PaymentsScreen() {
     return res;
   };
 
-  const loadIncomingRequests = async () => {
+  const loadRequests = async () => {
     setRequestsLoading(true);
-    const res = await transactionService.getIncomingRequests();
-    setIncomingRequests(Array.isArray(res?.data?.requests) ? res.data.requests : []);
+    const [incomingRes, outgoingRes] = await Promise.all([
+      transactionService.getIncomingRequests(),
+      transactionService.getOutgoingRequests(),
+    ]);
+    setIncomingRequests(Array.isArray(incomingRes?.data?.requests) ? incomingRes.data.requests : []);
+    setOutgoingRequests(Array.isArray(outgoingRes?.data?.requests) ? outgoingRes.data.requests : []);
     setRequestsLoading(false);
   };
 
   const openRequests = () => {
     setRequestsVisible(true);
-    loadIncomingRequests();
+    loadRequests();
   };
 
   const handleAcceptRequest = async (req) => {
@@ -149,6 +156,31 @@ export default function PaymentsScreen() {
     } else {
       alert(res?.message || 'Failed to decline request');
     }
+  };
+
+  const handleCancelRequest = (req) => {
+    Alert.alert(
+      'Cancel request',
+      `Cancel your request of ${req.symbol}${Number(req.amount).toFixed(2)} from ${req.payerName}?`,
+      [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Cancel request',
+          style: 'destructive',
+          onPress: async () => {
+            setRequestActionLoading(req.requestUid);
+            const res = await transactionService.cancelRequest(req.requestUid);
+            setRequestActionLoading('');
+            if (res?.success) {
+              setOutgoingRequests((prev) => prev.filter((r) => r.requestUid !== req.requestUid));
+              setRefreshKey((k) => k + 1);
+            } else {
+              alert(res?.message || 'Failed to cancel request');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const filteredTransactions = transactions.filter((item) => {
@@ -368,48 +400,89 @@ export default function PaymentsScreen() {
             <Text style={[styles.detailTitle, { color: colors.text }]}>Payment Requests</Text>
             {requestsLoading ? (
               <ActivityIndicator color={colors.primary} />
-            ) : incomingRequests.length === 0 ? (
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No pending requests.</Text>
             ) : (
-              <View style={{ width: '100%' }}>
-                {incomingRequests.map((req) => (
-                  <View key={req.requestUid} style={{ marginBottom: 12, width: '100%' }}>
-                    <Text style={{ color: colors.text, fontWeight: '600' }}>
-                      {req.requesterName} ({req.requesterTag})
-                    </Text>
-                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                      {req.symbol}{Number(req.amount).toFixed(2)} {req.currency} - {req.note}
-                    </Text>
-                    <TextInput
-                      style={[styles.searchInput, { backgroundColor: colors.cardSecondary, marginTop: 8, paddingHorizontal: 12, height: 40, borderRadius: 10, borderWidth: 1, borderColor: colors.border, color: colors.text }]}
-                      placeholder="Transaction PIN"
-                      placeholderTextColor={colors.textMuted}
-                      keyboardType="number-pad"
-                      secureTextEntry
-                      value={requestPins[req.requestUid] || ''}
-                      onChangeText={(v) => setRequestPins((p) => ({ ...p, [req.requestUid]: v }))}
-                    />
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <ScrollView style={{ width: '100%' }} showsVerticalScrollIndicator={false}>
+                <Text style={[styles.requestsSectionTitle, { color: colors.textSecondary }]}>
+                  TO PAY ({incomingRequests.length})
+                </Text>
+                {incomingRequests.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No incoming requests.</Text>
+                ) : (
+                  incomingRequests.map((req) => (
+                    <View key={req.requestUid} style={{ marginBottom: 12, width: '100%' }}>
+                      <Text style={{ color: colors.text, fontWeight: '600' }}>
+                        {req.requesterName} ({req.requesterTag})
+                      </Text>
+                      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                        {req.symbol}{Number(req.amount).toFixed(2)} {req.currency} - {req.note}
+                      </Text>
+                      <TextInput
+                        style={[styles.searchInput, { backgroundColor: colors.cardSecondary, marginTop: 8, paddingHorizontal: 12, height: 40, borderRadius: 10, borderWidth: 1, borderColor: colors.border, color: colors.text }]}
+                        placeholder="Transaction PIN"
+                        placeholderTextColor={colors.textMuted}
+                        keyboardType="number-pad"
+                        secureTextEntry
+                        value={requestPins[req.requestUid] || ''}
+                        onChangeText={(v) => setRequestPins((p) => ({ ...p, [req.requestUid]: v }))}
+                      />
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                        <TouchableOpacity
+                          style={[styles.closeDetailBtn, { backgroundColor: colors.success, flex: 1, height: 40 }]}
+                          onPress={() => handleAcceptRequest(req)}
+                          disabled={requestActionLoading === req.requestUid}
+                        >
+                          <Text style={styles.closeDetailText}>
+                            {requestActionLoading === req.requestUid ? 'Processing...' : 'Approve'}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.closeDetailBtn, { backgroundColor: colors.danger, flex: 1, height: 40 }]}
+                          onPress={() => handleDeclineRequest(req)}
+                          disabled={requestActionLoading === req.requestUid}
+                        >
+                          <Text style={styles.closeDetailText}>Decline</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))
+                )}
+
+                <Text style={[styles.requestsSectionTitle, { color: colors.textSecondary, marginTop: 16 }]}>
+                  SENT BY YOU ({outgoingRequests.length})
+                </Text>
+                {outgoingRequests.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No sent requests.</Text>
+                ) : (
+                  outgoingRequests.map((req) => (
+                    <View key={req.requestUid} style={{ marginBottom: 12, width: '100%' }}>
+                      <Text style={{ color: colors.text, fontWeight: '600' }}>
+                        {req.payerName} ({req.payerTag})
+                      </Text>
+                      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                        {req.symbol}{Number(req.amount).toFixed(2)} {req.currency} - {req.note}
+                      </Text>
                       <TouchableOpacity
-                        style={[styles.closeDetailBtn, { backgroundColor: colors.success, flex: 1, height: 40 }]}
-                        onPress={() => handleAcceptRequest(req)}
+                        style={[
+                          styles.closeDetailBtn,
+                          {
+                            backgroundColor: colors.cardSecondary,
+                            marginTop: 8,
+                            height: 40,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                        onPress={() => handleCancelRequest(req)}
                         disabled={requestActionLoading === req.requestUid}
                       >
-                        <Text style={styles.closeDetailText}>
-                          {requestActionLoading === req.requestUid ? 'Processing...' : 'Approve'}
+                        <Text style={[styles.closeDetailText, { color: colors.danger }]}>
+                          {requestActionLoading === req.requestUid ? 'Cancelling...' : 'Cancel request'}
                         </Text>
                       </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.closeDetailBtn, { backgroundColor: colors.danger, flex: 1, height: 40 }]}
-                        onPress={() => handleDeclineRequest(req)}
-                        disabled={requestActionLoading === req.requestUid}
-                      >
-                        <Text style={styles.closeDetailText}>Decline</Text>
-                      </TouchableOpacity>
                     </View>
-                  </View>
-                ))}
-              </View>
+                  ))
+                )}
+              </ScrollView>
             )}
             <TouchableOpacity
               style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, marginTop: 12 }]}
@@ -640,6 +713,12 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
+  },
+  requestsSectionTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    marginBottom: 8,
   },
   detailOverlay: {
     flex: 1,

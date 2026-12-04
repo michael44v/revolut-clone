@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   Shield,
+  ShieldCheck,
   Moon,
   Sun,
   Smartphone,
@@ -22,6 +23,7 @@ import { authService, normalizeAvatarUrl } from '../../services/authService';
 import { apiRequest } from '../../services/api';
 import { biometricsService } from '../../utils/biometrics';
 import { storage } from '../../utils/storage';
+import { KycStatusBadge } from '../../components/KycBadge';
 
 const BIOMETRICS_PREF_KEY = 'app_biometrics_enabled';
 
@@ -41,9 +43,6 @@ export default function ProfileScreen() {
   const [pinCode, setPinCode] = useState('');
   const [pinLoading, setPinLoading] = useState(false);
   const [hasPin, setHasPin] = useState(false);
-  const [kycTier, setKycTier] = useState(user?.tier || 'Basic');
-  const [idDocument, setIdDocument] = useState(null);
-  const [kycLoading, setKycLoading] = useState(false);
 
   useEffect(() => {
     async function checkBio() {
@@ -193,49 +192,6 @@ export default function ProfileScreen() {
     }
   };
 
-  const pickIdDocument = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.7,
-      base64: true,
-    });
-    if (!res.canceled && res.assets && res.assets.length > 0) {
-      const asset = res.assets[0];
-      setIdDocument(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
-    }
-  };
-
-  const handleKycVerify = async () => {
-    if (user?.kycStatus !== 'verified' && !idDocument) {
-      Alert.alert('ID Required', 'Please upload an ID document to continue.');
-      return;
-    }
-    setKycLoading(true);
-    try {
-      const body = { tier: kycTier };
-      if (idDocument) body.idDocument = idDocument;
-      const res = await apiRequest('/users/kyc', {
-        method: 'POST',
-        body,
-      });
-      if (res?.success && res?.data?.profile) {
-        updateUser({
-          kycStatus: res.data.profile.kycStatus,
-          tier: res.data.profile.tier,
-        });
-        setIdDocument(null);
-        Alert.alert('Success', `KYC verified — ${res.data.profile.tier} tier.`);
-      } else {
-        Alert.alert('Error', res?.message || 'KYC verification failed');
-      }
-    } catch (_e) {
-      Alert.alert('Error', 'KYC verification failed');
-    } finally {
-      setKycLoading(false);
-    }
-  };
-
   const handleLogout = async () => {
     Alert.alert('Sign Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
@@ -288,6 +244,7 @@ export default function ProfileScreen() {
           <View style={styles.userInfo}>
             <View style={styles.userTitleRow}>
               <Text style={[styles.userName, { color: colors.text }]}>{displayName}</Text>
+              <KycStatusBadge status={user?.kycStatus} />
               {isDemoUser && (
                 <View style={[styles.demoBadge, { backgroundColor: colors.primaryLight }]}>
                   <Sparkles size={10} color={colors.primary} />
@@ -489,81 +446,35 @@ export default function ProfileScreen() {
         {/* KYC Verification */}
         <View style={styles.section}>
           <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>KYC VERIFICATION</Text>
-          <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8, lineHeight: 18 }}>
-            Verify your identity to enable transfers and payment requests. Choose one of three tiers.
-          </Text>
           <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={{ padding: 16, gap: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {['Basic', 'Standard', 'Premium'].map((tier) => (
-                  <TouchableOpacity
-                    key={tier}
-                    style={[
-                      styles.pill,
-                      {
-                        flex: 1,
-                        backgroundColor: kycTier === tier ? colors.primary : colors.chip,
-                        alignItems: 'center',
-                      },
-                    ]}
-                    onPress={() => setKycTier(tier)}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[
-                        styles.pillText,
-                        { color: kycTier === tier ? '#FFFFFF' : colors.text },
-                      ]}
-                    >
-                      {tier}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => router.push('/kyc')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.menuLeft}>
+                <View style={[styles.iconBox, { backgroundColor: colors.cardSecondary }]}>
+                  <ShieldCheck
+                    size={18}
+                    color={user?.kycStatus === 'verified' ? colors.success : colors.primary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={[styles.menuTitle, { color: colors.text }]}>Identity verification</Text>
+                    <KycStatusBadge status={user?.kycStatus} />
+                  </View>
+                  <Text style={[styles.menuSub, { color: colors.textSecondary }]}>
+                    {user?.kycStatus === 'verified'
+                      ? `${user?.tier || 'Standard'} plan — verified`
+                      : user?.kycStatus === 'pending'
+                      ? 'Documents submitted — under review'
+                      : 'Verify your ID and selfie to unlock transfers and cards'}
+                  </Text>
+                </View>
               </View>
-
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: colors.primaryLight }]}
-                onPress={pickIdDocument}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.actionBtnText, { color: colors.primary }]}>
-                  {idDocument ? 'ID Document Selected' : 'Upload ID Document'}
-                </Text>
-              </TouchableOpacity>
-
-              {idDocument ? (
-                <Image source={{ uri: idDocument }} style={{ width: '100%', height: 120, borderRadius: 12 }} resizeMode="cover" />
-              ) : null}
-
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Status</Text>
-                <Text
-                  style={{
-                    color: user?.kycStatus === 'verified' ? colors.success : colors.warning,
-                    fontSize: 12,
-                    fontWeight: '700',
-                    textTransform: 'capitalize',
-                  }}
-                >
-                  {user?.kycStatus || 'unverified'}
-                  {user?.tier ? ` • ${user.tier}` : ''}
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: colors.primary }]}
-                disabled={kycLoading}
-                onPress={handleKycVerify}
-              >
-                <Text style={styles.actionBtnText}>
-                  {kycLoading
-                    ? 'Verifying...'
-                    : user?.kycStatus === 'verified'
-                    ? 'Update KYC Tier'
-                    : 'Complete KYC Verification'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+              <ChevronRight size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
           </View>
         </View>
 
