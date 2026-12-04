@@ -45,6 +45,8 @@ function get_recent_contacts(int $userId, int $limit = 8): array {
     $lookup = $conn->prepare("SELECT name, user_uid, revtag, avatar_url FROM users WHERE revtag = ? OR email = ? OR name = ? LIMIT 1");
 
     $contacts = [];
+    $indexByIdentifier = [];
+
     foreach ($rows as $row) {
         $name = (string) $row['name'];
 
@@ -56,8 +58,21 @@ function get_recent_contacts(int $userId, int $limit = 8): array {
         $revtag = $profile['revtag'] ?? null;
         $identifier = $revtag ?: strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $name));
 
+        if ($identifier === '') {
+            $identifier = 'contact_' . count($contacts);
+        }
+
+        // Several ledger names can resolve to the same person (e.g. a revtag
+        // and a display name). Merge them so ids stay unique for list keys.
+        if (isset($indexByIdentifier[$identifier])) {
+            $contacts[$indexByIdentifier[$identifier]]['transactionCount'] += (int) $row['transaction_count'];
+            continue;
+        }
+
+        $indexByIdentifier[$identifier] = count($contacts);
+
         $contacts[] = [
-            'id' => $identifier !== '' ? $identifier : 'contact_' . count($contacts),
+            'id' => $identifier,
             'name' => $profile['name'] ?? $name,
             'revtag' => $revtag,
             'avatar' => $profile['avatar_url'] ?? null,
@@ -68,6 +83,9 @@ function get_recent_contacts(int $userId, int $limit = 8): array {
         ];
     }
     $lookup->close();
+
+    // Trim after merging so a duplicate pair never pushes out a distinct contact.
+    $contacts = array_slice($contacts, 0, $limit);
 
     return [
         'contacts' => $contacts,

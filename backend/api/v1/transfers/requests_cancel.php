@@ -43,8 +43,15 @@ if ($req['status'] !== 'pending') {
     json_error('Request is no longer pending', 400);
 }
 
-$stmtUp = $conn->prepare("UPDATE transfer_requests SET status = 'cancelled', updated_at = NOW() WHERE request_uid = ?");
-$stmtUp->bind_param("s", $requestUid);
+// 'cancelled' only exists after migration 2026_12_08_request_cancel.sql.
+// Older schemas would reject it, so fall back to the equivalent terminal
+// state 'expired' instead of failing the cancellation.
+$column = $conn->query("SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transfer_requests' AND COLUMN_NAME = 'status'")->fetch_assoc();
+$statusType = strtolower((string) ($column['COLUMN_TYPE'] ?? ''));
+$cancelStatus = strpos($statusType, "'cancelled'") !== false ? 'cancelled' : 'expired';
+
+$stmtUp = $conn->prepare("UPDATE transfer_requests SET status = ?, updated_at = NOW() WHERE request_uid = ?");
+$stmtUp->bind_param("ss", $cancelStatus, $requestUid);
 $stmtUp->execute();
 $stmtUp->close();
 
@@ -66,4 +73,4 @@ if (!empty($req['payer_id'])) {
     );
 }
 
-json_success('Payment request cancelled', ['request_uid' => $requestUid, 'status' => 'cancelled']);
+json_success('Payment request cancelled', ['request_uid' => $requestUid, 'status' => $cancelStatus]);

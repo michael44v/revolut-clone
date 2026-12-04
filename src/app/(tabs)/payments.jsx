@@ -278,9 +278,9 @@ export default function PaymentsScreen() {
           </Text>
         ) : (
           <View style={styles.contactsRow}>
-            {contacts.map((contact) => (
+            {contacts.map((contact, idx) => (
               <TouchableOpacity
-                key={contact.id}
+                key={`${contact.id}-${idx}`}
                 style={styles.contactItem}
                 activeOpacity={0.7}
                 onPress={() => setSearch(contact.revtag || contact.name)}

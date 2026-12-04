@@ -137,7 +137,7 @@ CREATE TABLE `transfer_requests` (
   `amount_minor` BIGINT NOT NULL,
   `currency` VARCHAR(4) NOT NULL,
   `note` VARCHAR(255) DEFAULT NULL,
-  `status` ENUM('pending', 'accepted', 'rejected', 'expired') DEFAULT 'pending',
+  `status` ENUM('pending', 'accepted', 'rejected', 'cancelled', 'expired') DEFAULT 'pending',
   `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
