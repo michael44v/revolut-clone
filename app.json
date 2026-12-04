@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "revolut-clone",
-    "slug": "revolut-clone",
+    "name": "revolut",
+    "slug": "revolut",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "revolutclone",
+    "scheme": "revolut",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.michael47009.revolutclone"
+      "package": "com.michael47009.revolut"
     },
     "web": {
       "output": "static",
