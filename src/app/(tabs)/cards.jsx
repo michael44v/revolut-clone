@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Lock, Unlock, Plus, ShieldCheck, Eye, EyeOff, Globe, CreditCard } from 'lucide-react-native';
@@ -12,17 +12,60 @@ import { financialStore } from '../../services/financialStore';
 export default function CardsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [cards, setCards] = useState([]);
   const [showNumbers, setShowNumbers] = useState(false);
+  const [creating, setCreating] = useState(false);
 
-  const handleGetCard = () => {
-    if (user?.kycStatus !== 'verified' || user?.tier === 'Standard') {
+  const handleGetCard = async () => {
+    if (creating) return;
+
+    // Verification can be approved from the admin panel while the app is open,
+    // so re-read the live profile before deciding the user is ineligible.
+    let kycStatus = user?.kycStatus;
+    if (kycStatus !== 'verified') {
+      const profile = await refreshUser?.();
+      kycStatus = profile?.kycStatus || kycStatus;
+    }
+
+    if (kycStatus !== 'verified') {
       router.push('/kyc');
       return;
     }
-    Alert.alert('New Card', 'Instant disposable virtual card generated and activated.');
+
+    setCreating(true);
+    const res = await cardService.createCard();
+    setCreating(false);
+
+    if (res?.success && res?.data) {
+      const card = res.data;
+      setCards((prev) => [...(Array.isArray(prev) ? prev : []), card]);
+      setShowNumbers(false);
+      Alert.alert(
+        'Virtual card created',
+        `${card.brand} card ending ${String(card.cardNumberMasked || '').slice(-4)} is ready to use.`
+      );
+      return;
+    }
+
+    if (res?.data?.needsKyc) {
+      Alert.alert(
+        'Verification required',
+        res.message || 'Verify your identity before creating a virtual card.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Verify identity', onPress: () => router.push('/kyc') },
+        ]
+      );
+      return;
+    }
+
+    Alert.alert('Could not create card', res?.message || 'Please try again.');
   };
+
+  useEffect(() => {
+    refreshUser?.();
+  }, [refreshUser]);
 
   useEffect(() => {
   let isMounted = true;
@@ -87,10 +130,17 @@ const toggleFreeze = async (cardId) => {
         <TouchableOpacity
           style={[styles.newCardBtn, { backgroundColor: colors.primaryLight }]}
           onPress={handleGetCard}
+          disabled={creating}
           activeOpacity={0.8}
         >
-          <Plus size={16} color={colors.primary} />
-          <Text style={[styles.newCardText, { color: colors.primary }]}>Get Card</Text>
+          {creating ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Plus size={16} color={colors.primary} />
+          )}
+          <Text style={[styles.newCardText, { color: colors.primary }]}>
+            {creating ? 'Creating…' : 'Get Card'}
+          </Text>
         </TouchableOpacity>
       </View>
 

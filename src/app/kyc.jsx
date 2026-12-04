@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -40,7 +40,12 @@ const STEPS = ['Document type', 'Front & back', 'Selfie'];
 export default function KycScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, refreshUser } = useAuth();
+
+  // An admin may have approved the documents since this session cached them.
+  useEffect(() => {
+    refreshUser?.();
+  }, [refreshUser]);
 
   const [step, setStep] = useState(0);
   const [documentType, setDocumentType] = useState(null);

@@ -76,6 +76,7 @@ $routeMap = [
     'crypto/send' => 'api/v1/crypto/send.php',
     'cards' => 'api/v1/cards/index.php',
     'cards/details' => 'api/v1/cards/details.php',
+    'cards/create' => 'api/v1/cards/create.php',
     'cards/update_status' => 'api/v1/cards/update_status.php',
     'analytics/dashboard' => 'api/v1/analytics/dashboard.php',
     'notifications' => 'api/v1/notifications/index.php',

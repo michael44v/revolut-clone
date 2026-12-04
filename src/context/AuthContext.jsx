@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { storage } from '../utils/storage';
 import { authService, normalizeAvatarUrl } from '../services/authService';
+import { apiRequest } from '../services/api';
 
 const AUTH_TOKEN_KEY = 'app_auth_jwt_token';
 const AUTH_USER_KEY = 'app_auth_user_data';
@@ -15,6 +16,7 @@ const AuthContext = createContext({
   register: async () => {},
   logout: async () => {},
   updateUser: () => {},
+  refreshUser: async () => null,
 });
 
 export const AuthProvider = ({ children }) => {
@@ -104,6 +106,27 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Pull the live profile so KYC status (and tier) reflect an admin decision
+  // without the user having to sign out and back in.
+  const refreshUser = React.useCallback(async () => {
+    try {
+      const res = await apiRequest('/users/profile');
+      const profile = res?.data?.profile;
+      if (res?.success && profile) {
+        setUser((prev) => {
+          if (!prev) return prev;
+          const next = { ...prev, tier: profile.tier, kycStatus: profile.kycStatus };
+          storage.setItem(AUTH_USER_KEY, JSON.stringify(next)).catch(() => {});
+          return next;
+        });
+        return profile;
+      }
+    } catch (_e) {
+      // Keep the cached profile when the network call fails.
+    }
+    return null;
+  }, []);
+
   const updateUser = (updater) => {
     setUser((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
@@ -125,6 +148,7 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         updateUser,
+        refreshUser,
       }}
     >
       {children}

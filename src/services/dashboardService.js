@@ -5,6 +5,7 @@ import { financialStore, EXCHANGE_RATES_TO_USD } from './financialStore';
  * Cards, notifications, analytics and rates.
  *
  * GET  /api/v1/cards
+ * POST /api/v1/cards/create
  * POST /api/v1/cards/update_status
  * GET  /api/v1/notifications
  * POST /api/v1/notifications/mark_all_read
@@ -109,6 +110,10 @@ function summarizeLedger() {
 }
 
 export const cardService = {
+  async createCard() {
+    return apiRequest('/cards/create', { method: 'POST', body: {} });
+  },
+
   async getCards() {
     const res = await apiRequest('/cards');
 
