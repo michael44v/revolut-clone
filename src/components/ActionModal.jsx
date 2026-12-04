@@ -42,6 +42,7 @@ export default function ActionModal({
   const [recipientInfo, setRecipientInfo] = useState(null);
   const [recipientLoading, setRecipientLoading] = useState(false);
   const [statusError, setStatusError] = useState(false);
+  const [recentRecipients, setRecentRecipients] = useState([]);
 
   const resetFields = () => {
     setAmount('');
@@ -81,6 +82,20 @@ export default function ActionModal({
       clearTimeout(t);
     };
   }, [recipient, actionType]);
+
+  useEffect(() => {
+    if (!visible || actionType !== 'send') return undefined;
+    let cancelled = false;
+    (async () => {
+      const res = await contactService.getRecentSentTags(3);
+      if (!cancelled) {
+        setRecentRecipients(res?.success ? res.data.contacts : []);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, actionType]);
 
   const handleModalClose = () => {
     resetFields();
@@ -316,6 +331,43 @@ export default function ActionModal({
                   value={recipient}
                   onChangeText={setRecipient}
                 />
+
+                {recentRecipients.length > 0 ? (
+                  <View style={{ marginTop: 10 }}>
+                    <Text style={[styles.recentLabel, { color: colors.textSecondary }]}>Last sent to</Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 8, paddingTop: 6 }}
+                      keyboardShouldPersistTaps="handled"
+                    >
+                      {recentRecipients.map((person) => (
+                        <TouchableOpacity
+                          key={`recent-${person.tag}`}
+                          style={[
+                            styles.recentChip,
+                            { backgroundColor: colors.chip, borderColor: colors.border },
+                          ]}
+                          onPress={() => setRecipient(person.tag)}
+                          activeOpacity={0.7}
+                        >
+                          {person.avatar ? (
+                            <Image source={{ uri: person.avatar }} style={styles.recentAvatar} />
+                          ) : (
+                            <View style={[styles.recentAvatar, { backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }]}>
+                              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }}>
+                                {person.initials}
+                              </Text>
+                            </View>
+                          )}
+                          <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }}>
+                            {person.tag}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+                ) : null}
 
                 {recipientLoading ? (
                   <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>Searching...</Text>
@@ -739,6 +791,26 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 4,
     flexWrap: 'wrap',
+  },
+  recentLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  recentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  recentAvatar: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
   },
   pill: {
     paddingHorizontal: 16,

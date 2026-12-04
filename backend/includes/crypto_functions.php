@@ -299,8 +299,12 @@ function crypto_buy(int $userId, string $asset, string $fromCurrency, float $fia
         $status = 'completed';
         $reference = 'BUY-' . $asset . $fromCurrency . '-' . substr((string) time(), -6);
 
+        // bind_param() takes variables by reference, so the signed amount must
+        // be stored in a variable first (an inline -$fiatMinor is a fatal Error).
+        $signedFiatMinor = -$fiatMinor;
+
         $stmtTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, idempotency_key, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmtTx->bind_param("siisssssssssis", $txUid, $userId, $wallet['internalId'], $idempotencyKey, $title, $subtitle, $category, $iconName, $type, $status, $fromCurrency, $symbol, -$fiatMinor, $reference);
+        $stmtTx->bind_param("siisssssssssis", $txUid, $userId, $wallet['internalId'], $idempotencyKey, $title, $subtitle, $category, $iconName, $type, $status, $fromCurrency, $symbol, $signedFiatMinor, $reference);
         $stmtTx->execute();
         $txId = $stmtTx->insert_id;
         $stmtTx->close();
@@ -393,7 +397,9 @@ function crypto_send(int $userId, string $asset, int $units, string $destination
         $subtitle = number_format($assetAmount, 8) . " {$asset} → " . $destination;
         $category = 'Crypto';
         $iconName = 'Send';
-        $type = 'transfer';
+        // transactions.type ENUM is debit/credit/exchange/fee; a crypto send
+        // leaves the wallet, so it is a debit.
+        $type = 'debit';
         $status = 'completed';
         $reference = 'SND-' . $asset . '-' . substr((string) time(), -6);
 

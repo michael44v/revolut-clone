@@ -92,3 +92,68 @@ function get_recent_contacts(int $userId, int $limit = 8): array {
         'totalCount' => count($contacts),
     ];
 }
+
+/**
+ * Most recent recipients the user sent money or crypto to, newest first.
+ * Only revtag destinations are returned so the app can offer one-tap reuse.
+ */
+function get_recent_sent_contacts(int $userId, int $limit = 3): array {
+    $conn = get_db_connection();
+
+    // Debit rows are money/crypto the user actually sent (crypto receives and
+    // exchanges are credit/exchange rows). Fetch a few extra because some
+    // historical destinations may no longer resolve to a user.
+    $fetchLimit = max($limit * 5, 10);
+    $stmt = $conn->prepare(
+        "SELECT counterparty_name AS name, MAX(created_at) AS last_interaction
+         FROM transactions
+         WHERE user_id = ? AND type = 'debit' AND counterparty_name IS NOT NULL AND counterparty_name <> ''
+         GROUP BY counterparty_name
+         ORDER BY last_interaction DESC
+         LIMIT ?"
+    );
+    $stmt->bind_param("ii", $userId, $fetchLimit);
+    $stmt->execute();
+    $res = $stmt->get_result();
+
+    $rows = [];
+    while ($row = $res->fetch_assoc()) {
+        $rows[] = $row;
+    }
+    $stmt->close();
+
+    $lookup = $conn->prepare("SELECT name, revtag, avatar_url FROM users WHERE revtag = ? OR revtag = ? OR email = ? OR name = ? LIMIT 1");
+
+    $contacts = [];
+    foreach ($rows as $row) {
+        $tag = (string) $row['name'];
+        $normalized = ltrim(trim($tag), '@');
+        $withAt = '@' . $normalized;
+
+        $lookup->bind_param("ssss", $tag, $withAt, $tag, $tag);
+        $lookup->execute();
+        $profile = $lookup->get_result()->fetch_assoc();
+        $lookup->free_result();
+
+        // Skip destinations that no longer belong to a user (deleted accounts).
+        if (!$profile) {
+            continue;
+        }
+
+        $contacts[] = [
+            'tag' => $profile['revtag'] ?: $withAt,
+            'name' => $profile['name'] ?: $normalized,
+            'avatar' => $profile['avatar_url'] ?? null,
+            'initials' => contact_initials($profile['name'] ?: $normalized),
+            'lastInteraction' => date('c', strtotime($row['last_interaction'])),
+        ];
+    }
+    $lookup->close();
+
+    $contacts = array_slice($contacts, 0, $limit);
+
+    return [
+        'contacts' => $contacts,
+        'totalCount' => count($contacts),
+    ];
+}

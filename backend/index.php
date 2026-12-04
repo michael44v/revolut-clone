@@ -68,6 +68,7 @@ $routeMap = [
     'transfers/requests/cancel' => 'api/v1/transfers/requests_cancel.php',
     'transfers/history' => 'api/v1/transfers/history.php',
     'contacts' => 'api/v1/contacts/index.php',
+    'contacts/recent_sent' => 'api/v1/contacts/recent_sent.php',
     'exchange/rates' => 'api/v1/exchange/rates.php',
     'exchange/convert' => 'api/v1/exchange/convert.php',
     'crypto' => 'api/v1/crypto/index.php',
