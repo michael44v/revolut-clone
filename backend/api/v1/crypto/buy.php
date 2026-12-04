@@ -27,6 +27,8 @@ if ($asset === '' || $amount <= 0) {
 try {
     $result = crypto_buy((int) $user['id'], $asset, $fromCurrency, $amount, $idempotencyKey);
     json_success('Crypto purchased', $result);
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    // Throwable (not just Exception) so an unexpected PHP Error still returns
+    // JSON instead of an empty 500 body the app can only report as unknown.
     json_error($e->getMessage(), 400);
 }

@@ -18,6 +18,18 @@ function json_response(bool $success, string $message, $data = null, int $status
 
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+    // Hand the response back to the client before the remaining work (request
+    // logging and any deferred push notification) runs, so slow follow-up work
+    // never holds the PHP worker and trips the host's resource limit (508).
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    } else {
+        if (ob_get_level() > 0) {
+            @ob_end_flush();
+        }
+        @flush();
+    }
+
     // Append a request log entry for the admin dashboard.
     $logDir = __DIR__ . '/../logs';
     if (!is_dir($logDir)) {

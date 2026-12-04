@@ -11,6 +11,26 @@
 require_once __DIR__ . '/config/cors.php';
 handle_cors();
 
+// A PHP fatal error would otherwise produce an empty 5xx body, which mobile
+// clients can only report as "empty response". Emit JSON instead so the app can
+// show a real message.
+register_shutdown_function(static function (): void {
+    $error = error_get_last();
+    if (!$error || !in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+        return;
+    }
+    if (headers_sent()) {
+        return;
+    }
+    http_response_code(500);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode([
+        'success' => false,
+        'message' => 'Server error: ' . $error['message'],
+        'data' => null,
+    ], JSON_UNESCAPED_SLASHES);
+});
+
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $uri = rawurldecode(is_string($uri) ? $uri : '/');
 

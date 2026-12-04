@@ -37,14 +37,26 @@ function create_notification(int $userId, string $type, string $title, string $m
                     'sound' => 'default',
                 ];
             }
-            $ch = curl_init('https://exp.host/--/api/v2/push/send');
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Accept: application/json']);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-            curl_exec($ch);
-            curl_close($ch);
+
+            // The Expo push endpoint is a blocking HTTP call (several seconds on
+            // a slow link). Defer it until after the JSON response has been
+            // flushed, so a buy/send request does not sit in the PHP worker long
+            // enough for the host to hit its resource limit (508).
+            $pushBody = json_encode($payload);
+            register_shutdown_function(static function () use ($pushBody): void {
+                if (!function_exists('curl_init')) {
+                    return;
+                }
+                $ch = curl_init('https://exp.host/--/api/v2/push/send');
+                curl_setopt($ch, CURLOPT_POST, true);
+                curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Accept: application/json']);
+                curl_setopt($ch, CURLOPT_POSTFIELDS, $pushBody);
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+                @curl_exec($ch);
+                curl_close($ch);
+            });
         }
     } catch (Throwable $e) {
         // Never fail the request because push delivery failed

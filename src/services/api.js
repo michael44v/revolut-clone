@@ -153,8 +153,10 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
     } catch (err) {
       lastError = err;
       console.warn('[api] request failed', fullUrl, err?.name, err?.message, 'attempt', attempt + 1);
-      const canRetry = attempt < ATTEMPT_TIMEOUTS_MS.length - 1;
-      // Only retry transport-level failures; the server never answered.
+      // Only retry idempotent requests. Re-sending a POST/PUT after a timeout
+      // can double-charge the user (buy/send), and the stalled first attempt is
+      // usually what pushes a shared host into its resource limit (empty 508).
+      const canRetry = method === 'GET' && attempt < ATTEMPT_TIMEOUTS_MS.length - 1;
       if (!canRetry) {
         return networkFailure(err, fullUrl);
       }
@@ -169,9 +171,15 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
   const rawText = response.text || '';
 
   if (!rawText) {
+    // 508/503/504 come from the host (nginx resource limit), not from PHP, and
+    // carry no JSON body. Tell the user to retry shortly instead of showing a
+    // raw "empty response" error.
+    const hostBusy = [502, 503, 504, 508].includes(response.status);
     return {
       success: false,
-      message: `The server returned an empty response (${response.status}). Please try again.`,
+      message: hostBusy
+        ? `The server is temporarily at its resource limit (${response.status}). Please wait a few seconds and try again.`
+        : `The server returned an empty response (${response.status}). Please try again.`,
       data: null,
       isNetworkError: true,
     };
