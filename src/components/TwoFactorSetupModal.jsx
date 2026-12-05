@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
@@ -18,52 +19,14 @@ import { X, Copy, Check, ShieldCheck } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { authService } from '../services/authService';
 
-const BINANCE_YELLOW = '#F0B90B';
-const BINANCE_DARK = '#1E2026';
-
 const STEPS = [
-  'Install the Binance Authenticator app (Google Authenticator also works).',
+  'Install an authenticator app such as Google Authenticator or Binance Authenticator.',
   'Scan the QR code, or copy the secret key and paste it into the app.',
   'Type the current 6-digit code from the authenticator below.',
   'Tap “Enable 2FA”. You will be asked for a code on future logins and transfers.',
 ];
 
-/** Binance-style diamond mark drawn with plain views, so no image asset is needed. */
-function BinanceLogo({ size = 64 }) {
-  const diamond = size * 0.17;
-  const center = size * 0.26;
-  const offset = size * 0.3;
-  const style = (top, left, dimension) => ({
-    position: 'absolute',
-    top,
-    left,
-    width: dimension,
-    height: dimension,
-    backgroundColor: BINANCE_DARK,
-    transform: [{ rotate: '45deg' }],
-  });
-
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size * 0.26,
-        backgroundColor: BINANCE_YELLOW,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={style(size / 2 - offset, size / 2 - diamond / 2, diamond)} />
-        <View style={style(size / 2 - diamond / 2, size / 2 - offset, diamond)} />
-        <View style={style(size / 2 + offset - diamond, size / 2 - diamond / 2, diamond)} />
-        <View style={style(size / 2 - diamond / 2, size / 2 + offset - diamond, diamond)} />
-        <View style={style(size / 2 - center / 2, size / 2 - center / 2, center)} />
-      </View>
-    </View>
-  );
-}
+const AUTHENTICATOR_LOGO = require('../../assets/images/authenticator.webp');
 
 export default function TwoFactorSetupModal({ onClose, onEnabled }) {
   const { colors } = useTheme();
@@ -134,9 +97,16 @@ export default function TwoFactorSetupModal({ onClose, onEnabled }) {
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.brandRow}>
-            <BinanceLogo size={64} />
+            <View style={styles.logoTile}>
+              <Image
+                source={AUTHENTICATOR_LOGO}
+                style={styles.logoImage}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.brandTitle, { color: colors.text }]}>Binance Authenticator</Text>
+              <Text style={[styles.brandTitle, { color: colors.text }]}>Authenticator app</Text>
               <Text style={[styles.brandSub, { color: colors.textSecondary }]}>
                 Time-based one-time passwords (TOTP), refreshed every 30 seconds.
               </Text>
@@ -273,6 +243,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     marginBottom: 18,
+  },
+  logoTile: {
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoImage: {
+    width: 52,
+    height: 52,
   },
   brandTitle: {
     fontSize: 16,

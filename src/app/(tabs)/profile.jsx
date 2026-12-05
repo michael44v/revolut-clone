@@ -338,7 +338,7 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>TWO-FACTOR AUTHENTICATION</Text>
           <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8, lineHeight: 18 }}>
-            Protect logins and transfers with a 6-digit code from Binance Authenticator (or any TOTP app).
+            Protect logins and transfers with a 6-digit code from an authenticator app.
           </Text>
           <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <TouchableOpacity
@@ -353,7 +353,7 @@ export default function ProfileScreen() {
                   <Shield size={18} color={colors.primary} />
                 </View>
                 <View>
-                  <Text style={[styles.menuTitle, { color: colors.text }]}>Binance Authenticator</Text>
+                  <Text style={[styles.menuTitle, { color: colors.text }]}>Authenticator app</Text>
                   <Text style={[styles.menuSub, { color: colors.textSecondary }]}>
                     {twoFaEnabled ? 'Enabled' : 'Tap to scan the QR code and enable'}
                   </Text>
