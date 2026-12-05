@@ -46,6 +46,11 @@ if (!$isValidPassword) {
     json_error('Invalid email or password credentials', 401);
 }
 
+// Suspended accounts cannot start a new session.
+if (user_is_suspended($conn, (int) $user['id'])) {
+    json_error('Your account has been suspended. Please contact support.', 403);
+}
+
 // Optional 2FA (Google Authenticator): enforced when enabled.
 // Require a valid TOTP code before issuing a session.
 require_once __DIR__ . '/../../../includes/auth.php';

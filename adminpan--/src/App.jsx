@@ -211,7 +211,7 @@ export default function App() {
           </div>
         )}
 
-        {tab === 'Users' && <UserTable users={users} />}
+        {tab === 'Users' && <UserTable users={users} onRefresh={loadUsers} />}
 
         {tab === 'Tables' && <TablesExplorer />}
 
@@ -226,7 +226,9 @@ export default function App() {
           </div>
         )}
 
-        {tab === 'Transactions' && <TransactionTable rows={transactions} />}
+        {tab === 'Transactions' && (
+          <TransactionTable rows={transactions} onReverse={loadTransactions} />
+        )}
 
         {tab === 'Logs' && (
           <div>
@@ -254,41 +256,259 @@ export default function App() {
   );
 }
 
-function UserTable({ users }) {
+function UserTable({ users, onRefresh }) {
+  const [fundsUser, setFundsUser] = useState(null);
+  const [editUser, setEditUser] = useState(null);
+  const [form, setForm] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  function openFunds(user) {
+    setError('');
+    setNotice('');
+    setForm({
+      currency: user.wallets?.[0]?.currency || 'USD',
+      amount: '',
+      direction: 'credit',
+      note: '',
+    });
+    setFundsUser(user);
+  }
+
+  function openEdit(user) {
+    setError('');
+    setNotice('');
+    setForm({
+      name: user.name || '',
+      email: user.email || '',
+      phone: user.phone || '',
+      revtag: user.revtag || '',
+      tier: user.tier || 'Standard',
+      kyc_status: user.kyc_status || 'unverified',
+      password: '',
+    });
+    setEditUser(user);
+  }
+
+  async function submitFunds(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api('admin/wallet/adjust', {
+        method: 'POST',
+        body: {
+          userId: fundsUser.id,
+          currency: form.currency,
+          amount: Number(form.amount),
+          direction: form.direction,
+          note: form.note,
+        },
+      });
+      setNotice(
+        `${form.direction === 'credit' ? 'Added' : 'Deducted'} ${res.amount} ${form.currency} — new ${form.currency} balance: ${res.wallet?.balance}`
+      );
+      setFundsUser(null);
+      await onRefresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitEdit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const body = { userId: editUser.id };
+      ['name', 'email', 'phone', 'revtag', 'tier', 'kyc_status'].forEach((f) => {
+        body[f] = form[f];
+      });
+      if (form.password) body.password = form.password;
+      await api('admin/user/update', { method: 'POST', body });
+      setNotice(`Saved ${editUser.name}`);
+      setEditUser(null);
+      await onRefresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleSuspend(user) {
+    const suspended = (user.status || 'active') === 'suspended';
+    let reason = '';
+    if (!suspended) {
+      reason = window.prompt(`Reason for suspending ${user.name}:`, 'Violation of terms');
+      if (reason === null) return;
+    }
+    setError('');
+    setNotice('');
+    try {
+      await api('admin/user/status', {
+        method: 'POST',
+        body: { userId: user.id, status: suspended ? 'active' : 'suspended', reason: reason || '' },
+      });
+      setNotice(`${user.name} is now ${suspended ? 'active' : 'suspended'}`);
+      await onRefresh();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Tag</th>
-            <th>KYC</th>
-            <th>Tier</th>
-            <th>Wallets</th>
-            <th>Created</th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((u) => (
-            <tr key={u.id}>
-              <td>{u.name}</td>
-              <td>{u.email}</td>
-              <td>{u.revtag}</td>
-              <td>
-                <span className={`badge ${u.kyc_status}`}>{u.kyc_status}</span>
-              </td>
-              <td>{u.tier}</td>
-              <td>
-                {(u.wallets || [])
-                  .map((w) => `${w.currency}: ${(w.balance_minor / 100).toFixed(2)}`)
-                  .join(', ')}
-              </td>
-              <td>{u.created_at}</td>
+    <div>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Tag</th>
+              <th>KYC</th>
+              <th>Tier</th>
+              <th>Wallets</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Actions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td>{u.name}</td>
+                <td>{u.email}</td>
+                <td>{u.revtag}</td>
+                <td>
+                  <span className={`badge ${u.kyc_status}`}>{u.kyc_status}</span>
+                </td>
+                <td>{u.tier}</td>
+                <td>
+                  {(u.wallets || [])
+                    .map((w) => `${w.currency}: ${(w.balance_minor / 100).toFixed(2)}`)
+                    .join(', ') || '—'}
+                </td>
+                <td>
+                  <span className={`badge ${u.status === 'suspended' ? 'rejected' : 'verified'}`}>
+                    {u.status || 'active'}
+                  </span>
+                </td>
+                <td>{u.created_at}</td>
+                <td className="actions">
+                  <button onClick={() => openFunds(u)}>Funds</button>
+                  <button onClick={() => openEdit(u)}>Edit</button>
+                  <button
+                    className={u.status === 'suspended' ? '' : 'danger'}
+                    onClick={() => toggleSuspend(u)}
+                  >
+                    {u.status === 'suspended' ? 'Activate' : 'Suspend'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {fundsUser && (
+        <div className="modal-backdrop">
+          <form className="modal" onSubmit={submitFunds}>
+            <h3>Add / deduct funds</h3>
+            <p className="muted">
+              {fundsUser.name} · {fundsUser.email}
+            </p>
+            <label>Direction</label>
+            <select
+              value={form.direction}
+              onChange={(e) => setForm((p) => ({ ...p, direction: e.target.value }))}
+            >
+              <option value="credit">Add funds (credit)</option>
+              <option value="debit">Deduct funds (debit)</option>
+            </select>
+            <label>Currency</label>
+            <select
+              value={form.currency}
+              onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value }))}
+            >
+              {['USD', 'GBP', 'EUR', 'CAD'].map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <label>Amount</label>
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={form.amount}
+              onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))}
+              required
+            />
+            <label>Note (visible to the user)</label>
+            <input
+              value={form.note}
+              onChange={(e) => setForm((p) => ({ ...p, note: e.target.value }))}
+              placeholder="Reason / reference"
+            />
+            <div className="actions" style={{ marginTop: 12 }}>
+              <button type="submit" disabled={busy}>
+                {busy ? 'Saving…' : 'Apply'}
+              </button>
+              <button type="button" className="danger" onClick={() => setFundsUser(null)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {editUser && (
+        <div className="modal-backdrop">
+        <form className="modal" onSubmit={submitEdit}>
+          <h3>Edit user</h3>
+          <label>Name</label>
+          <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+          <label>Email</label>
+          <input type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
+          <label>Phone</label>
+          <input value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
+          <label>Tag</label>
+          <input value={form.revtag} onChange={(e) => setForm((p) => ({ ...p, revtag: e.target.value }))} />
+          <label>Tier</label>
+          <input value={form.tier} onChange={(e) => setForm((p) => ({ ...p, tier: e.target.value }))} />
+          <label>KYC status</label>
+          <select value={form.kyc_status} onChange={(e) => setForm((p) => ({ ...p, kyc_status: e.target.value }))}>
+            {['unverified', 'pending', 'verified', 'rejected'].map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <label>New password (leave blank to keep)</label>
+          <input
+            type="password"
+            value={form.password}
+            onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+            placeholder="min 6 characters"
+          />
+          <div className="actions" style={{ marginTop: 12 }}>
+            <button type="submit" disabled={busy}>
+              {busy ? 'Saving…' : 'Save'}
+            </button>
+            <button type="button" className="danger" onClick={() => setEditUser(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+        </div>
+      )}
     </div>
   );
 }
@@ -369,37 +589,84 @@ function KycTable({ users, onDecide }) {
   );
 }
 
-function TransactionTable({ rows }) {
+function TransactionTable({ rows, onReverse }) {
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busyId, setBusyId] = useState(null);
+
+  async function reverse(row) {
+    const note = window.prompt(
+      `Reverse "${row.title}" for ${row.user_name || row.user_email || row.user_id}?\nOptional note:`,
+      ''
+    );
+    if (note === null) return;
+    setError('');
+    setNotice('');
+    setBusyId(row.id || row.transaction_uid);
+    try {
+      await api('admin/transaction/reverse', {
+        method: 'POST',
+        body: { transactionId: row.transaction_uid || String(row.id), note },
+      });
+      setNotice(`Reversed ${row.transaction_uid || row.id}`);
+      if (onReverse) await onReverse();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>User</th>
-            <th>Title</th>
-            <th>Category</th>
-            <th>Type</th>
-            <th>Status</th>
-            <th>Amount</th>
-            <th>Currency</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((t) => (
-            <tr key={t.id || t.transaction_uid}>
-              <td>{t.created_at}</td>
-              <td>{t.user_name || t.user_email || t.user_id}</td>
-              <td>{t.title}</td>
-              <td>{t.category}</td>
-              <td>{t.type}</td>
-              <td>{t.status}</td>
-              <td>{(t.amount_minor / 100).toFixed(2)}</td>
-              <td>{t.currency}</td>
+    <div>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>User</th>
+              <th>Title</th>
+              <th>Category</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Amount</th>
+              <th>Currency</th>
+              {onReverse && <th>Actions</th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((t) => (
+              <tr key={t.id || t.transaction_uid}>
+                <td>{t.created_at}</td>
+                <td>{t.user_name || t.user_email || t.user_id}</td>
+                <td>{t.title}</td>
+                <td>{t.category}</td>
+                <td>{t.type}</td>
+                <td>{t.status}</td>
+                <td>{(t.amount_minor / 100).toFixed(2)}</td>
+                <td>{t.currency}</td>
+                {onReverse && (
+                  <td className="actions">
+                    {t.status === 'cancelled' ? (
+                      <span className="muted">reversed</span>
+                    ) : (
+                      <button
+                        className="danger"
+                        disabled={busyId === (t.id || t.transaction_uid)}
+                        onClick={() => reverse(t)}
+                      >
+                        {busyId === (t.id || t.transaction_uid) ? 'Reversing…' : 'Reverse'}
+                      </button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

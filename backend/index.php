@@ -115,6 +115,10 @@ $routeMap = [
     'admin/metrics' => 'api/v1/admin/metrics.php',
     'admin/transactions' => 'api/v1/admin/transactions.php',
     'admin/kyc/decide' => 'api/v1/admin/kyc_decide.php',
+    'admin/wallet/adjust' => 'api/v1/admin/wallet_adjust.php',
+    'admin/transaction/reverse' => 'api/v1/admin/transaction_reverse.php',
+    'admin/user/status' => 'api/v1/admin/user_status.php',
+    'admin/user/update' => 'api/v1/admin/user_update.php',
     'logs' => 'logs_dashboard.php',
 ];
 

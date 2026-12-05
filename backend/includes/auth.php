@@ -8,6 +8,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/jwt.php';
 require_once __DIR__ . '/response.php';
 require_once __DIR__ . '/totp_functions.php';
+require_once __DIR__ . '/user_status.php';
 
 function get_auth_bearer_token(): ?string {
     $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
@@ -47,6 +48,12 @@ function require_authenticated_user(): array {
 
     if (!$user) {
         json_error('User account does not exist or has been disabled', 401);
+    }
+
+    // Admins can suspend an account from the admin panel; every authenticated
+    // call from that device is refused from then on.
+    if (user_is_suspended($conn, $userId)) {
+        json_error('Your account has been suspended. Please contact support.', 403);
     }
 
     return $user;
