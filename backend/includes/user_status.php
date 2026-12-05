@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/notification_functions.php';
 
 function ensure_user_status_columns(mysqli $conn): void {
     $res = $conn->query("SHOW COLUMNS FROM `users` LIKE 'status'");
@@ -102,15 +103,21 @@ function set_user_status(int $adminId, int $userId, string $status, string $reas
         throw $e;
     }
 
-    create_notification(
-        $userId,
-        'account',
-        $status === 'suspended' ? 'Account Suspended' : 'Account Reactivated',
-        $status === 'suspended'
-            ? 'Your account has been suspended. ' . ($reason !== '' ? $reason : 'Contact support for details.')
-            : 'Your account is active again. Welcome back!',
-        $status === 'suspended' ? 'ShieldAlert' : 'ShieldCheck'
-    );
+    // The status change is already committed; a notification problem must not
+    // turn a successful suspension into an error response.
+    try {
+        create_notification(
+            $userId,
+            'account',
+            $status === 'suspended' ? 'Account Suspended' : 'Account Reactivated',
+            $status === 'suspended'
+                ? 'Your account has been suspended. ' . ($reason !== '' ? $reason : 'Contact support for details.')
+                : 'Your account is active again. Welcome back!',
+            $status === 'suspended' ? 'ShieldAlert' : 'ShieldCheck'
+        );
+    } catch (Throwable $e) {
+        // Ignore: the account status is what matters.
+    }
 
     return ['userId' => $userId, 'status' => $status, 'reason' => $reasonValue];
 }

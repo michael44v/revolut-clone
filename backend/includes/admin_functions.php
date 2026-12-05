@@ -128,15 +128,19 @@ function admin_adjust_wallet(int $adminId, int $userId, string $currency, int $a
         throw $e;
     }
 
-    create_notification(
-        $userId,
-        'transfer',
-        $direction === 'credit' ? 'Funds Added' : 'Funds Deducted',
-        ($direction === 'credit' ? 'An administrator added ' : 'An administrator deducted ')
-            . get_currency_symbol($currency) . number_format(minor_to_amount($amountMinor), 2)
-            . " on your {$currency} wallet." . ($note !== '' ? " Note: {$note}" : ''),
-        $direction === 'credit' ? 'ArrowDownLeft' : 'ArrowUpRight'
-    );
+    try {
+        create_notification(
+            $userId,
+            'transfer',
+            $direction === 'credit' ? 'Funds Added' : 'Funds Deducted',
+            ($direction === 'credit' ? 'An administrator added ' : 'An administrator deducted ')
+                . get_currency_symbol($currency) . number_format(minor_to_amount($amountMinor), 2)
+                . " on your {$currency} wallet." . ($note !== '' ? " Note: {$note}" : ''),
+            $direction === 'credit' ? 'ArrowDownLeft' : 'ArrowUpRight'
+        );
+    } catch (Throwable $e) {
+        // Money already moved; never fail the response over a notification.
+    }
 
     return [
         'wallet' => get_wallet_by_currency($userId, $currency),
@@ -210,7 +214,12 @@ function admin_reverse_transaction(int $adminId, string $transactionRef, string 
 
                 $delta = $entry['entry_type'] === 'debit' ? $amount : -$amount;
                 if ((int) $walletRow['balance_minor'] + $delta < 0) {
-                    throw new Exception('Cannot reverse: the user has already spent these funds');
+                    throw new Exception(
+                        'Cannot reverse: the user has already spent these funds (balance '
+                        . number_format(minor_to_amount((int) $walletRow['balance_minor']), 2)
+                        . ', needs ' . number_format(minor_to_amount(abs($delta)), 2)
+                        . '). Deduct funds or reverse the spending transaction first.'
+                    );
                 }
 
                 $stmtAdjust = $conn->prepare("UPDATE wallets SET balance_minor = balance_minor + ? WHERE id = ?");
@@ -288,14 +297,18 @@ function admin_reverse_transaction(int $adminId, string $transactionRef, string 
         throw $e;
     }
 
-    create_notification(
-        $userId,
-        'transfer',
-        'Transaction Reversed',
-        'A transaction of ' . $tx['symbol'] . number_format(abs((int) $tx['amount_minor']) / 100, 2)
-            . " was reversed by an administrator." . ($note !== '' ? " Note: {$note}" : ''),
-        'RotateCcw'
-    );
+    try {
+        create_notification(
+            $userId,
+            'transfer',
+            'Transaction Reversed',
+            'A transaction of ' . $tx['symbol'] . number_format(abs((int) $tx['amount_minor']) / 100, 2)
+                . " was reversed by an administrator." . ($note !== '' ? " Note: {$note}" : ''),
+            'RotateCcw'
+        );
+    } catch (Throwable $e) {
+        // Reversal is committed; ignore notification failures.
+    }
 
     return [
         'reversed' => $tx['transaction_uid'],
