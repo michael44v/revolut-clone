@@ -12,10 +12,14 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { X, Check, ShieldCheck, ArrowRight, Repeat, AlertCircle } from 'lucide-react-native';
+import { X, Check, ShieldCheck, ArrowRight, Repeat, AlertCircle, Lock } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { getExchangeRate } from '../services/financialStore';
 import { contactService } from '../services/contactService';
+import { apiRequest } from '../services/api';
+import * as Haptics from 'expo-haptics';
+import PinPadModal from './PinPadModal';
+import TransferSuccessModal from './TransferSuccessModal';
 
 export default function ActionModal({
   visible,
@@ -39,10 +43,13 @@ export default function ActionModal({
   const [requires2fa, setRequires2fa] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [pin, setPin] = useState('');
+  const [pinSheetVisible, setPinSheetVisible] = useState(false);
+  const [pinError, setPinError] = useState('');
   const [recipientInfo, setRecipientInfo] = useState(null);
   const [recipientLoading, setRecipientLoading] = useState(false);
   const [statusError, setStatusError] = useState(false);
   const [recentRecipients, setRecentRecipients] = useState([]);
+  const [successInfo, setSuccessInfo] = useState(null);
 
   const resetFields = () => {
     setAmount('');
@@ -52,6 +59,10 @@ export default function ActionModal({
     setLoading(false);
     setRequires2fa(false);
     setTotpCode('');
+    setPin('');
+    setPinSheetVisible(false);
+    setPinError('');
+    setSuccessInfo(null);
     setRecipientInfo(null);
     setRecipientLoading(false);
     setStatusError(false);
@@ -111,17 +122,47 @@ export default function ActionModal({
     setTimeout(handleModalClose, 1200);
   };
 
-  const handleTransferSubmit = async () => {
-    if (!amount || !recipient || Number(amount) <= 0) return;
+  // Step 1: validate the form, then slide up the PIN pad instead of sending.
+  const handleTransferContinue = async () => {
+    if (!amount || !recipient || Number(amount) <= 0) {
+      setStatusError(true);
+      setStatusMessage('Enter a recipient and an amount greater than zero.');
+      return;
+    }
     if (!recipientInfo) {
       setStatusError(true);
       setStatusMessage('Recipient not found. Check the @tag, email or name and try again.');
       return;
     }
     if (requires2fa && !totpCode) {
+      setStatusError(true);
       setStatusMessage('Please enter your 2FA code');
       return;
     }
+
+    // A PIN is required to send; tell the user before they type one.
+    try {
+      const pinRes = await apiRequest('/auth/pin/status');
+      if (pinRes?.success && pinRes?.data && pinRes.data.hasPin === false) {
+        setStatusError(true);
+        setStatusMessage('Set a transaction PIN in Profile before sending money.');
+        return;
+      }
+    } catch (_e) {
+      // If the check fails, let the transfer endpoint decide.
+    }
+
+    setStatusError(false);
+    setStatusMessage('');
+    setPin('');
+    setPinError('');
+    setPinSheetVisible(true);
+  };
+
+  // Step 2: the PIN is complete in the keypad sheet, submit the transfer.
+  const handlePinSubmit = async () => {
+    if (pin.length < 4 || !recipientInfo) return;
+    setPinError('');
     setLoading(true);
     const res = await onSubmitTransfer({
       recipientName: recipientInfo.revtag || recipientInfo.name,
@@ -129,24 +170,40 @@ export default function ActionModal({
       currency: selectedCurrency,
       reference,
       totpCode: requires2fa ? totpCode : '',
-      pin: pin.trim(),
+      pin,
     });
     setLoading(false);
     if (res && res.success === false) {
       const is2fa = Boolean(res?.requires2fa || res?.data?.requires2fa);
       if (is2fa) {
+        setPinSheetVisible(false);
         setRequires2fa(true);
         setStatusError(false);
         setStatusMessage(res.message || '2FA code required');
-      } else {
-        setStatusError(true);
-        setStatusMessage(res.message || 'Transfer failed');
+        return;
       }
-    } else {
-      setStatusError(false);
-      setStatusMessage(`Transferred ${selectedCurrency} ${Number(amount).toFixed(2)} to ${recipient}`);
-      setTimeout(handleModalClose, 1200);
+      const pinProblem = /pin/i.test(res.message || '') || Boolean(res.needsPin);
+      if (pinProblem) {
+        // Keep the keypad open and let the user retry the PIN.
+        setPin('');
+        setPinError(res.message || 'PIN could not be verified. Try again.');
+        return;
+      }
+      setPinSheetVisible(false);
+      setStatusError(true);
+      setStatusMessage(res.message || 'Transfer failed');
+      return;
     }
+    setPinSheetVisible(false);
+    // A successful transfer gives a short confirming buzz and a large receipt.
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setStatusError(false);
+    setStatusMessage('');
+    setSuccessInfo({
+      amountLabel: `${selectedCurrency} ${Number(amount).toFixed(2)}`,
+      recipient: recipientInfo.name || recipient,
+      reference,
+    });
   };
 
   const handleRequestSubmit = async () => {
@@ -205,7 +262,8 @@ export default function ActionModal({
     : '0.00';
 
   return (
-    <Modal visible={visible} transparent animationType="slide">
+    <>
+      <Modal visible={visible} transparent animationType="slide">
       <KeyboardAvoidingView
         style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -475,32 +533,27 @@ export default function ActionModal({
                   </View>
                 ) : null}
 
-                <View style={{ marginTop: 12 }}>
-                  <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Transaction PIN (if set)</Text>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
-                    ]}
-                    placeholder="••••"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="number-pad"
-                    value={pin}
-                    onChangeText={setPin}
-                    maxLength={6}
-                    secureTextEntry
-                  />
+                <View
+                  style={[
+                    styles.pinHintBox,
+                    { backgroundColor: colors.cardSecondary, borderColor: colors.border },
+                  ]}
+                >
+                  <Lock size={16} color={colors.textSecondary} />
+                  <Text style={[styles.pinHintText, { color: colors.textSecondary }]}>
+                    You&apos;ll confirm this transfer with your transaction PIN on the next step.
+                  </Text>
                 </View>
 
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: colors.primary }]}
-                  onPress={handleTransferSubmit}
+                  onPress={handleTransferContinue}
                   disabled={loading}
                 >
                   {loading ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.actionBtnText}>Confirm Instant Transfer</Text>
+                    <Text style={styles.actionBtnText}>Continue</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -745,7 +798,36 @@ export default function ActionModal({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+      </Modal>
+
+      <PinPadModal
+        visible={pinSheetVisible}
+        subtitle={
+          recipientInfo
+            ? `Send ${selectedCurrency} ${Number(amount || 0).toFixed(2)} to ${recipientInfo.name}`
+            : undefined
+        }
+        amountLabel={`${selectedCurrency} ${Number(amount || 0).toFixed(2)}`}
+        pin={pin}
+        onChangePin={setPin}
+        onSubmit={handlePinSubmit}
+        loading={loading}
+        error={pinError}
+        onCancel={() => {
+          setPinSheetVisible(false);
+          setPin('');
+          setPinError('');
+        }}
+      />
+
+      <TransferSuccessModal
+        visible={Boolean(successInfo)}
+        amountLabel={successInfo?.amountLabel}
+        recipient={successInfo?.recipient}
+        reference={successInfo?.reference}
+        onDone={handleModalClose}
+      />
+    </>
   );
 }
 
@@ -863,6 +945,20 @@ const styles = StyleSheet.create({
   convertedText: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  pinHintBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 12,
+  },
+  pinHintText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
   },
   actionBtn: {
     height: 52,

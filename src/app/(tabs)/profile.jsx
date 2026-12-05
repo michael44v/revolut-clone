@@ -24,6 +24,7 @@ import { apiRequest } from '../../services/api';
 import { biometricsService } from '../../utils/biometrics';
 import { storage } from '../../utils/storage';
 import { KycStatusBadge } from '../../components/KycBadge';
+import TwoFactorSetupModal from '../../components/TwoFactorSetupModal';
 
 const BIOMETRICS_PREF_KEY = 'app_biometrics_enabled';
 
@@ -37,7 +38,7 @@ export default function ProfileScreen() {
   const [pushNotifsEnabled, setPushNotifsEnabled] = useState(true);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [twoFaEnabled, setTwoFaEnabled] = useState(false);
-  const [twoFaSecret, setTwoFaSecret] = useState('');
+  const [twoFaSetupVisible, setTwoFaSetupVisible] = useState(false);
   const [twoFaCode, setTwoFaCode] = useState('');
   const [twoFaLoading, setTwoFaLoading] = useState(false);
   const [pinCode, setPinCode] = useState('');
@@ -142,36 +143,6 @@ export default function ProfileScreen() {
     } else {
       setBiometricsEnabled(false);
       await storage.setItem(BIOMETRICS_PREF_KEY, 'false');
-    }
-  };
-
-  const handleSetup2fa = async () => {
-    setTwoFaLoading(true);
-    const res = await authService.setup2fa();
-    setTwoFaLoading(false);
-    if (res?.success) {
-      setTwoFaSecret(res.data.secret);
-      Alert.alert(
-        'Scan in Google Authenticator',
-        `Secret: ${res.data.secret}\n\nOr open: ${res.data.otpauthUrl}`
-      );
-    } else {
-      Alert.alert('Error', res?.message || 'Failed to start 2FA setup');
-    }
-  };
-
-  const handleVerify2fa = async () => {
-    if (!twoFaCode.trim()) return;
-    setTwoFaLoading(true);
-    const res = await authService.verify2fa(twoFaCode.trim());
-    setTwoFaLoading(false);
-    if (res?.success) {
-      setTwoFaEnabled(true);
-      setTwoFaSecret('');
-      setTwoFaCode('');
-      Alert.alert('Success', 'Two-factor authentication enabled.');
-    } else {
-      Alert.alert('Error', res?.message || 'Invalid code');
     }
   };
 
@@ -367,55 +338,37 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>TWO-FACTOR AUTHENTICATION</Text>
           <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8, lineHeight: 18 }}>
-            Setup: install Google Authenticator, toggle on to generate a secret, add it to the app (scan the otpauth URL or enter the secret), then type the 6-digit code to verify and enable.
+            Protect logins and transfers with a 6-digit code from Binance Authenticator (or any TOTP app).
           </Text>
           <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.menuItem}>
+            <TouchableOpacity
+              style={styles.menuItem}
+              activeOpacity={twoFaEnabled ? 1 : 0.7}
+              onPress={() => {
+                if (!twoFaEnabled) setTwoFaSetupVisible(true);
+              }}
+            >
               <View style={styles.menuLeft}>
                 <View style={[styles.iconBox, { backgroundColor: colors.cardSecondary }]}>
                   <Shield size={18} color={colors.primary} />
                 </View>
                 <View>
-                  <Text style={[styles.menuTitle, { color: colors.text }]}>Google Authenticator</Text>
+                  <Text style={[styles.menuTitle, { color: colors.text }]}>Binance Authenticator</Text>
                   <Text style={[styles.menuSub, { color: colors.textSecondary }]}>
-                    {twoFaEnabled ? 'Enabled' : 'Optional 2FA for logins & transfers'}
+                    {twoFaEnabled ? 'Enabled' : 'Tap to scan the QR code and enable'}
                   </Text>
                 </View>
               </View>
               <Switch
                 value={twoFaEnabled}
                 onValueChange={(val) => {
-                  if (val) handleSetup2fa();
+                  if (val) setTwoFaSetupVisible(true);
                   else handleDisable2fa();
                 }}
                 thumbColor="#FFFFFF"
                 trackColor={{ false: '#D1D5DB', true: colors.primary }}
               />
-            </View>
-
-            {!twoFaEnabled && twoFaSecret ? (
-              <View style={{ padding: 16 }}>
-                <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8 }}>
-                  Enter the 6-digit code from Google Authenticator to enable 2FA.
-                </Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]}
-                  placeholder="123456"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardType="numeric"
-                  value={twoFaCode}
-                  onChangeText={setTwoFaCode}
-                  maxLength={6}
-                />
-                <TouchableOpacity
-                  style={[styles.actionBtn, { backgroundColor: colors.primary, marginTop: 10 }]}
-                  onPress={handleVerify2fa}
-                  disabled={twoFaLoading}
-                >
-                  <Text style={styles.actionBtnText}>{twoFaLoading ? 'Verifying...' : 'Verify & Enable'}</Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
+            </TouchableOpacity>
 
             {twoFaEnabled ? (
               <View style={{ padding: 16 }}>
@@ -576,6 +529,16 @@ export default function ProfileScreen() {
           <Text style={[styles.logoutBtnText, { color: colors.danger }]}>Log Out of Account</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {twoFaSetupVisible ? (
+        <TwoFactorSetupModal
+          onClose={() => setTwoFaSetupVisible(false)}
+          onEnabled={() => {
+            setTwoFaEnabled(true);
+            setTwoFaCode('');
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
