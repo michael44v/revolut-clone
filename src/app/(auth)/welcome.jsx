@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Sparkles, ArrowRight, Zap, Send } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import TermsCheckbox from '../../components/TermsCheckbox';
 
 const HERO_IMAGE = require('../assets/images/image.png');
 
@@ -32,9 +33,34 @@ export default function WelcomeScreen() {
   const { colors } = useTheme();
   const { loginAsDemo, isLoading } = useAuth();
 
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState(false);
+
   const heroHeight = Math.round(height * 0.6);
 
+  // Every way into the app requires accepting the terms first.
+  const requireTerms = () => {
+    if (!acceptedTerms) {
+      setTermsError(true);
+      return false;
+    }
+    setTermsError(false);
+    return true;
+  };
+
+  const handleToggleTerms = () => {
+    setAcceptedTerms((prev) => !prev);
+    setTermsError(false);
+  };
+
+  const goTo = (path) => {
+    if (requireTerms()) {
+      router.push(path);
+    }
+  };
+
   const handleDemoLogin = async () => {
+    if (!requireTerms()) return;
     const res = await loginAsDemo();
     if (res.success) {
       router.replace('/(tabs)');
@@ -133,6 +159,12 @@ export default function WelcomeScreen() {
             </Text>
           </View>
 
+          <TermsCheckbox
+            checked={acceptedTerms}
+            onToggle={handleToggleTerms}
+            error={termsError}
+          />
+
           <View style={styles.actions}>
             <TouchableOpacity
               style={[styles.demoButton, { backgroundColor: colors.primary }]}
@@ -150,7 +182,7 @@ export default function WelcomeScreen() {
                   styles.secondaryButton,
                   { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
-                onPress={() => router.push('/(auth)/login')}
+                onPress={() => goTo('/(auth)/login')}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.secondaryButtonText, { color: colors.text }]}>Log in</Text>
@@ -161,7 +193,7 @@ export default function WelcomeScreen() {
                   styles.secondaryButton,
                   { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
-                onPress={() => router.push('/(auth)/onboarding')}
+                onPress={() => goTo('/(auth)/onboarding')}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.secondaryButtonText, { color: colors.text }]}>Sign up</Text>

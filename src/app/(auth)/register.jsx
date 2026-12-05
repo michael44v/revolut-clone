@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, User, Mail, Lock, ShieldCheck, AlertCircle } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import TermsCheckbox from '../../components/TermsCheckbox';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -26,8 +27,19 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState(false);
+
+  const handleToggleTerms = () => {
+    setAcceptedTerms((prev) => !prev);
+    setTermsError(false);
+  };
 
   const handleRegister = async () => {
+    if (!acceptedTerms) {
+      setTermsError(true);
+      return;
+    }
     if (!name || !email || !password) {
       setError('Please fill in all fields');
       return;
@@ -145,6 +157,12 @@ export default function RegisterScreen() {
                 This is a realistic fintech simulation. No real funds or sensitive information are required.
               </Text>
             </View>
+
+            <TermsCheckbox
+              checked={acceptedTerms}
+              onToggle={handleToggleTerms}
+              error={termsError}
+            />
 
             <TouchableOpacity
               style={[styles.submitButton, { backgroundColor: colors.primary }]}
