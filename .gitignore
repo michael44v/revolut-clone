@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# built admin panel bundled for deploy
+backend/adminpanel/
