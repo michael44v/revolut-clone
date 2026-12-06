@@ -63,3 +63,37 @@ a { color: var(--primary); }
 .notice { background: rgba(22,163,106,.15); color: var(--success); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
 .modal { max-height: 85vh; overflow: auto; }
 .modal label { font-size: 12px; color: var(--muted); }
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+  .app-shell { flex-direction: column; }
+  .sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 12px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .brand { font-size: 16px; margin-bottom: 0; margin-right: 8px; }
+  .user-chip { margin-bottom: 0; margin-right: 8px; white-space: nowrap; }
+  .nav-btn { text-align: center; padding: 8px 10px; font-size: 13px; white-space: nowrap; }
+  .nav-btn.logout { margin-top: 0; }
+  .content { padding: 14px; }
+  .content-header { flex-wrap: wrap; }
+  .login-card { width: 90vw; max-width: 360px; padding: 24px; }
+  .modal { width: 92vw; max-width: 420px; }
+  .filters { gap: 6px; }
+  .filters input, .filters select { flex: 1 1 140px; min-width: 0; }
+  .table-wrap { font-size: 12px; }
+  th, td { padding: 8px 10px; }
+  .msg { max-width: 180px; }
+  .stats-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+}
+@media (max-width: 480px) {
+  .stat-value { font-size: 20px; }
+  .nav-btn { font-size: 12px; padding: 6px 8px; }
+}
