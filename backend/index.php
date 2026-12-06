@@ -128,6 +128,7 @@ $routeMap = [
     'rewards/balance' => 'api/v1/rewards/balance.php',
     'rewards/history' => 'api/v1/rewards/history.php',
     'rewards/redeem' => 'api/v1/rewards/redeem.php',
+    'rewards/offers' => 'api/v1/rewards/offers.php',
     'support/chat/create' => 'api/v1/support/chat_create.php',
     'support/chat/message' => 'api/v1/support/chat_message.php',
     'support/chat/history' => 'api/v1/support/chat_history.php',
