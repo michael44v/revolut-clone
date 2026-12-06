@@ -24,14 +24,16 @@ if (!$hotelId || !$hotelName || !$checkIn || !$checkOut) json_error('Missing boo
 $bookingUid = 'hb_' . bin2hex(random_bytes(8));
 $stmt = $conn->prepare("INSERT INTO hotel_bookings (booking_uid, user_id, provider, hotel_id, hotel_name, city, country, check_in, check_out, guests, total_minor, currency, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
 $status = 'confirmed';
-$stmt->bind_param("sississssiiss", $bookingUid, $user['id'], 'mock', $hotelId, $hotelName, $city, $country, $checkIn, $checkOut, $guests, $totalMinor, $currency, $status);
+$provider = 'mock';
+$stmt->bind_param("sississssiiss", $bookingUid, $user['id'], $provider, $hotelId, $hotelName, $city, $country, $checkIn, $checkOut, $guests, $totalMinor, $currency, $status);
 $stmt->execute();
 $stmt->close();
 
 // record travel spend
 $stmt = $conn->prepare("INSERT INTO travel_spend (user_id, category, country, currency, amount_minor, source_type, source_id) VALUES (?,?,?,?,?,?,?)");
 $cat = 'hotel';
-$stmt->bind_param("isssiis", $user['id'], $cat, $country, $currency, $totalMinor, 'hotel_booking', $bookingUid);
+$spendType = 'hotel_booking';
+$stmt->bind_param("isssiis", $user['id'], $cat, $country, $currency, $totalMinor, $spendType, $bookingUid);
 $stmt->execute();
 $stmt->close();
 

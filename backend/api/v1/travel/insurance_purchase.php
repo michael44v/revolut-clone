@@ -21,14 +21,16 @@ $end = sanitize_string($input['endDate'] ?? '');
 $policyUid = 'pol_' . bin2hex(random_bytes(8));
 $stmt = $conn->prepare("INSERT INTO insurance_policies (policy_uid, user_id, provider, plan, coverage_summary, premium_minor, currency, start_date, end_date, status) VALUES (?,?,?,?,?,?,?,?,?,?)");
 $status = 'active';
-$stmt->bind_param("sisssiisss", $policyUid, $user['id'], 'mock', $plan, $coverage, $premiumMinor, $currency, $start, $end, $status);
+$provider = 'mock';
+$stmt->bind_param("sisssiisss", $policyUid, $user['id'], $provider, $plan, $coverage, $premiumMinor, $currency, $start, $end, $status);
 $stmt->execute();
 $stmt->close();
 
 $spendCategory = 'insurance';
 $spendCountry = null;
+$spendType = 'insurance';
 $stmt = $conn->prepare("INSERT INTO travel_spend (user_id, category, country, currency, amount_minor, source_type, source_id) VALUES (?,?,?,?,?,?,?)");
-$stmt->bind_param("isssiss", $user['id'], $spendCategory, $spendCountry, $currency, $premiumMinor, 'insurance', $policyUid);
+$stmt->bind_param("isssiss", $user['id'], $spendCategory, $spendCountry, $currency, $premiumMinor, $spendType, $policyUid);
 $stmt->execute();
 $stmt->close();
 

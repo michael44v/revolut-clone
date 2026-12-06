@@ -21,13 +21,15 @@ $code = 'ACT-' . strtoupper(bin2hex(random_bytes(4)));
 $qr = 'LPA:1$mock.smdp$' . $code;
 $stmt = $conn->prepare("INSERT INTO esims (esim_uid, user_id, provider, country_region, plan_name, data_gb, validity_days, price_minor, currency, activation_code, qr_payload, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
 $status = 'purchased';
-$stmt->bind_param("sisssdiissss", $esimUid, $user['id'], 'mock', $region, $plan, $dataGb, $validity, $priceMinor, $currency, $code, $qr, $status);
+$provider = 'mock';
+$stmt->bind_param("sisssdiissss", $esimUid, $user['id'], $provider, $region, $plan, $dataGb, $validity, $priceMinor, $currency, $code, $qr, $status);
 $stmt->execute();
 $stmt->close();
 
 $spendCategory = 'esim';
+$spendType = 'esim';
 $stmt = $conn->prepare("INSERT INTO travel_spend (user_id, category, country, currency, amount_minor, source_type, source_id) VALUES (?,?,?,?,?,?,?)");
-$stmt->bind_param("isssiss", $user['id'], $spendCategory, $region, $currency, $priceMinor, 'esim', $esimUid);
+$stmt->bind_param("isssiss", $user['id'], $spendCategory, $region, $currency, $priceMinor, $spendType, $esimUid);
 $stmt->execute();
 $stmt->close();
 

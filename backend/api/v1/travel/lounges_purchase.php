@@ -20,14 +20,16 @@ $code = 'PASS-' . strtoupper(bin2hex(random_bytes(3)));
 $qr = 'PASS:' . $code;
 $stmt = $conn->prepare("INSERT INTO lounge_passes (pass_uid, user_id, provider, airport, lounge_name, visit_date, price_minor, currency, pass_code, qr_payload, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
 $status = 'purchased';
-$stmt->bind_param("sissssissss", $passUid, $user['id'], 'mock', $airport, $loungeName, $visitDate, $priceMinor, $currency, $code, $qr, $status);
+$provider = 'mock';
+$stmt->bind_param("sissssissss", $passUid, $user['id'], $provider, $airport, $loungeName, $visitDate, $priceMinor, $currency, $code, $qr, $status);
 $stmt->execute();
 $stmt->close();
 
 $spendCategory = 'lounge';
 $spendCountry = null;
+$spendType = 'lounge';
 $stmt = $conn->prepare("INSERT INTO travel_spend (user_id, category, country, currency, amount_minor, source_type, source_id) VALUES (?,?,?,?,?,?,?)");
-$stmt->bind_param("isssiss", $user['id'], $spendCategory, $spendCountry, $currency, $priceMinor, 'lounge', $passUid);
+$stmt->bind_param("isssiss", $user['id'], $spendCategory, $spendCountry, $currency, $priceMinor, $spendType, $passUid);
 $stmt->execute();
 $stmt->close();
 
