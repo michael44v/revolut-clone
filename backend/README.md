@@ -108,3 +108,31 @@ Verifies 12 test suites:
 - Notification read status update
 - Analytics income vs. spend aggregation
 - Isolated starter balances for new registrations ($100 USD, £50 GBP, €50 EUR)
+
+---
+
+## Trading, Travel & Support (new modules)
+
+### Environment variables
+- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` (existing)
+- `OPENAI_API_KEY` (or `LLM_API_KEY`) – LLM proxy for AI support
+- `LLM_API_URL` – optional override (default Freebuff paid endpoint)
+- `LLM_MODEL` – optional model name
+- `SUPPORT_PHONE_NUMBER` – stored in `app_config` table (single source), default `<TO BE ADDED>`
+- Market data keys (optional) – for live prices; worker writes via `/trading/price`
+
+### Migrations
+Run in order:
+```
+mysql ... < backend/database/migrations/2026_12_10_markets.sql
+... through 2026_12_17_market_prices.sql
+```
+Rollback scripts in `backend/database/migrations/down/`.
+
+### Position monitor worker
+A cron/worker should poll `/trading/positions` (or query DB) to:
+- trigger limit/stop orders when price crosses
+- enforce SL/TP
+- liquidate when margin exhausted
+- push updates to clients (polling fallback supported)
+Start with: `php worker/position_monitor.php` (to be implemented) every minute via cron.

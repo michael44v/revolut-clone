@@ -1,0 +1,39 @@
+<?php
+require_once __DIR__ . '/../../../config/cors.php';
+handle_cors();
+require_once __DIR__ . '/../../../includes/response.php';
+require_once __DIR__ . '/../../../includes/auth.php';
+require_once __DIR__ . '/../../../includes/validation.php';
+
+$user = require_authenticated_user();
+$conn = get_db_connection();
+$input = get_json_input();
+
+$hotelId = sanitize_string($input['hotelId'] ?? '');
+$hotelName = sanitize_string($input['hotelName'] ?? '');
+$city = sanitize_string($input['city'] ?? '');
+$country = sanitize_string($input['country'] ?? '');
+$checkIn = sanitize_string($input['checkIn'] ?? '');
+$checkOut = sanitize_string($input['checkOut'] ?? '');
+$guests = (int) ($input['guests'] ?? 1);
+$totalMinor = (int) ($input['totalMinor'] ?? 0);
+$currency = strtoupper(sanitize_string($input['currency'] ?? 'USD'));
+
+if (!$hotelId || !$hotelName || !$checkIn || !$checkOut) json_error('Missing booking details', 400);
+
+$bookingUid = 'hb_' . bin2hex(random_bytes(8));
+$stmt = $conn->prepare("INSERT INTO hotel_bookings (booking_uid, user_id, provider, hotel_id, hotel_name, city, country, check_in, check_out, guests, total_minor, currency, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+$status = 'confirmed';
+$stmt->bind_param("sississssiiss", $bookingUid, $user['id'], 'mock', $hotelId, $hotelName, $city, $country, $checkIn, $checkOut, $guests, $totalMinor, $currency, $status);
+$stmt->execute();
+$stmt->close();
+
+// record travel spend
+$stmt = $conn->prepare("INSERT INTO travel_spend (user_id, category, country, currency, amount_minor, source_type, source_id) VALUES (?,?,?,?,?,?,?)");
+$cat = 'hotel';
+$stmt->bind_param("isssiis", $user['id'], $cat, $country, $currency, $totalMinor, 'hotel_booking', $bookingUid);
+$stmt->execute();
+$stmt->close();
+
+json_success('Booking confirmed', ['bookingUid' => $bookingUid, 'status' => $status]);
+EOF

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Tabs , useRouter} from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, CreditCard, ArrowLeftRight, BarChart3, User } from 'lucide-react-native';
+import { Home, CreditCard, ArrowLeftRight, BarChart3, User, TrendingUp, Plane, Clock } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 
 function CustomTabBar({ state, descriptors }) {
@@ -39,6 +39,9 @@ function CustomTabBar({ state, descriptors }) {
         if (route.name === 'cards') IconComponent = CreditCard;
         if (route.name === 'payments') IconComponent = ArrowLeftRight;
         if (route.name === 'analytics') IconComponent = BarChart3;
+        if (route.name === 'trade') IconComponent = TrendingUp;
+        if (route.name === 'travel') IconComponent = Plane;
+        if (route.name === 'history') IconComponent = Clock;
         if (route.name === 'profile') IconComponent = User;
 
         const label = options.tabBarLabel || route.name;
@@ -108,6 +111,24 @@ export default function TabLayout() {
         name="analytics"
         options={{
           tabBarLabel: 'Analytics',
+        }}
+      />
+      <Tabs.Screen
+        name="trade"
+        options={{
+          tabBarLabel: 'Trade',
+        }}
+      />
+      <Tabs.Screen
+        name="travel"
+        options={{
+          tabBarLabel: 'Travel',
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          tabBarLabel: 'History',
         }}
       />
       <Tabs.Screen

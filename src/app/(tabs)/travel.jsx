@@ -1,0 +1,217 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Hotel, Smartphone, Plane, Shield, Wallet, Gift } from 'lucide-react-native';
+import { useTheme } from '../../context/ThemeContext';
+import { travelService } from '../../services/travelService';
+import { rewardsService } from '../../services/rewardsService';
+
+export default function TravelScreen() {
+  const { colors } = useTheme();
+  const [tab, setTab] = useState('hotels');
+  const [hotels, setHotels] = useState([]);
+  const [esims, setEsims] = useState([]);
+  const [lounges, setLounges] = useState([]);
+  const [policies, setPolicies] = useState([]);
+  const [spend, setSpend] = useState([]);
+  const [rewards, setRewards] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [city, setCity] = useState('');
+
+  async function loadAll() {
+    const [h, e, l, p, s, r] = await Promise.all([
+      travelService.getHotelBookings(),
+      travelService.getEsims(),
+      travelService.getLounges(),
+      travelService.getInsurance(),
+      travelService.getTravelSpend(),
+      rewardsService.getBalance(),
+    ]);
+    if (h.success) setHotels(h.data.bookings || []);
+    if (e.success) setEsims(e.data.esims || []);
+    if (l.success) setLounges(l.data.passes || []);
+    if (p.success) setPolicies(p.data.policies || []);
+    if (s.success) setSpend(s.data.summary || []);
+    if (r.success) setRewards(r.data.rewards);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    let isMounted = true;
+    async function run() { if (isMounted) await loadAll(); }
+    run();
+    return () => { isMounted = false; };
+  }, []);
+
+  async function searchHotels() {
+    const res = await travelService.searchHotels({ city, guests: 1 });
+    if (res.success && (res.data.hotels || []).length) {
+      const h = res.data.hotels[0];
+      const book = await travelService.bookHotel({
+        hotelId: h.hotel_id, hotelName: h.name, city: h.city, country: h.country,
+        checkIn: '2026-12-10', checkOut: '2026-12-12', guests: 1,
+        totalMinor: h.price_minor, currency: h.currency,
+      });
+      Alert.alert(book.success ? 'Booked' : 'Failed', book.message);
+      loadAll();
+    } else {
+      Alert.alert('No hotels found');
+    }
+  }
+
+  const tabs = [
+    { key: 'hotels', label: 'Hotels', icon: Hotel },
+    { key: 'esims', label: 'eSIMs', icon: Smartphone },
+    { key: 'lounges', label: 'Lounges', icon: Plane },
+    { key: 'insurance', label: 'Insurance', icon: Shield },
+    { key: 'spend', label: 'Spend', icon: Wallet },
+    { key: 'rewards', label: 'Rewards', icon: Gift },
+  ];
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+      <View style={styles.header}>
+        <Text style={[styles.title, { color: colors.text }]}>Travel & Lifestyle</Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabRow}>
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <TouchableOpacity key={t.key} onPress={() => setTab(t.key)}
+              style={[styles.tabChip, { backgroundColor: tab === t.key ? colors.primary : colors.card, borderColor: colors.border }]}>
+              <Icon size={14} color={tab === t.key ? '#fff' : colors.text} />
+              <Text style={{ color: tab === t.key ? '#fff' : colors.text, fontSize: 12, fontWeight: '600' }}>{t.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <ScrollView contentContainerStyle={styles.content}>
+        {loading && <ActivityIndicator />}
+        {tab === 'hotels' && (
+          <View style={styles.section}>
+            <View style={styles.searchRow}>
+              <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} placeholder="City" value={city} onChangeText={setCity} placeholderTextColor={colors.textMuted} />
+              <TouchableOpacity onPress={searchHotels} style={[styles.btn, { backgroundColor: colors.primary }]}>
+                <Text style={styles.btnText}>Search & Book</Text>
+              </TouchableOpacity>
+            </View>
+            {hotels.map((h) => (
+              <View key={h.booking_uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{h.hotel_name}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{h.city}, {h.country} · {h.check_in} → {h.check_out}</Text>
+                <Text style={{ color: colors.text, fontWeight: '600', marginTop: 4 }}>{h.currency} {(h.total_minor/100).toFixed(2)} · {h.status}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {tab === 'esims' && (
+          <View style={styles.section}>
+            <TouchableOpacity onPress={async () => {
+              const res = await travelService.browseEsims('');
+              if (res.success && res.data.plans.length) {
+                const p = res.data.plans[0];
+                const r = await travelService.purchaseEsim({ countryRegion: p.country_region, planName: p.plan_name, dataGb: p.data_gb, validityDays: p.validity_days, priceMinor: p.price_minor, currency: p.currency });
+                Alert.alert(r.success ? 'Purchased' : 'Failed', r.message + (r.data?.activationCode ? ` Code: ${r.data.activationCode}` : ''));
+                loadAll();
+              }
+            }} style={[styles.btn, { backgroundColor: colors.primary, alignSelf: 'flex-start' }]}>
+              <Text style={styles.btnText}>Buy sample eSIM</Text>
+            </TouchableOpacity>
+            {esims.map((e) => (
+              <View key={e.esim_uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{e.plan_name}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{e.country_region} · {e.data_gb}GB · {e.validity_days} days</Text>
+                <Text style={{ color: colors.text, fontSize: 12, marginTop: 4 }}>Code: {e.activation_code}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {tab === 'lounges' && (
+          <View style={styles.section}>
+            <TouchableOpacity onPress={async () => {
+              const res = await travelService.searchLounges('');
+              if (res.success && res.data.lounges.length) {
+                const l = res.data.lounges[0];
+                const r = await travelService.purchaseLounge({ airport: l.airport, loungeName: l.lounge_name, visitDate: '2026-12-15', priceMinor: l.price_minor, currency: l.currency });
+                Alert.alert(r.success ? 'Purchased' : 'Failed', r.message + (r.data?.passCode ? ` Code: ${r.data.passCode}` : ''));
+                loadAll();
+              }
+            }} style={[styles.btn, { backgroundColor: colors.primary, alignSelf: 'flex-start' }]}>
+              <Text style={styles.btnText}>Buy sample lounge pass</Text>
+            </TouchableOpacity>
+            {lounges.map((l) => (
+              <View key={l.pass_uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{l.lounge_name}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{l.airport} · {l.visit_date}</Text>
+                <Text style={{ color: colors.text, fontSize: 12, marginTop: 4 }}>Code: {l.pass_code}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {tab === 'insurance' && (
+          <View style={styles.section}>
+            <TouchableOpacity onPress={async () => {
+              const elig = await travelService.insuranceEligibility();
+              if (!elig.success || !elig.data?.eligible) { Alert.alert('Not eligible', 'Upgrade your plan to access travel insurance.'); return; }
+              const r = await travelService.purchaseInsurance({ plan: 'Basic Travel', coverage: 'Medical + Trip cancellation', premiumMinor: 5000, currency: 'USD', startDate: '2026-12-01', endDate: '2027-01-01' });
+              Alert.alert(r.success ? 'Purchased' : 'Failed', r.message);
+              loadAll();
+            }} style={[styles.btn, { backgroundColor: colors.primary, alignSelf: 'flex-start' }]}>
+              <Text style={styles.btnText}>Buy sample policy</Text>
+            </TouchableOpacity>
+            {policies.map((p) => (
+              <View key={p.policy_uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{p.plan}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{p.start_date} → {p.end_date} · {p.status}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {tab === 'spend' && (
+          <View style={styles.section}>
+            {spend.length === 0 && <Text style={{ color: colors.textSecondary }}>No travel spend yet.</Text>}
+            {spend.map((s, i) => (
+              <View key={i} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{s.category} · {s.country || '—'}</Text>
+                <Text style={{ color: colors.text, fontWeight: '600' }}>{s.currency} {(s.total_minor/100).toFixed(2)} ({s.cnt} txns)</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {tab === 'rewards' && (
+          <View style={styles.section}>
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Rewards Balance</Text>
+              <Text style={{ color: colors.text }}>Points: {rewards?.points_balance ?? 0}</Text>
+              <Text style={{ color: colors.text }}>Cashback: {((rewards?.cashback_balance_minor ?? 0)/100).toFixed(2)} {rewards?.cashback_currency}</Text>
+            </View>
+            <TouchableOpacity onPress={async () => {
+              const r = await rewardsService.redeem(100);
+              Alert.alert(r.success ? 'Redeemed' : 'Failed', r.message);
+              loadAll();
+            }} style={[styles.btn, { backgroundColor: colors.primary, alignSelf: 'flex-start', marginTop: 8 }]}>
+              <Text style={styles.btnText}>Redeem 100 points</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingVertical: 12 },
+  title: { fontSize: 24, fontWeight: '700' },
+  tabRow: { paddingHorizontal: 16, marginBottom: 8 },
+  tabChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, marginRight: 8 },
+  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },
+  section: { gap: 12 },
+  searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  input: { flex: 1, height: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
+  btn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
+  btnText: { color: '#fff', fontWeight: '600', fontSize: 13 },
+  card: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 4 },
+  cardTitle: { fontSize: 15, fontWeight: '700' },
+});

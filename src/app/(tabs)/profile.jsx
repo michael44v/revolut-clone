@@ -519,6 +519,26 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Support */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>SUPPORT</Text>
+          <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => router.push('/support')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.menuLeft}>
+                <View style={[styles.iconBox, { backgroundColor: colors.cardSecondary }]}>
+                  <HelpCircle size={18} color={colors.primary} />
+                </View>
+                <Text style={[styles.menuTitle, { color: colors.text }]}>AI Support Chat</Text>
+              </View>
+              <ChevronRight size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Logout Button */}
         <TouchableOpacity
           style={[styles.logoutBtn, { backgroundColor: colors.dangerLight }]}
