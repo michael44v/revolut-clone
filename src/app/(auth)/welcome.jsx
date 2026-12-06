@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -26,9 +26,9 @@ export default function WelcomeScreen() {
   const { loginAsDemo, isLoading } = useAuth();
 
   // ---- Animation values (normalized 0 → 1) ----
-  const bobY = useRef(new Animated.Value(0)).current;
-  const progress = useRef(new Animated.Value(0)).current;
-  const shadowPulse = useRef(new Animated.Value(0)).current;
+  const [bobY] = useState(() => new Animated.Value(0));
+  const [progress] = useState(() => new Animated.Value(0));
+  const [shadowPulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const bob = Animated.loop(
@@ -90,7 +90,7 @@ export default function WelcomeScreen() {
       breathe.stop();
       shadow.stop();
     };
-  }, []);
+  }, [bobY, progress, shadowPulse]);
 
   // ---- Interpolate numbers → valid transform strings ----
   const translateY = bobY.interpolate({
