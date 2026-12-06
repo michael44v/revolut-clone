@@ -93,7 +93,7 @@ export default function TwoFactorSetupModal({ onClose, onEnabled }) {
             <ChevronLeft size={22} color={colors.text} />
             <Text style={[styles.backText, { color: colors.text }]}>Back</Text>
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Authenticator setup</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}> </Text>
           <View style={styles.closeBtn} />
         </View>
 
@@ -223,12 +223,13 @@ export default function TwoFactorSetupModal({ onClose, onEnabled }) {
 
 const styles = StyleSheet.create({
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  paddingHorizontal: 16,
+  paddingTop: 54,
+  paddingBottom: 12,
+},
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',

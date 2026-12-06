@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,64 @@ import { useAuth } from '../../context/AuthContext';
 
 // Single image used for the animated card
 const CARD_IMAGE = require('../assets/images/image.png');
+
+// x / y are fractions of the screen (0-1). Most bubbles sit in the top half.
+// dx / dy = how far (px) the bubble drifts; duration = one full drift (ms).
+const BUBBLES = [
+  { size: 260, x: 0.15, y: 0.08, dx: 28, dy: 36, duration: 16000, delay: 0 },
+  { size: 340, x: 0.75, y: 0.22, dx: -32, dy: 40, duration: 19000, delay: 800 },
+  { size: 180, x: 0.45, y: 0.04, dx: 22, dy: 30, duration: 15000, delay: 400 },
+  { size: 280, x: 0.1,  y: 0.4,  dx: 26, dy: -34, duration: 18000, delay: 1200 },
+];
+
+function Bubble({ size, x, y, dx, dy, duration, delay, screenW, screenH }) {
+  const t = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const anim = Animated.sequence([
+      Animated.delay(delay),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(t, {
+            toValue: 1,
+            duration,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(t, {
+            toValue: 0,
+            duration,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+        ])
+      ),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [t, duration, delay]);
+
+  const translateX = t.interpolate({ inputRange: [0, 1], outputRange: [0, dx] });
+  const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [0, dy] });
+  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
+
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left: x * screenW - size / 2,
+        top: y * screenH - size / 2,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+       backgroundColor: 'rgba(120, 111, 238, 0.05)',
+borderWidth: 0,
+        borderColor: 'rgba(170, 160, 255, 0.22)',
+        transform: [{ translateX }, { translateY }, { scale }],
+      }}
+    />
+  );
+}
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -128,15 +186,18 @@ export default function WelcomeScreen() {
     <View style={styles.container}>
       <StatusBar style="light" />
 
-      {/* Ambient background glow behind the card */}
+      {/* Background gradient */}
       <LinearGradient
         colors={['#2A2560', '#14122B', '#0C0B1E']}
         style={StyleSheet.absoluteFill}
       />
-      <View style={[styles.glow, { top: cardTop - 60 }]} />
 
-      {/* Header: brand wordmark + badge */}
-    
+      {/* Floating bubbles */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {BUBBLES.map((b, i) => (
+          <Bubble key={i} {...b} screenW={width} screenH={height} />
+        ))}
+      </View>
 
       {/* Animated card — single image, floating / tilting in 3D */}
       <Animated.View
@@ -198,49 +259,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#0C0B1E',
-  },
-
-  // Soft purple glow behind the card
-  glow: {
-    position: 'absolute',
-    alignSelf: 'center',
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: 'rgba(99, 91, 255, 0.22)',
-  },
-
-  // Header
-  header: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    gap: 10,
-  },
-  wordmark: {
-    fontSize: 34,
-    fontWeight: '800',
-    letterSpacing: -1,
-    color: '#ece4e4ff',
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-    gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
   },
 
   // Animated card

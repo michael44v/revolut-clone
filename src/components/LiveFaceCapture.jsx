@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Modal,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { X, ShieldCheck, Check } from 'lucide-react-native';
@@ -20,6 +21,7 @@ const CHALLENGES = [
 
 export default function LiveFaceCapture({ visible, onClose, onCapture }) {
   const { colors } = useTheme();
+  const { width, height } = useWindowDimensions();
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
   const timers = useRef([]);
@@ -27,6 +29,9 @@ export default function LiveFaceCapture({ visible, onClose, onCapture }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState('');
+
+  const ovalW = Math.min(250, width * 0.65);
+  const ovalH = ovalW * 1.32;
 
   const clearTimers = () => {
     timers.current.forEach((timer) => clearTimeout(timer));
@@ -98,8 +103,15 @@ export default function LiveFaceCapture({ visible, onClose, onCapture }) {
   const denied = permission && !permission.granted;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={handleClose} onShow={reset} transparent={false}>
-      <View style={[styles.container, { backgroundColor: '#000000' }]}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={handleClose}
+      onShow={reset}
+      transparent={false}
+      statusBarTranslucent
+    >
+      <View style={styles.container}>
         {checking ? (
           <View style={styles.centerBox}>
             <ActivityIndicator color="#FFFFFF" />
@@ -133,67 +145,78 @@ export default function LiveFaceCapture({ visible, onClose, onCapture }) {
               onMountError={() => setError('Camera could not start on this device.')}
             />
 
-            <View style={styles.overlay} pointerEvents="box-none">
-              <View style={styles.topBar}>
-                <TouchableOpacity onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close">
-                  <X size={22} color="#FFFFFF" />
-                </TouchableOpacity>
-                <Text style={styles.topTitle}>Live face verification</Text>
-                <View style={styles.closeBtn} />
+            {/* Oval: centered on the full window */}
+            <View
+              pointerEvents="none"
+              style={[
+                styles.oval,
+                {
+                  left: (width - ovalW) / 2,
+                  top: (height - ovalH) / 2,
+                  width: ovalW,
+                  height: ovalH,
+                  borderRadius: ovalW / 2,
+                },
+              ]}
+            />
+
+            {/* Top bar: pinned to top */}
+            <View style={styles.topBar}>
+              <TouchableOpacity onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close">
+                <X size={22} color="#FFFFFF" />
+              </TouchableOpacity>
+              <Text style={styles.topTitle}>Live face verification</Text>
+              <View style={styles.closeBtn} />
+            </View>
+
+            {/* Bottom panel: pinned to bottom */}
+            <View style={styles.bottomPanel}>
+              <View style={styles.stepDots}>
+                {CHALLENGES.map((item, index) => (
+                  <View
+                    key={item.key}
+                    style={[
+                      styles.dot,
+                      { backgroundColor: index < stepIndex ? '#22C55E' : index === stepIndex ? '#FFFFFF' : 'rgba(255,255,255,0.3)' },
+                    ]}
+                  />
+                ))}
               </View>
 
-              <View style={styles.ovalWrap} pointerEvents="none">
-                <View style={styles.oval} />
-              </View>
-
-              <View style={styles.bottomPanel}>
-                <View style={styles.stepDots}>
-                  {CHALLENGES.map((item, index) => (
-                    <View
-                      key={item.key}
-                      style={[
-                        styles.dot,
-                        { backgroundColor: index < stepIndex ? '#22C55E' : index === stepIndex ? '#FFFFFF' : 'rgba(255,255,255,0.3)' },
-                      ]}
-                    />
-                  ))}
+              {error ? (
+                <Text style={[styles.message, { color: '#FCA5A5' }]}>{error}</Text>
+              ) : capturing ? (
+                <View style={styles.captureRow}>
+                  <ActivityIndicator color="#FFFFFF" />
+                  <Text style={styles.message}>Verifying your live photo…</Text>
                 </View>
-
-                {error ? (
-                  <Text style={[styles.message, { color: '#FCA5A5' }]}>{error}</Text>
-                ) : capturing ? (
-                  <View style={styles.captureRow}>
-                    <ActivityIndicator color="#FFFFFF" />
-                    <Text style={styles.message}>Verifying your live photo…</Text>
-                  </View>
-                ) : stepIndex < CHALLENGES.length && challenge ? (
-                  <>
-                    <Text style={styles.challenge}>{challenge.label}</Text>
-                    <Text style={styles.hint}>
-                      {cameraReady
-                        ? `Step ${stepIndex + 1} of ${CHALLENGES.length} · keep your face inside the oval`
-                        : 'Starting camera…'}
-                    </Text>
-                  </>
-                ) : (
-                  <View style={styles.captureRow}>
-                    <ActivityIndicator color="#FFFFFF" />
-                    <Text style={styles.message}>Capturing your live selfie…</Text>
-                  </View>
-                )}
-
-                <TouchableOpacity
-                  style={[styles.manualBtn, { borderColor: 'rgba(255,255,255,0.45)' }]}
-                  onPress={capture}
-                  disabled={capturing}
-                >
-                  <Text style={styles.manualBtnText}>{capturing ? 'Capturing…' : 'Capture now'}</Text>
-                </TouchableOpacity>
-
-                <View style={styles.secureRow}>
-                  <Check size={13} color="#22C55E" />
-                  <Text style={styles.secureText}>Recorded live — gallery uploads are not accepted here</Text>
+              ) : stepIndex < CHALLENGES.length && challenge ? (
+                <>
+                  <Text style={styles.challenge}>{challenge.label}</Text>
+                  <Text style={styles.hint}>
+                    {cameraReady
+                      ? `Step ${stepIndex + 1} of ${CHALLENGES.length} · keep your face inside the oval`
+                      : 'Starting camera…'}
+                  </Text>
+                </>
+              ) : (
+                <View style={styles.captureRow}>
+                  <ActivityIndicator color="#FFFFFF" />
+                  <Text style={styles.message}>Capturing your live selfie…</Text>
                 </View>
+              )}
+
+              <TouchableOpacity
+                style={[styles.manualBtn, { borderColor: 'rgba(255,255,255,0.45)' }]}
+                onPress={capture}
+                disabled={capturing}
+              >
+                <Text style={styles.manualBtnText}>{capturing ? 'Capturing…' : 'Capture now'}</Text>
+              </TouchableOpacity>
+
+              <View style={styles.secureRow}>
+                <Check size={13} color="#22C55E" />
+                <Text style={styles.secureText}>Recorded live — gallery uploads are not accepted here</Text>
               </View>
             </View>
           </>
@@ -204,12 +227,15 @@ export default function LiveFaceCapture({ visible, onClose, onCapture }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#000000' },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14 },
   title: { color: '#FFFFFF', fontSize: 20, fontWeight: '700', textAlign: 'center' },
   message: { color: '#E5E7EB', fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  overlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'space-between' },
   topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -225,15 +251,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
-  ovalWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   oval: {
-    width: 250,
-    height: 330,
-    borderRadius: 160,
+    position: 'absolute',
     borderWidth: 3,
     borderColor: 'rgba(255,255,255,0.85)',
   },
   bottomPanel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: 24,
     paddingBottom: Platform.select({ ios: 44, default: 28 }),
     paddingTop: 18,
