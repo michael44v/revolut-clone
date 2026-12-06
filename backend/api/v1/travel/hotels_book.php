@@ -25,7 +25,7 @@ $bookingUid = 'hb_' . bin2hex(random_bytes(8));
 $stmt = $conn->prepare("INSERT INTO hotel_bookings (booking_uid, user_id, provider, hotel_id, hotel_name, city, country, check_in, check_out, guests, total_minor, currency, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
 $status = 'confirmed';
 $provider = 'mock';
-$stmt->bind_param("sississssiiss", $bookingUid, $user['id'], $provider, $hotelId, $hotelName, $city, $country, $checkIn, $checkOut, $guests, $totalMinor, $currency, $status);
+$stmt->bind_param("sisssssssiiss", $bookingUid, $user['id'], $provider, $hotelId, $hotelName, $city, $country, $checkIn, $checkOut, $guests, $totalMinor, $currency, $status);
 $stmt->execute();
 $stmt->close();
 

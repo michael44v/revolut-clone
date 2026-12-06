@@ -22,7 +22,7 @@ $policyUid = 'pol_' . bin2hex(random_bytes(8));
 $stmt = $conn->prepare("INSERT INTO insurance_policies (policy_uid, user_id, provider, plan, coverage_summary, premium_minor, currency, start_date, end_date, status) VALUES (?,?,?,?,?,?,?,?,?,?)");
 $status = 'active';
 $provider = 'mock';
-$stmt->bind_param("sisssiisss", $policyUid, $user['id'], $provider, $plan, $coverage, $premiumMinor, $currency, $start, $end, $status);
+$stmt->bind_param("sisssissss", $policyUid, $user['id'], $provider, $plan, $coverage, $premiumMinor, $currency, $start, $end, $status);
 $stmt->execute();
 $stmt->close();
 
