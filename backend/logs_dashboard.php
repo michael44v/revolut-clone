@@ -35,7 +35,6 @@ foreach ($entries as $e) {
     }
     $filtered[] = $e;
 }
-<?php
 if (($_GET['format'] ?? '') === 'json') {
     header('Content-Type: application/json; charset=UTF-8');
     echo json_encode([
