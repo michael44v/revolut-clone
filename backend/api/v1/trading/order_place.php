@@ -52,6 +52,7 @@ if ($price <= 0) {
 }
 
 $conn->begin_transaction();
+$stage = 'load wallet';
 try {
     // Margin and PnL settle in the user's USD account for every market, so
     // trading does not require holding BTC (or the traded asset) first.
@@ -77,6 +78,7 @@ try {
     $status = ($orderType === 'market') ? 'filled' : 'pending';
     $filledAt = ($orderType === 'market') ? date('Y-m-d H:i:s') : null;
 
+    $stage = 'insert order';
     $stmt = $conn->prepare("INSERT INTO trading_orders (order_uid, user_id, market_id, side, order_type, leverage, quantity, limit_price, stop_price, stop_loss, take_profit, margin_minor, status, idempotency_key, filled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     $stmt->bind_param("siissidddddisss", $orderUid, $user['id'], $market['id'], $side, $orderType, $leverage, $quantity, $limitPrice, $stopPrice, $stopLoss, $takeProfit, $marginMinor, $status, $idempotencyKey, $filledAt);
     $stmt->execute();
@@ -96,6 +98,7 @@ try {
         $marginCurrency = 'USD';
         $positionStatus = 'open';
 
+        $stage = 'insert position';
         $stmt = $conn->prepare("INSERT INTO positions (position_uid, user_id, market_id, order_id, side, leverage, size, entry_price, margin_minor, margin_currency, stop_loss, take_profit, liquidation_price, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
         $stmt->bind_param("siiisiddisddds", $positionUid, $user['id'], $market['id'], $orderId, $positionSide, $leverage, $quantity, $price, $marginMinor, $marginCurrency, $stopLoss, $takeProfit, $liqPrice, $positionStatus);
         $stmt->execute();
@@ -107,6 +110,7 @@ try {
         $feeMinor = 0;
         $tradePnlMinor = 0;
         $tradeCurrency = 'USD';
+        $stage = 'insert trade';
         $stmt = $conn->prepare("INSERT INTO trades (trade_uid, user_id, position_id, market_id, order_id, side, event_type, quantity, price, fee_minor, pnl_minor, currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
         $stmt->bind_param("siiiiisdddds", $tradeUid, $user['id'], $positionId, $market['id'], $orderId, $side, $tradeEvent, $quantity, $price, $feeMinor, $tradePnlMinor, $tradeCurrency);
         $stmt->execute();
@@ -123,5 +127,5 @@ try {
     ]);
 } catch (Exception $e) {
     $conn->rollback();
-    json_error($e->getMessage(), 400);
+    json_error($stage . ': ' . $e->getMessage(), 400);
 }
