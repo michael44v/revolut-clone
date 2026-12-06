@@ -125,9 +125,16 @@ Verifies 12 test suites:
 Run in order:
 ```
 mysql ... < backend/database/migrations/2026_12_10_markets.sql
-... through 2026_12_17_market_prices.sql
+... through 2026_12_19_catalog_seed.sql
 ```
 Rollback scripts in `backend/database/migrations/down/`.
+
+`2026_12_19_catalog_seed.sql` fills the travel and rewards catalogues used by the
+app: `hotel_catalog` (70 hotels), `esim_catalog` (106 plans), `lounge_catalog`
+(71 lounges), `insurance_catalog` (60 plans) and `reward_offers` (60 offers) across
+Europe, the Americas, Africa, the Middle East, Asia and Oceania. The listing
+endpoints (`/travel/hotels/search`, `/travel/esims/browse`, `/travel/lounges/search`,
+`/travel/insurance/list`, `/rewards/offers`) read from these tables.
 
 ### Position monitor worker
 A cron/worker should poll `/trading/positions` (or query DB) to:
