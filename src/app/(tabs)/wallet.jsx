@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import CardsScreen from './cards';
 import PaymentsScreen from './payments';
-import TravelScreen from './travel';
+import TravelScreen from '../travel';
 
 const SEGMENTS = [
   { key: 'cards', label: 'Cards' },

@@ -17,15 +17,16 @@ import {
   Check,
   Camera,
   FileText,
-  UserRound,
   Clock,
   ShieldAlert,
+  ScanFace,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../services/api';
 import { VerifiedBadge } from '../components/KycBadge';
+import LiveFaceCapture from '../components/LiveFaceCapture';
 
 const DOCUMENT_TYPES = [
   { id: 'passport', label: 'Passport', description: 'Photo page with your details' },
@@ -53,6 +54,8 @@ export default function KycScreen() {
   const [front, setFront] = useState(null);
   const [back, setBack] = useState(null);
   const [selfie, setSelfie] = useState(null);
+  const [selfieLive, setSelfieLive] = useState(false);
+  const [liveVisible, setLiveVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -409,21 +412,38 @@ export default function KycScreen() {
 
                 <TouchableOpacity
                   style={[styles.selfieCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  onPress={() => chooseImage(setSelfie, [1, 1])}
+                  onPress={() => setLiveVisible(true)}
                   activeOpacity={0.8}
                 >
                   {selfie ? (
                     <Image source={{ uri: selfie }} style={styles.selfiePreview} resizeMode="cover" />
                   ) : (
                     <View style={[styles.selfiePlaceholder, { backgroundColor: colors.primaryLight }]}>
-                      <UserRound size={40} color={colors.primary} />
+                      <ScanFace size={40} color={colors.primary} />
                     </View>
                   )}
                   <Text style={[styles.uploadLabel, { color: colors.text, marginTop: 12 }]}>
-                    {selfie ? 'Selfie added — tap to retake' : 'Add selfie'}
+                    {selfie ? 'Live selfie captured' : 'Start live face verification'}
                   </Text>
                   <Text style={[styles.uploadHint, { color: colors.textSecondary }]}>
-                    {selfie ? 'Ready to submit' : 'Camera or gallery'}
+                    {selfie
+                      ? 'Tap to verify again with the live camera'
+                      : 'Uses your front camera — follow the on-screen prompts'}
+                  </Text>
+                  {selfieLive ? (
+                    <View style={[styles.liveBadge, { backgroundColor: colors.successLight }]}>
+                      <Check size={12} color={colors.success} strokeWidth={3} />
+                      <Text style={[styles.liveBadgeText, { color: colors.success }]}>Verified live</Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.uploadInsteadBtn}
+                  onPress={() => pickImage('library', (value) => { setSelfieLive(false); setSelfie(value); }, [1, 1])}
+                >
+                  <Text style={[styles.uploadInsteadText, { color: colors.textSecondary }]}>
+                    Upload a selfie from the gallery instead
                   </Text>
                 </TouchableOpacity>
 
@@ -461,6 +481,15 @@ export default function KycScreen() {
           Your documents are encrypted in transit and only used to verify your identity.
         </Text>
       </ScrollView>
+
+      <LiveFaceCapture
+        visible={liveVisible}
+        onClose={() => setLiveVisible(false)}
+        onCapture={(dataUrl) => {
+          setSelfie(dataUrl);
+          setSelfieLive(true);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -587,6 +616,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selfiePreview: { width: 120, height: 120, borderRadius: 60 },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  liveBadgeText: { fontSize: 11, fontWeight: '700' },
+  uploadInsteadBtn: { alignItems: 'center', paddingVertical: 4 },
+  uploadInsteadText: { fontSize: 12, fontWeight: '600', textDecorationLine: 'underline' },
   footerRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
   primaryBtn: {
     height: 52,

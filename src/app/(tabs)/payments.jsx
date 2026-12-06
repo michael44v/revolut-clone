@@ -14,8 +14,9 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, Send, ArrowDownLeft, Repeat, Coins } from 'lucide-react-native';
+import { Search, Send, ArrowDownLeft, Repeat, Coins, Crown } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { transactionService } from '../../services/transactionService';
 import { contactService } from '../../services/contactService';
 import { cryptoService } from '../../services/cryptoService';
@@ -24,8 +25,22 @@ import CryptoConvertModal from '../../components/CryptoConvertModal';
 
 const FILTERS = ['All', 'Income', 'Transfers', 'Shopping', 'Exchange'];
 
+const ALL_PLANS = ['Basic', 'Standard', 'Premium', 'Metal', 'Metal Premium'];
+
+const PLAN_PERKS = {
+  Basic: 'Everyday transfers, budgeting and card controls.',
+  Standard: 'Savings plans, analytics and higher transfer limits.',
+  Premium: 'Travel insurance, priority support and higher limits.',
+  Metal: 'Metal card, cashback and airport lounge access.',
+  'Metal Premium': 'Everything in Metal plus concierge and the highest limits.',
+};
+
 export default function PaymentsScreen({ embedded = false } = {}) {
   const { colors } = useTheme();
+  const { user } = useAuth();
+  const activePlan = user?.tier || 'Standard';
+  const activePerks = PLAN_PERKS[activePlan] || PLAN_PERKS.Standard;
+  const [plansVisible, setPlansVisible] = useState(false);
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
   const [transactions, setTransactions] = useState([]);
@@ -235,6 +250,26 @@ export default function PaymentsScreen({ embedded = false } = {}) {
         </View>
       </View>
 
+      <TouchableOpacity
+        style={[styles.planCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+        onPress={() => setPlansVisible(true)}
+        activeOpacity={0.8}
+      >
+        <View style={[styles.planIcon, { backgroundColor: colors.primaryLight }]}>
+          <Crown size={20} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[styles.planLabel, { color: colors.textSecondary }]}>YOUR PLAN</Text>
+          <Text style={[styles.planName, { color: colors.text }]}>{activePlan}</Text>
+          <Text style={[styles.planPerk, { color: colors.textSecondary }]} numberOfLines={2}>
+            {activePerks}
+          </Text>
+        </View>
+        <View style={[styles.planBadge, { backgroundColor: colors.successLight }]}>
+          <Text style={[styles.planBadgeText, { color: colors.success }]}>ACTIVE</Text>
+        </View>
+      </TouchableOpacity>
+
       <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Search size={18} color={colors.textSecondary} />
         <TextInput
@@ -388,6 +423,54 @@ export default function PaymentsScreen({ embedded = false } = {}) {
           )}
         />
       </View>
+
+      <Modal visible={plansVisible} transparent animationType="fade">
+        <View style={[styles.detailOverlay, { backgroundColor: colors.modalOverlay }]}>
+          <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.detailTitle, { color: colors.text }]}>Your plan</Text>
+            <Text style={[styles.detailCategory, { color: colors.textSecondary }]}>
+              Plans on your account and their current status
+            </Text>
+            <View style={{ width: '100%', gap: 8 }}>
+              {ALL_PLANS.map((plan) => {
+                const current = plan === activePlan;
+                return (
+                  <View
+                    key={plan}
+                    style={[
+                      styles.planRow,
+                      {
+                        backgroundColor: colors.cardSecondary,
+                        borderColor: current ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[styles.planRowName, { color: colors.text }]}>{plan}</Text>
+                      <Text style={[styles.planRowPerk, { color: colors.textSecondary }]}>
+                        {PLAN_PERKS[plan]}
+                      </Text>
+                    </View>
+                    {current ? (
+                      <View style={[styles.planBadge, { backgroundColor: colors.successLight }]}>
+                        <Text style={[styles.planBadgeText, { color: colors.success }]}>ACTIVE</Text>
+                      </View>
+                    ) : (
+                      <Text style={[styles.planRowMuted, { color: colors.textMuted }]}>Not active</Text>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+            <TouchableOpacity
+              style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, marginTop: 14 }]}
+              onPress={() => setPlansVisible(false)}
+            >
+              <Text style={[styles.closeDetailText, { color: colors.text }]}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <CryptoConvertModal
         visible={cryptoVisible}
@@ -596,6 +679,38 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  planCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  planIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
+  planName: { fontSize: 16, fontWeight: '700' },
+  planPerk: { fontSize: 11, lineHeight: 15 },
+  planBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10 },
+  planBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
+  planRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  planRowName: { fontSize: 13, fontWeight: '700' },
+  planRowPerk: { fontSize: 10, lineHeight: 14 },
+  planRowMuted: { fontSize: 10, fontWeight: '600' },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',

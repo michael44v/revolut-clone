@@ -125,13 +125,6 @@ export default function TabLayout() {
           tabBarLabel: 'Payments',
         }}
       />
-      <Tabs.Screen
-        name="travel"
-        options={{
-          href: null,
-          tabBarLabel: 'Travel',
-        }}
-      />
     </Tabs>
   );
 }

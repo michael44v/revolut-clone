@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Hotel, Smartphone, Plane, Shield, Wallet, Gift } from 'lucide-react-native';
-import { useTheme } from '../../context/ThemeContext';
-import { travelService } from '../../services/travelService';
-import { rewardsService } from '../../services/rewardsService';
+import { Hotel, Smartphone, Plane, Shield, Wallet, Gift, ChevronLeft } from 'lucide-react-native';
+import { useTheme } from '../context/ThemeContext';
+import { travelService } from '../services/travelService';
+import { rewardsService } from '../services/rewardsService';
+import { useRouter } from 'expo-router';
 
 export default function TravelScreen({ embedded = false } = {}) {
   const { colors } = useTheme();
+  const router = useRouter();
   const [tab, setTab] = useState('hotels');
   const [hotels, setHotels] = useState([]);
   const [esims, setEsims] = useState([]);
@@ -108,6 +110,9 @@ export default function TravelScreen({ embedded = false } = {}) {
     >
       {!embedded && (
         <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={10} accessibilityLabel="Back">
+            <ChevronLeft size={24} color={colors.text} />
+          </TouchableOpacity>
           <Text style={[styles.title, { color: colors.text }]}>Travel & Lifestyle</Text>
         </View>
       )}
@@ -260,7 +265,8 @@ export default function TravelScreen({ embedded = false } = {}) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingVertical: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 20, paddingVertical: 12 },
+  backBtn: { marginLeft: -6, padding: 2 },
   title: { fontSize: 24, fontWeight: '700' },
   tabRow: { paddingHorizontal: 16, marginBottom: 8 },
   tabChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, marginRight: 8 },
