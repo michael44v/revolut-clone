@@ -5,6 +5,14 @@ import { TrendingUp, TrendingDown, ChevronLeft } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { tradingService } from '../services/tradingService';
+import PriceChart from '../components/PriceChart';
+
+function formatPrice(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return '—';
+  const digits = number >= 1 ? 2 : 4;
+  return `$${number.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
 
 export default function TradeScreen() {
   const { colors } = useTheme();
@@ -20,6 +28,7 @@ export default function TradeScreen() {
   const [takeProfit, setTakeProfit] = useState('');
   const [loading, setLoading] = useState(false);
   const [placing, setPlacing] = useState(false);
+  const [chart, setChart] = useState(null);
 
   async function load() {
     const [m, p] = await Promise.all([tradingService.getMarkets(), tradingService.getPositions('open')]);
@@ -37,6 +46,35 @@ export default function TradeScreen() {
     run();
     return () => { isMounted = false; };
   }, []);
+
+  useEffect(() => {
+    if (!selected?.symbol) return undefined;
+    const symbol = selected.symbol;
+    let active = true;
+
+    async function tick() {
+      const res = await tradingService.getChart(symbol);
+      if (!active) return;
+      if (res?.success && res.data) {
+        setChart(res.data);
+        setMarkets((prev) =>
+          prev.map((market) =>
+            market.symbol === symbol ? { ...market, last_price: res.data.price } : market
+          )
+        );
+        setSelected((prev) =>
+          prev && prev.symbol === symbol ? { ...prev, last_price: res.data.price } : prev
+        );
+      }
+    }
+
+    tick();
+    const interval = setInterval(tick, 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [selected?.symbol]);
 
   async function placeOrder() {
     if (!selected) return;
@@ -103,6 +141,53 @@ export default function TradeScreen() {
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.cardTitle, { color: colors.text }]}>{selected.name} ({selected.symbol})</Text>
             <Text style={{ color: colors.textSecondary, marginBottom: 12 }}>Type: {selected.asset_type} · Max lev: {selected.leverage_cap}x</Text>
+
+            {(() => {
+              const activeChart = chart?.symbol === selected.symbol ? chart : null;
+              const livePrice = activeChart?.price ?? selected.last_price;
+              const change = Number(activeChart?.changePct ?? 0);
+              const up = change >= 0;
+              return (
+                <View style={[styles.chartCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
+                  <View style={styles.chartTop}>
+                    <View style={{ gap: 2 }}>
+                      <Text style={[styles.chartPrice, { color: colors.text }]}>{formatPrice(livePrice)}</Text>
+                      <Text style={{ color: up ? colors.success : colors.danger, fontSize: 12, fontWeight: '700' }}>
+                        {up ? '+' : ''}{change.toFixed(2)}% · past hour
+                      </Text>
+                    </View>
+                    <View style={[styles.liveBadge, { backgroundColor: colors.successLight }]}>
+                      <View style={[styles.liveDot, { backgroundColor: colors.success }]} />
+                      <Text style={[styles.liveText, { color: colors.success }]}>LIVE</Text>
+                    </View>
+                  </View>
+
+                  {activeChart ? (
+                    <PriceChart
+                      points={activeChart.points || []}
+                      color={up ? colors.success : colors.danger}
+                      gridColor={colors.border}
+                      height={160}
+                    />
+                  ) : (
+                    <View style={styles.chartLoading}>
+                      <ActivityIndicator color={colors.primary} />
+                      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Loading live chart…</Text>
+                    </View>
+                  )}
+
+                  <View style={styles.chartStats}>
+                    <Text style={[styles.chartStat, { color: colors.textSecondary }]}>H {formatPrice(activeChart?.high ?? livePrice)}</Text>
+                    <Text style={[styles.chartStat, { color: colors.textSecondary }]}>L {formatPrice(activeChart?.low ?? livePrice)}</Text>
+                    <Text style={[styles.chartStat, { color: colors.textMuted }]}>
+                      {activeChart?.updatedAt
+                        ? `Updated ${new Date(activeChart.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+                        : 'Connecting…'}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })()}
 
             <View style={styles.row}>
               <TouchableOpacity onPress={() => setSide('buy')} style={[styles.sideBtn, { backgroundColor: side === 'buy' ? colors.success : colors.chip }]}>
@@ -172,6 +257,15 @@ const styles = StyleSheet.create({
   marketRow: { flexDirection: 'row', marginBottom: 8 },
   marketChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, marginRight: 8, alignItems: 'center' },
   card: { padding: 16, borderRadius: 18, borderWidth: 1, gap: 8 },
+  chartCard: { borderRadius: 14, borderWidth: 1, padding: 12, marginBottom: 10 },
+  chartTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
+  chartPrice: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+  liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10 },
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
+  liveText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  chartLoading: { height: 160, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  chartStats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  chartStat: { fontSize: 10, fontWeight: '600' },
   cardTitle: { fontSize: 16, fontWeight: '700', marginBottom: 4 },
   row: { flexDirection: 'row', gap: 8, marginVertical: 4, flexWrap: 'wrap' },
   sideBtn: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },

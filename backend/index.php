@@ -106,6 +106,7 @@ $routeMap = [
     'notifications/mark_all_read' => 'api/v1/notifications/mark_all_read.php',
     'dashboard' => 'api/v1/dashboard/index.php',
     'trading/markets' => 'api/v1/trading/markets.php',
+    'trading/chart' => 'api/v1/trading/chart.php',
     'trading/price' => 'api/v1/trading/price_update.php',
     'trading/order' => 'api/v1/trading/order_place.php',
     'trading/positions' => 'api/v1/trading/positions_list.php',

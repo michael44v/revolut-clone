@@ -7,6 +7,10 @@ export const tradingService = {
     return { success: false, message: res?.message || 'Failed to load markets', data: { markets: [] } };
   },
 
+  async getChart(symbol) {
+    return await apiRequest('/trading/chart', { method: 'POST', body: { symbol } });
+  },
+
   async updatePrice(symbol, price) {
     return await apiRequest('/trading/price', { method: 'POST', body: { symbol, price } });
   },
