@@ -44,7 +44,7 @@
       ]
     ],
     "experiments": {
-      "baseUrl": "/revolut_api/app",
+      "baseUrl": "/revolut_api/backend/app",
       "typedRoutes": true,
       "reactCompiler": true
     },

@@ -31,13 +31,21 @@ jobs:
       - name: Export web build
         run: npx expo export --platform web
 
-      - name: Deploy to FTP (public_html/revolut_api/app)
+      # Reuse the FTP directory that already serves the PHP backend so the
+      # static build lands on the same docroot, one level down in app/.
+      - name: Resolve app directory
+        id: dir
+        env:
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: echo "app_dir=${FTP_SERVER_DIR%/}/app/" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to FTP (app/ next to the backend)
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./dist/
-          server-dir: public_html/revolut_api/app/
+          server-dir: ${{ steps.dir.outputs.app_dir }}
           exclude: |
             **/*.map
