@@ -88,3 +88,23 @@ jobs:
           name: revolut-clone-release-apk
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Stage APK for download
+        run: |
+          mkdir -p apk-out
+          cp android/app/build/outputs/apk/release/*.apk apk-out/revolut-clone.apk
+
+      - name: Resolve download directory
+        id: dir
+        env:
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: echo "download_dir=${FTP_SERVER_DIR%/}/app/download/" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK to the server
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: ./apk-out/
+          server-dir: ${{ steps.dir.outputs.download_dir }}

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -29,7 +29,7 @@ const BUBBLES = [
 ];
 
 function Bubble({ size, x, y, dx, dy, duration, delay, screenW, screenH }) {
-  const t = useRef(new Animated.Value(0)).current;
+  const [t] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const anim = Animated.sequence([
