@@ -69,8 +69,11 @@ try {
 
     $tradeUid = 'trd_' . bin2hex(random_bytes(8));
     $side = ($pos['side'] === 'long') ? 'buy' : 'sell';
+    $tradeEvent = 'close';
+    $feeMinor = 0;
+    $tradeCurrency = 'USD';
     $stmt = $conn->prepare("INSERT INTO trades (trade_uid, user_id, position_id, market_id, side, event_type, quantity, price, fee_minor, pnl_minor, currency) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
-    $stmt->bind_param("siiissddis", $tradeUid, $user['id'], $pos['id'], $pos['market_id'], $side, 'close', $size, $price, 0, $pnlMinor, 'USD');
+    $stmt->bind_param("siiissddis", $tradeUid, $user['id'], $pos['id'], $pos['market_id'], $side, $tradeEvent, $size, $price, $feeMinor, $pnlMinor, $tradeCurrency);
     $stmt->execute();
     $stmt->close();
 

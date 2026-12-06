@@ -93,16 +93,22 @@ try {
         $positionSide = ($side === 'buy') ? 'long' : 'short';
         $liqPrice = ($positionSide === 'long') ? $price * (1 - 1/$leverage) : $price * (1 + 1/$leverage);
         $positionUid = 'pos_' . bin2hex(random_bytes(8));
+        $marginCurrency = 'USD';
+        $positionStatus = 'open';
 
         $stmt = $conn->prepare("INSERT INTO positions (position_uid, user_id, market_id, order_id, side, leverage, size, entry_price, margin_minor, margin_currency, stop_loss, take_profit, liquidation_price, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
-        $stmt->bind_param("siiisiddisddds", $positionUid, $user['id'], $market['id'], $orderId, $positionSide, $leverage, $quantity, $price, $marginMinor, 'USD', $stopLoss, $takeProfit, $liqPrice, 'open');
+        $stmt->bind_param("siiisiddisddds", $positionUid, $user['id'], $market['id'], $orderId, $positionSide, $leverage, $quantity, $price, $marginMinor, $marginCurrency, $stopLoss, $takeProfit, $liqPrice, $positionStatus);
         $stmt->execute();
         $positionId = $conn->insert_id;
         $stmt->close();
 
         $tradeUid = 'trd_' . bin2hex(random_bytes(8));
+        $tradeEvent = 'open';
+        $feeMinor = 0;
+        $tradePnlMinor = 0;
+        $tradeCurrency = 'USD';
         $stmt = $conn->prepare("INSERT INTO trades (trade_uid, user_id, position_id, market_id, order_id, side, event_type, quantity, price, fee_minor, pnl_minor, currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
-        $stmt->bind_param("siiiiisdddds", $tradeUid, $user['id'], $positionId, $market['id'], $orderId, $side, 'open', $quantity, $price, 0, 0, 'USD');
+        $stmt->bind_param("siiiiisdddds", $tradeUid, $user['id'], $positionId, $market['id'], $orderId, $side, $tradeEvent, $quantity, $price, $feeMinor, $tradePnlMinor, $tradeCurrency);
         $stmt->execute();
         $stmt->close();
     }
