@@ -1,217 +1,195 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Image,
-  ScrollView,
   useWindowDimensions,
+  Animated,
+  Easing,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Sparkles, ArrowRight, Zap, Send } from 'lucide-react-native';
-import { useTheme } from '../../context/ThemeContext';
+import { Sparkles } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
-import TermsCheckbox from '../../components/TermsCheckbox';
 
-const HERO_IMAGE = require('../assets/images/image.png');
-
-// Offsets (as % of hero height / px from right edge) so flags float in a scattered layout
-const FLAGS = [
-  { code: 'US', label: 'USA', emoji: '🇺🇸', top: '24%', right: 22, size: 38 },
-  { code: 'GB', label: 'UK', emoji: '🇬🇧', top: '42%', right: 88, size: 44 },
-  { code: 'CA', label: 'Canada', emoji: '🇨🇦', top: '60%', right: 18, size: 40 },
-];
+// Single image used for the animated card
+const CARD_IMAGE = require('../assets/images/image.png');
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { colors } = useTheme();
   const { loginAsDemo, isLoading } = useAuth();
 
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [termsError, setTermsError] = useState(false);
+  // ---- Animation values (normalized 0 → 1) ----
+  const bobY = useRef(new Animated.Value(0)).current;
+  const progress = useRef(new Animated.Value(0)).current;
+  const shadowPulse = useRef(new Animated.Value(0)).current;
 
-  const heroHeight = Math.round(height * 0.6);
+  useEffect(() => {
+    const bob = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bobY, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(bobY, {
+          toValue: 0,
+          duration: 1400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
 
-  // Every way into the app requires accepting the terms first.
-  const requireTerms = () => {
-    if (!acceptedTerms) {
-      setTermsError(true);
-      return false;
-    }
-    setTermsError(false);
-    return true;
-  };
+    const breathe = Animated.loop(
+      Animated.sequence([
+        Animated.timing(progress, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(progress, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
 
-  const handleToggleTerms = () => {
-    setAcceptedTerms((prev) => !prev);
-    setTermsError(false);
-  };
+    const shadow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shadowPulse, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: false,
+        }),
+        Animated.timing(shadowPulse, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: false,
+        }),
+      ])
+    );
 
-  const goTo = (path) => {
-    if (requireTerms()) {
-      router.push(path);
-    }
-  };
+    bob.start();
+    breathe.start();
+    shadow.start();
+    return () => {
+      bob.stop();
+      breathe.stop();
+      shadow.stop();
+    };
+  }, []);
+
+  // ---- Interpolate numbers → valid transform strings ----
+  const translateY = bobY.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -14],
+  });
+  const rotateZ = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-2deg', '-7deg'],
+  });
+  const rotateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['4deg', '10deg'],
+  });
+  const scale = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.025],
+  });
+  const shadowOpacity = shadowPulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.18, 0.32],
+  });
 
   const handleDemoLogin = async () => {
-    if (!requireTerms()) return;
     const res = await loginAsDemo();
     if (res.success) {
       router.replace('/(tabs)');
     }
   };
 
+  const cardWidth = Math.min(width * 0.82, 360);
+  const cardTop = height * 0.24;
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View style={styles.container}>
       <StatusBar style="light" />
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        contentInsetAdjustmentBehavior="never"
+
+      {/* Ambient background glow behind the card */}
+      <LinearGradient
+        colors={['#2A2560', '#14122B', '#0C0B1E']}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={[styles.glow, { top: cardTop - 60 }]} />
+
+      {/* Header: brand wordmark + badge */}
+    
+
+      {/* Animated card — single image, floating / tilting in 3D */}
+      <Animated.View
+        style={[
+          styles.cardWrap,
+          {
+            width: cardWidth,
+            top: cardTop,
+            transform: [
+              { perspective: 800 },
+              { translateY },
+              { rotateZ },
+              { rotateX },
+              { scale },
+            ],
+          },
+        ]}
       >
-        {/* Full-bleed hero: covers full width and runs under the status bar */}
-        <View style={[styles.hero, { width, height: heroHeight }]}>
-          <Image
-            source={HERO_IMAGE}
-            style={{ position: 'absolute', top: 0, left: 0, width, height: heroHeight }}
-            resizeMode="cover"
-          />
+        
+      </Animated.View>
 
-          {/* Dark fade at the top so the header stays readable */}
-          <LinearGradient
-            colors={['rgba(10, 8, 30, 0.65)', 'transparent']}
-            style={[styles.topFade, { height: insets.top + 90 }]}
-          />
-          {/* Dark fade at the bottom for the chip */}
-          <LinearGradient
-            colors={['transparent', 'rgba(10, 8, 30, 0.7)']}
-            style={styles.bottomFade}
-          />
+      {/* Tagline under the card */}
+      <View style={[styles.taglineWrap, { top: cardTop + cardWidth / 1.586 + 40 }]}>
+        <Text style={styles.taglineTitle}>Revolut</Text>
+        <Text style={styles.taglineSub}>
+          Multi-currency accounts across the USA, UK and Canada.
+        </Text>
+      </View>
 
-          {/* Header on top of the image */}
-          <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-            <View style={styles.brandRow}>
-              <LinearGradient
-                colors={['#635BFF', '#8B5CF6']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.logoMark}
-              >
-                <Zap size={18} color="#FFFFFF" />
-              </LinearGradient>
-              <Text style={styles.brandName}>Revolut Bank</Text>
-            </View>
-            <View style={styles.badge}>
-              <Sparkles size={12} color="#FFFFFF" />
-              <Text style={styles.badgeText}>Simulation</Text>
-            </View>
-          </View>
+      {/* Bottom actions */}
+      <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, 24) + 8 }]}>
+        <TouchableOpacity
+          style={styles.primaryButton}
+          onPress={() => router.push('/(auth)/register')}
+          activeOpacity={0.9}
+        >
+          <Text style={styles.primaryButtonText}>Create account</Text>
+        </TouchableOpacity>
 
-          {/* Flags floating on top of the image, scattered on the right */}
-          {FLAGS.map((flag) => (
-            <View
-              key={flag.code}
-              style={[styles.flagItem, { top: flag.top, right: flag.right }]}
-            >
-              <View
-                style={[
-                  styles.flagCircle,
-                  {
-                    width: flag.size + 28,
-                    height: flag.size + 28,
-                    borderRadius: (flag.size + 28) / 2,
-                  },
-                ]}
-              >
-                <Text style={[styles.flagEmoji, { fontSize: flag.size }]}>{flag.emoji}</Text>
-              </View>
-              <Text style={styles.flagLabel}>{flag.label}</Text>
-            </View>
-          ))}
+        <TouchableOpacity
+          style={styles.secondaryButton}
+          onPress={() => router.push('/(auth)/login')}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.secondaryButtonText}>Log in</Text>
+        </TouchableOpacity>
 
-          {/* Chip on top of the image, bottom left */}
-          <View style={styles.photoChip}>
-            <View style={styles.photoChipIcon}>
-              <Send size={16} color="#FFFFFF" />
-            </View>
-            <View>
-              <Text style={styles.photoChipTitle}>Money sent</Text>
-              <Text style={styles.photoChipSub}>Arrived in seconds</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Content */}
-        <View style={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <View style={styles.textSection}>
-            <Text style={[styles.headline, { color: colors.text }]}>
-              Banking without borders
-            </Text>
-            <Text style={[styles.tagline, { color: colors.textSecondary }]}>
-              Multi-currency accounts and seamless transfers across the USA, UK and Canada.
-            </Text>
-          </View>
-
-          <TermsCheckbox
-            checked={acceptedTerms}
-            onToggle={handleToggleTerms}
-            error={termsError}
-          />
-
-          <View style={styles.actions}>
-            <TouchableOpacity
-              style={[styles.demoButton, { backgroundColor: colors.primary }]}
-              onPress={handleDemoLogin}
-              activeOpacity={0.85}
-              disabled={isLoading}
-            >
-              <Sparkles size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-              <Text style={styles.demoButtonText}>Continue with Demo Account</Text>
-            </TouchableOpacity>
-
-            <View style={styles.subActionsRow}>
-              <TouchableOpacity
-                style={[
-                  styles.secondaryButton,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-                onPress={() => goTo('/(auth)/login')}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.secondaryButtonText, { color: colors.text }]}>Log in</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.secondaryButton,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-                onPress={() => goTo('/(auth)/onboarding')}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.secondaryButtonText, { color: colors.text }]}>Sign up</Text>
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              style={styles.onboardingLink}
-              onPress={() => router.push('/(auth)/onboarding')}
-            >
-              <Text style={[styles.onboardingLinkText, { color: colors.textSecondary }]}>
-                Take a 3-step feature tour
-              </Text>
-              <ArrowRight size={14} color={colors.textSecondary} style={{ marginLeft: 4 }} />
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
+        <TouchableOpacity onPress={handleDemoLogin} disabled={isLoading}>
+          <Text style={styles.demoLink}>
+            {isLoading ? 'Signing in…' : ''}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -219,211 +197,135 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
+    backgroundColor: '#0C0B1E',
   },
 
-  // Hero
-  hero: {
-    overflow: 'hidden',
-    backgroundColor: '#1B1840',
-  },
-  topFade: {
+  // Soft purple glow behind the card
+  glow: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-  },
-  bottomFade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: '40%',
+    alignSelf: 'center',
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    backgroundColor: 'rgba(99, 91, 255, 0.22)',
   },
 
-  // Header (over image)
+  // Header
   header: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  brandRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  logoMark: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandName: {
-    color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+  wordmark: {
+    fontSize: 34,
+    fontWeight: '800',
+    letterSpacing: -1,
+    color: '#ece4e4ff',
   },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 20,
     gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
   badgeText: {
-    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '600',
+    color: '#FFFFFF',
     letterSpacing: 0.2,
   },
 
-  // Flags (over image) - no background, scattered positions
-  flagItem: {
+  // Animated card
+  cardWrap: {
     position: 'absolute',
-    alignItems: 'center',
-    gap: 2,
+    alignSelf: 'center',
+    aspectRatio: 1.586,
   },
-  // Semi-transparent "glass" background behind each flag
-  flagCircle: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.45)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-  },
-  flagEmoji: {
-    textAlign: 'center',
-  },
-  flagLabel: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-    textShadowColor: 'rgba(0, 0, 0, 0.6)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-
-  // Chip (over image)
-  photoChip: {
-    position: 'absolute',
-    left: 16,
-    bottom: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    borderWidth: 1,
-    borderRadius: 18,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  photoChipIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#635BFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  photoChipTitle: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  photoChipSub: {
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 11,
-    marginTop: 1,
-  },
-
-  // Content
-  content: {
+  cardShadow: {
     flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 22,
-    justifyContent: 'space-between',
-    gap: 20,
+    borderRadius: 22,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 18 },
+    shadowRadius: 30,
+    elevation: 12,
   },
-  textSection: {
+  cardImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 22,
+  },
+
+  // Tagline
+  taglineWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    paddingHorizontal: 32,
   },
-  headline: {
-    fontSize: 28,
+  taglineTitle: {
+    fontSize: 50,
     fontWeight: '700',
-    letterSpacing: -0.6,
+    color: '#FFFFFF',
+    letterSpacing: -0.4,
     textAlign: 'center',
   },
-  tagline: {
-    fontSize: 14,
+  taglineSub: {
+    fontSize: 13,
+    color: 'rgba(255, 255, 255, 0.6)',
     textAlign: 'center',
-    lineHeight: 21,
-    paddingHorizontal: 8,
+    lineHeight: 19,
   },
 
   // Actions
   actions: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
     gap: 12,
   },
-  demoButton: {
-    flexDirection: 'row',
+  primaryButton: {
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 54,
-    borderRadius: 16,
-    shadowColor: '#635BFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
   },
-  demoButtonText: {
-    color: '#FFFFFF',
+  primaryButtonText: {
     fontSize: 16,
-    fontWeight: '600',
-  },
-  subActionsRow: {
-    flexDirection: 'row',
-    gap: 12,
+    fontWeight: '700',
+    color: '#0C0B1E',
   },
   secondaryButton: {
-    flex: 1,
-    height: 50,
-    borderRadius: 14,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
   secondaryButtonText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '600',
+    color: '#FFFFFF',
   },
-  onboardingLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-  },
-  onboardingLinkText: {
+  demoLink: {
+    textAlign: 'center',
     fontSize: 13,
     fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.55)',
+    paddingVertical: 4,
   },
 });

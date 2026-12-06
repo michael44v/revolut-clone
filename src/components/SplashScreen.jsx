@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
 
 /**
- * Branded launch screen: the Revolut wordmark on a black background.
+ * Branded launch screen: the wordmark on a dark background.
  *
  * It sits on top of the app until the session has been restored (`ready`),
  * then fades away to reveal whichever screen the router lands on.
@@ -10,18 +10,20 @@ import { Animated, Easing, StyleSheet } from 'react-native';
 export default function SplashScreen({ ready = false, onFinish }) {
   const [overlayOpacity] = useState(() => new Animated.Value(1));
   const [wordOpacity] = useState(() => new Animated.Value(0));
-  const [wordScale] = useState(() => new Animated.Value(0.92));
+  const [wordScale] = useState(() => new Animated.Value(0.94));
 
+  // Fade the wordmark in on mount
   useEffect(() => {
     Animated.parallel([
       Animated.timing(wordOpacity, {
         toValue: 1,
-        duration: 420,
+        duration: 600,
+        easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
       Animated.timing(wordScale, {
         toValue: 1,
-        duration: 620,
+        duration: 700,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
@@ -51,14 +53,17 @@ export default function SplashScreen({ ready = false, onFinish }) {
   }, [ready, overlayOpacity, onFinish]);
 
   return (
-    <Animated.View style={[styles.container, { opacity: overlayOpacity }]}>
+    <Animated.View
+      style={[styles.container, { opacity: overlayOpacity }]}
+      pointerEvents="none"
+    >
       <Animated.Text
         style={[
           styles.wordmark,
           { opacity: wordOpacity, transform: [{ scale: wordScale }] },
         ]}
       >
-        Revolut
+       Revolut
       </Animated.Text>
     </Animated.View>
   );
@@ -67,7 +72,7 @@ export default function SplashScreen({ ready = false, onFinish }) {
 const styles = StyleSheet.create({
   container: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#000000',
+    backgroundColor: '#0C0B1E', // dark background, matches the app theme
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 999,
@@ -75,8 +80,9 @@ const styles = StyleSheet.create({
   },
   wordmark: {
     color: '#FFFFFF',
-    fontSize: 44,
+    fontSize: 52,
     fontWeight: '800',
-    letterSpacing: -1.2,
+    letterSpacing: -1.5,
+    textAlign: 'center',
   },
 });
