@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { X, Copy, Check, ShieldCheck } from 'lucide-react-native';
+import { ChevronLeft, Copy, Check, ShieldCheck } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { authService } from '../services/authService';
 
@@ -89,10 +89,12 @@ export default function TwoFactorSetupModal({ onClose, onEnabled }) {
     <Modal visible transparent={false} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Authenticator setup</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
-            <X size={22} color={colors.textSecondary} />
+          <TouchableOpacity onPress={onClose} style={styles.backBtn} activeOpacity={0.7}>
+            <ChevronLeft size={22} color={colors.text} />
+            <Text style={[styles.backText, { color: colors.text }]}>Back</Text>
           </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Authenticator setup</Text>
+          <View style={styles.closeBtn} />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -224,15 +226,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 6,
+    paddingRight: 8,
+    minWidth: 74,
+  },
+  backText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
   },
   closeBtn: {
-    padding: 4,
+    minWidth: 74,
   },
   content: {
     paddingHorizontal: 20,

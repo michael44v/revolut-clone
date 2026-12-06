@@ -66,7 +66,19 @@ jobs:
 
       - name: Build release APK (bundled JS)
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon 2>&1 | tee /tmp/gradle-build.log
+
+      - name: Report Gradle failure
+        if: failure()
+        run: |
+          {
+            echo '### Gradle output tail'
+            echo '```'
+            tail -n 120 /tmp/gradle-build.log 2>/dev/null || echo 'no log captured'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

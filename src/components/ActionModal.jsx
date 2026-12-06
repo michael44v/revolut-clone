@@ -145,7 +145,9 @@ export default function ActionModal({
       const pinRes = await apiRequest('/auth/pin/status');
       if (pinRes?.success && pinRes?.data && pinRes.data.hasPin === false) {
         setStatusError(true);
-        setStatusMessage('Set a transaction PIN in Profile before sending money.');
+        setStatusMessage(
+          'No transaction PIN set. Open Profile → Transaction PIN to create one, then send again.'
+        );
         return;
       }
     } catch (_e) {
@@ -261,6 +263,29 @@ export default function ActionModal({
     ? (Number(amount) * liveRate).toFixed(2)
     : '0.00';
 
+  const statusBanner = statusMessage ? (
+    <View
+      style={[
+        styles.statusBox,
+        { backgroundColor: statusError ? colors.dangerLight : colors.successLight },
+      ]}
+    >
+      {statusError ? (
+        <AlertCircle size={20} color={colors.danger} />
+      ) : (
+        <Check size={20} color={colors.success} />
+      )}
+      <Text
+        style={[
+          styles.statusText,
+          { color: statusError ? colors.danger : colors.success },
+        ]}
+      >
+        {statusMessage}
+      </Text>
+    </View>
+  ) : null;
+
   return (
     <>
       <Modal visible={visible} transparent animationType="slide">
@@ -288,27 +313,9 @@ export default function ActionModal({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 10 }}>
-            {statusMessage ? (
-              <View
-                style={[
-                  styles.statusBox,
-                  { backgroundColor: statusError ? colors.dangerLight : colors.successLight },
-                ]}
-              >
-                {statusError ? (
-                  <AlertCircle size={20} color={colors.danger} />
-                ) : (
-                  <Check size={20} color={colors.success} />
-                )}
-                <Text
-                  style={[
-                    styles.statusText,
-                    { color: statusError ? colors.danger : colors.success },
-                  ]}
-                >
-                  {statusMessage}
-                </Text>
-              </View>
+            {/* The send form keeps its fields on screen so a rejected attempt never hides them. */}
+            {statusMessage && actionType !== 'send' ? (
+              statusBanner
             ) : actionType === 'add' ? (
               <View style={styles.body}>
                 <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Select Wallet</Text>
@@ -378,6 +385,7 @@ export default function ActionModal({
               </View>
             ) : actionType === 'send' ? (
               <View style={styles.body}>
+                {statusBanner}
                 <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Recipient Name / RevTag</Text>
                 <TextInput
                   style={[
