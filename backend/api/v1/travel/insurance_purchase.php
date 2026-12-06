@@ -1,0 +1,28 @@
+<?php
+require_once __DIR__ . '/../../../config/cors.php';
+handle_cors();
+require_once __DIR__ . '/../../../includes/response.php';
+require_once __DIR__ . '/../../../includes/auth.php';
+require_once __DIR__ . '/../../../includes/validation.php';
+
+$user = require_authenticated_user();
+$eligible = in_array($user['tier'] ?? '', ['Premium','Metal Premium','Metal'], true);
+if (!$eligible) json_error('Upgrade required for travel insurance', 403, ['upgradeRequired' => true]);
+
+$conn = get_db_connection();
+$input = get_json_input();
+$plan = sanitize_string($input['plan'] ?? '');
+$coverage = sanitize_string($input['coverage'] ?? '');
+$premiumMinor = (int) ($input['premiumMinor'] ?? 0);
+$currency = strtoupper(sanitize_string($input['currency'] ?? 'USD'));
+$start = sanitize_string($input['startDate'] ?? '');
+$end = sanitize_string($input['endDate'] ?? '');
+
+$policyUid = 'pol_' . bin2hex(random_bytes(8));
+$stmt = $conn->prepare("INSERT INTO insurance_policies (policy_uid, user_id, provider, plan, coverage_summary, premium_minor, currency, start_date, end_date, status) VALUES (?,?,?,?,?,?,?,?,?,?)");
+$status = 'active';
+$stmt->bind_param("sisssiisss", $policyUid, $user['id'], 'mock', $plan, $coverage, $premiumMinor, $currency, $start, $end, $status);
+$stmt->execute();
+$stmt->close();
+
+json_success('Policy purchased', ['policyUid' => $policyUid, 'status' => $status]);

@@ -1,0 +1,27 @@
+<?php
+require_once __DIR__ . '/../../../config/cors.php';
+handle_cors();
+require_once __DIR__ . '/../../../includes/response.php';
+require_once __DIR__ . '/../../../includes/auth.php';
+require_once __DIR__ . '/../../../includes/validation.php';
+
+$user = require_authenticated_user();
+$conn = get_db_connection();
+$input = get_json_input();
+
+$airport = strtoupper(sanitize_string($input['airport'] ?? ''));
+$loungeName = sanitize_string($input['loungeName'] ?? '');
+$visitDate = sanitize_string($input['visitDate'] ?? '');
+$priceMinor = (int) ($input['priceMinor'] ?? 0);
+$currency = strtoupper(sanitize_string($input['currency'] ?? 'USD'));
+
+$passUid = 'lp_' . bin2hex(random_bytes(8));
+$code = 'PASS-' . strtoupper(bin2hex(random_bytes(3)));
+$qr = 'PASS:' . $code;
+$stmt = $conn->prepare("INSERT INTO lounge_passes (pass_uid, user_id, provider, airport, lounge_name, visit_date, price_minor, currency, pass_code, qr_payload, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+$status = 'purchased';
+$stmt->bind_param("sissssissss", $passUid, $user['id'], 'mock', $airport, $loungeName, $visitDate, $priceMinor, $currency, $code, $qr, $status);
+$stmt->execute();
+$stmt->close();
+
+json_success('Lounge pass purchased', ['passUid' => $passUid, 'passCode' => $code, 'qrPayload' => $qr]);
