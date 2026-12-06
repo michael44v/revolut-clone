@@ -13,27 +13,58 @@ export default function TravelScreen({ embedded = false } = {}) {
   const [esims, setEsims] = useState([]);
   const [lounges, setLounges] = useState([]);
   const [policies, setPolicies] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [offers, setOffers] = useState([]);
   const [spend, setSpend] = useState([]);
   const [rewards, setRewards] = useState(null);
   const [loading, setLoading] = useState(false);
   const [city, setCity] = useState('');
 
   async function loadAll() {
-    const [h, e, l, p, s, r] = await Promise.all([
+    const [h, e, l, p, s, r, o] = await Promise.all([
       travelService.getHotelBookings(),
       travelService.getEsims(),
       travelService.getLounges(),
       travelService.getInsurance(),
       travelService.getTravelSpend(),
       rewardsService.getBalance(),
+      rewardsService.getOffers(),
     ]);
     if (h.success) setHotels(h.data.bookings || []);
     if (e.success) setEsims(e.data.esims || []);
     if (l.success) setLounges(l.data.passes || []);
-    if (p.success) setPolicies(p.data.policies || []);
+    if (p.success) {
+      setPolicies(p.data.policies || []);
+      setPlans(p.data.plans || []);
+    }
     if (s.success) setSpend(s.data.summary || []);
     if (r.success) setRewards(r.data.rewards);
+    if (o.success) setOffers(o.data.offers || []);
     setLoading(false);
+  }
+
+  function isoDate(offsetDays) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return d.toISOString().slice(0, 10);
+  }
+
+  async function buyPlan(plan) {
+    const elig = await travelService.insuranceEligibility();
+    if (!elig.success || !elig.data?.eligible) {
+      Alert.alert('Not eligible', 'Upgrade your plan to access travel insurance.');
+      return;
+    }
+    const r = await travelService.purchaseInsurance({
+      plan: plan.plan,
+      coverage: plan.coverage_summary,
+      premiumMinor: plan.premium_minor,
+      currency: plan.currency,
+      startDate: isoDate(0),
+      endDate: isoDate(30),
+    });
+    Alert.alert(r.success ? 'Purchased' : 'Failed', r.message);
+    loadAll();
   }
 
   useEffect(() => {
@@ -173,6 +204,18 @@ export default function TravelScreen({ embedded = false } = {}) {
                 <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{p.start_date} → {p.end_date} · {p.status}</Text>
               </View>
             ))}
+            <Text style={[styles.cardTitle, { color: colors.text, marginTop: 8 }]}>Available plans ({plans.length})</Text>
+            {plans.map((pl) => (
+              <View key={pl.plan_id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{pl.plan}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{pl.provider} · {pl.region}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{pl.coverage_summary}</Text>
+                <Text style={{ color: colors.text, fontWeight: '600', marginTop: 4 }}>{pl.currency} {(pl.premium_minor / 100).toFixed(2)}</Text>
+                <TouchableOpacity onPress={() => buyPlan(pl)} style={[styles.btn, { backgroundColor: colors.primary, alignSelf: 'flex-start', marginTop: 6 }]}>
+                  <Text style={styles.btnText}>Buy plan</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
         )}
         {tab === 'spend' && (
@@ -200,6 +243,14 @@ export default function TravelScreen({ embedded = false } = {}) {
             }} style={[styles.btn, { backgroundColor: colors.primary, alignSelf: 'flex-start', marginTop: 8 }]}>
               <Text style={styles.btnText}>Redeem 100 points</Text>
             </TouchableOpacity>
+            <Text style={[styles.cardTitle, { color: colors.text, marginTop: 8 }]}>Reward offers ({offers.length})</Text>
+            {offers.map((o) => (
+              <View key={o.offer_id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{o.title}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{o.partner} · {o.category} · {o.country}</Text>
+                <Text style={{ color: colors.text, fontWeight: '600', marginTop: 4 }}>{o.points_cost} points · {o.currency} {(o.cashback_minor / 100).toFixed(2)} cashback</Text>
+              </View>
+            ))}
           </View>
         )}
       </ScrollView>

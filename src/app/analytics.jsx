@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Modal, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowUpRight, ArrowDownLeft, Wallet, Plus } from 'lucide-react-native';
-import { useTheme } from '../../context/ThemeContext';
-import { analyticsService, savingsService } from '../../services/dashboardService';
-import { walletService } from '../../services/walletService';
-import { financialStore } from '../../services/financialStore';
+import { ArrowUpRight, ArrowDownLeft, Wallet, Plus, ChevronLeft } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { useTheme } from '../context/ThemeContext';
+import { analyticsService, savingsService } from '../services/dashboardService';
+import { walletService } from '../services/walletService';
+import { financialStore } from '../services/financialStore';
 
 export default function AnalyticsScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const [data, setData] = useState(null);
   const [pockets, setPockets] = useState([]);
   const [wallets, setWallets] = useState([]);
@@ -50,6 +52,9 @@ export default function AnalyticsScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={10} accessibilityLabel="Back">
+          <ChevronLeft size={24} color={colors.text} />
+        </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Analytics & Insights</Text>
       </View>
 
@@ -311,8 +316,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 20,
     paddingVertical: 12,
+  },
+  backBtn: {
+    marginLeft: -6,
+    padding: 2,
   },
   title: {
     fontSize: 24,

@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '../../context/ThemeContext';
-import { tradingService } from '../../services/tradingService';
-import { apiRequest } from '../../services/api';
+import { ChevronLeft } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { useTheme } from '../context/ThemeContext';
+import { tradingService } from '../services/tradingService';
+import { apiRequest } from '../services/api';
 
 export default function HistoryScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const [trades, setTrades] = useState([]);
   const [statements, setStatements] = useState([]);
   const [asset, setAsset] = useState('');
@@ -45,6 +48,9 @@ export default function HistoryScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={10} accessibilityLabel="Back">
+          <ChevronLeft size={24} color={colors.text} />
+        </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>History & Statements</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
@@ -102,7 +108,8 @@ export default function HistoryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingVertical: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 20, paddingVertical: 12 },
+  backBtn: { marginLeft: -6, padding: 2 },
   title: { fontSize: 24, fontWeight: '700' },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },
   card: { padding: 16, borderRadius: 18, borderWidth: 1, gap: 8 },

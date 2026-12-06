@@ -1,12 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Send, ArrowDownLeft, Repeat, MoreHorizontal } from 'lucide-react-native';
+import { Send, ArrowDownLeft, Repeat, TrendingUp, MoreHorizontal } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 
 const ACTIONS = [
   { id: 'send', label: 'Send', icon: Send },
   { id: 'request', label: 'Request', icon: ArrowDownLeft },
   { id: 'exchange', label: 'Exchange', icon: Repeat },
+  { id: 'trade', label: 'Trade', icon: TrendingUp },
   { id: 'more', label: 'More', icon: MoreHorizontal },
 ];
 

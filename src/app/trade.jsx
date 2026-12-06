@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TrendingUp, TrendingDown } from 'lucide-react-native';
-import { useTheme } from '../../context/ThemeContext';
-import { tradingService } from '../../services/tradingService';
+import { TrendingUp, TrendingDown, ChevronLeft } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { useTheme } from '../context/ThemeContext';
+import { tradingService } from '../services/tradingService';
 
 export default function TradeScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const [markets, setMarkets] = useState([]);
   const [positions, setPositions] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -77,6 +79,9 @@ export default function TradeScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={10} accessibilityLabel="Back">
+          <ChevronLeft size={24} color={colors.text} />
+        </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Trade</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
@@ -160,7 +165,8 @@ export default function TradeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingVertical: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 20, paddingVertical: 12 },
+  backBtn: { marginLeft: -6, padding: 2 },
   title: { fontSize: 24, fontWeight: '700' },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },
   marketRow: { flexDirection: 'row', marginBottom: 8 },

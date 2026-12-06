@@ -126,31 +126,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="analytics"
-        options={{
-          href: null,
-          tabBarLabel: 'Analytics',
-        }}
-      />
-      <Tabs.Screen
-        name="trade"
-        options={{
-          href: null,
-          tabBarLabel: 'Trade',
-        }}
-      />
-      <Tabs.Screen
         name="travel"
         options={{
           href: null,
           tabBarLabel: 'Travel',
-        }}
-      />
-      <Tabs.Screen
-        name="history"
-        options={{
-          href: null,
-          tabBarLabel: 'History',
         }}
       />
     </Tabs>

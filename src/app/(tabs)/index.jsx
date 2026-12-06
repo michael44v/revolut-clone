@@ -164,6 +164,10 @@ if (txRes.success) {
   };
 
   const handleActionPress = (actionId) => {
+    if (actionId === 'trade') {
+      router.push('/trade');
+      return;
+    }
     setActiveModalAction(actionId);
   };
 

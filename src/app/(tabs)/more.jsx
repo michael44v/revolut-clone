@@ -2,13 +2,14 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { BarChart3, TrendingUp, Clock, ChevronRight } from 'lucide-react-native';
+import { BarChart3, TrendingUp, Clock, MessageCircle, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 
 const ITEMS = [
-  { key: 'analytics', label: 'Analytics', description: 'Spending insights and portfolio breakdown', icon: BarChart3, path: '/(tabs)/analytics' },
-  { key: 'trade', label: 'Trade', description: 'Markets, orders and open positions', icon: TrendingUp, path: '/(tabs)/trade' },
-  { key: 'history', label: 'History & Statements', description: 'Trade history and bank statement exports', icon: Clock, path: '/(tabs)/history' },
+  { key: 'analytics', label: 'Analytics', description: 'Spending insights and portfolio breakdown', icon: BarChart3, path: '/analytics' },
+  { key: 'trade', label: 'Trade', description: 'Markets, orders and open positions', icon: TrendingUp, path: '/trade' },
+  { key: 'history', label: 'History & Statements', description: 'Trade history and bank statement exports', icon: Clock, path: '/history' },
+  { key: 'support', label: 'AI Support', description: 'Chat with our AI support agent or a human', icon: MessageCircle, path: '/support' },
 ];
 
 export default function MoreScreen() {

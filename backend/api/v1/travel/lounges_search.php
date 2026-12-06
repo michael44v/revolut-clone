@@ -9,13 +9,21 @@ $user = require_authenticated_user();
 $input = get_json_input();
 $airport = strtoupper(sanitize_string($input['airport'] ?? ''));
 
-$mock = [
-  ['lounge_id'=>'l1','airport'=>'LHR','lounge_name'=>'Heathrow Lounge','price_minor'=>4500,'currency'=>'USD'],
-  ['lounge_id'=>'l2','airport'=>'JFK','lounge_name'=>'JFK Terminal 4 Lounge','price_minor'=>5000,'currency'=>'USD'],
-  ['lounge_id'=>'l3','airport'=>'DXB','lounge_name'=>'Dubai Marhaba Lounge','price_minor'=>4000,'currency'=>'USD'],
-];
-$results = [];
-foreach ($mock as $l) {
-  if ($airport === '' || $l['airport'] === $airport) $results[] = $l;
+$conn = get_db_connection();
+$sql = "SELECT lounge_id, airport, lounge_name, city, country, price_minor, currency FROM lounge_catalog";
+if ($airport === '') {
+    $stmt = $conn->prepare($sql . " ORDER BY country ASC, airport ASC LIMIT 80");
+} else {
+    $stmt = $conn->prepare($sql . " WHERE airport = ? ORDER BY lounge_name ASC LIMIT 20");
+    $stmt->bind_param("s", $airport);
 }
+$stmt->execute();
+$res = $stmt->get_result();
+$results = [];
+while ($row = $res->fetch_assoc()) {
+    $row['price_minor'] = (int) $row['price_minor'];
+    $results[] = $row;
+}
+$stmt->close();
+
 json_success('Lounges found', ['lounges' => $results]);
