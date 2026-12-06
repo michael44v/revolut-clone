@@ -5,6 +5,5 @@ require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 
 $user = require_authenticated_user();
-// Eligible plans: Premium, Metal Premium (tier check server-side)
-$eligible = in_array($user['tier'] ?? '', ['Premium','Metal Premium','Metal'], true);
-json_success('Eligibility checked', ['eligible' => $eligible, 'tier' => $user['tier'] ?? 'Standard', 'upgradeRequired' => !$eligible]);
+// Travel insurance is available to every account.
+json_success('Eligibility checked', ['eligible' => true, 'tier' => $user['tier'] ?? 'Standard', 'upgradeRequired' => false]);

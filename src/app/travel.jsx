@@ -58,11 +58,6 @@ export default function TravelScreen({ embedded = false } = {}) {
   }
 
   async function buyPlan(plan) {
-    const elig = await travelService.insuranceEligibility();
-    if (!elig.success || !elig.data?.eligible) {
-      Alert.alert('Not eligible', 'Upgrade your plan to access travel insurance.');
-      return;
-    }
     const r = await travelService.purchaseInsurance({
       plan: plan.plan,
       coverage: plan.coverage_summary,

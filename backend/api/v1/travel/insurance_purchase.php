@@ -6,8 +6,6 @@ require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
 
 $user = require_authenticated_user();
-$eligible = in_array($user['tier'] ?? '', ['Premium','Metal Premium','Metal'], true);
-if (!$eligible) json_error('Upgrade required for travel insurance', 403, ['upgradeRequired' => true]);
 
 $conn = get_db_connection();
 $input = get_json_input();
