@@ -24,7 +24,7 @@ import CryptoConvertModal from '../../components/CryptoConvertModal';
 
 const FILTERS = ['All', 'Income', 'Transfers', 'Shopping', 'Exchange'];
 
-export default function PaymentsScreen() {
+export default function PaymentsScreen({ embedded = false } = {}) {
   const { colors } = useTheme();
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
@@ -206,10 +206,15 @@ export default function PaymentsScreen() {
     return matchesSearch && matchesCategory;
   });
 
+  const Container = embedded ? View : SafeAreaView;
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <Container
+      style={[styles.container, { backgroundColor: colors.background }]}
+      {...(embedded ? {} : { edges: ['top'] })}
+    >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Transfers & Payments</Text>
+        {!embedded && <Text style={[styles.title, { color: colors.text }]}>Transfers & Payments</Text>}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
             style={[styles.cryptoBtn, { backgroundColor: colors.primaryLight }]}
@@ -559,7 +564,7 @@ export default function PaymentsScreen() {
           </View>
         </Modal>
       )}
-    </SafeAreaView>
+    </Container>
   );
 }
 

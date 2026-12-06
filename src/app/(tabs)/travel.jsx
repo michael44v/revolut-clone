@@ -6,7 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { travelService } from '../../services/travelService';
 import { rewardsService } from '../../services/rewardsService';
 
-export default function TravelScreen() {
+export default function TravelScreen({ embedded = false } = {}) {
   const { colors } = useTheme();
   const [tab, setTab] = useState('hotels');
   const [hotels, setHotels] = useState([]);
@@ -68,11 +68,18 @@ export default function TravelScreen() {
     { key: 'rewards', label: 'Rewards', icon: Gift },
   ];
 
+  const Container = embedded ? View : SafeAreaView;
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Travel & Lifestyle</Text>
-      </View>
+    <Container
+      style={[styles.container, { backgroundColor: colors.background }]}
+      {...(embedded ? {} : { edges: ['top'] })}
+    >
+      {!embedded && (
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: colors.text }]}>Travel & Lifestyle</Text>
+        </View>
+      )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabRow}>
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -196,7 +203,7 @@ export default function TravelScreen() {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Container>
   );
 }
 

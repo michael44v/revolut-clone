@@ -9,7 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { cardService } from '../../services/dashboardService';
 import { financialStore } from '../../services/financialStore';
 
-export default function CardsScreen() {
+export default function CardsScreen({ embedded = false } = {}) {
   const router = useRouter();
   const { colors } = useTheme();
   const { user, refreshUser } = useAuth();
@@ -123,10 +123,15 @@ const toggleFreeze = async (cardId) => {
   }
 };
 
+  const Container = embedded ? View : SafeAreaView;
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <Container
+      style={[styles.container, { backgroundColor: colors.background }]}
+      {...(embedded ? {} : { edges: ['top'] })}
+    >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Virtual Cards</Text>
+        {!embedded && <Text style={[styles.title, { color: colors.text }]}>Virtual Cards</Text>}
         <TouchableOpacity
           style={[styles.newCardBtn, { backgroundColor: colors.primaryLight }]}
           onPress={handleGetCard}
@@ -265,7 +270,7 @@ const toggleFreeze = async (cardId) => {
         </View>
       </ScrollView>
 
-    </SafeAreaView>
+    </Container>
   );
 }
 

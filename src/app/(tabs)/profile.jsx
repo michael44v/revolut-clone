@@ -494,6 +494,26 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Explore */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>EXPLORE</Text>
+          <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => router.push('/more')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.menuLeft}>
+                <View style={[styles.iconBox, { backgroundColor: colors.cardSecondary }]}>
+                  <Sparkles size={18} color={colors.primary} />
+                </View>
+                <Text style={[styles.menuTitle, { color: colors.text }]}>More features</Text>
+              </View>
+              <ChevronRight size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* System & Support */}
         <View style={styles.section}>
           <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>SYSTEM & ARCHITECTURE</Text>

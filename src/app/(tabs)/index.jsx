@@ -381,7 +381,7 @@ if (txRes.success) {
             <RecentTransactions
               transactions={transactions}
               onSelectTransaction={(tx) => setSelectedTx(tx)}
-              onSeeAll={() => router.push('/(tabs)/payments')}
+              onSeeAll={() => router.push('/(tabs)/wallet')}
             />
           </>
         )}

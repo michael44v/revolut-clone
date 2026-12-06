@@ -1,9 +1,11 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { Tabs , useRouter} from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, CreditCard, ArrowLeftRight, BarChart3, User, TrendingUp, Plane, Clock } from 'lucide-react-native';
+import { Home, CreditCard, User, Menu } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
+
+const VISIBLE_TABS = ['index', 'wallet', 'profile', 'more'];
 
 function CustomTabBar({ state, descriptors }) {
   const { colors } = useTheme();
@@ -21,11 +23,11 @@ function CustomTabBar({ state, descriptors }) {
         },
       ]}
     >
-      {state.routes.map((route, index) => {
+      {state.routes.filter((route) => VISIBLE_TABS.includes(route.name)).map((route) => {
         const { options } = descriptors[route.key];
-        const isFocused = state.index === index;
+        const isFocused = state.routes[state.index]?.key === route.key;
 
-                const onPress = () => {
+        const onPress = () => {
           if (!isFocused) {
             router.navigate(route.name === 'index' ? '/(tabs)' : `/(tabs)/${route.name}`);
           }
@@ -36,13 +38,9 @@ function CustomTabBar({ state, descriptors }) {
         const iconSize = 22;
 
         let IconComponent = Home;
-        if (route.name === 'cards') IconComponent = CreditCard;
-        if (route.name === 'payments') IconComponent = ArrowLeftRight;
-        if (route.name === 'analytics') IconComponent = BarChart3;
-        if (route.name === 'trade') IconComponent = TrendingUp;
-        if (route.name === 'travel') IconComponent = Plane;
-        if (route.name === 'history') IconComponent = Clock;
+        if (route.name === 'wallet') IconComponent = CreditCard;
         if (route.name === 'profile') IconComponent = User;
+        if (route.name === 'more') IconComponent = Menu;
 
         const label = options.tabBarLabel || route.name;
 
@@ -96,45 +94,63 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="cards"
+        name="wallet"
         options={{
-          tabBarLabel: 'Cards',
-        }}
-      />
-      <Tabs.Screen
-        name="payments"
-        options={{
-          tabBarLabel: 'Payments',
-        }}
-      />
-      <Tabs.Screen
-        name="analytics"
-        options={{
-          tabBarLabel: 'Analytics',
-        }}
-      />
-      <Tabs.Screen
-        name="trade"
-        options={{
-          tabBarLabel: 'Trade',
-        }}
-      />
-      <Tabs.Screen
-        name="travel"
-        options={{
-          tabBarLabel: 'Travel',
-        }}
-      />
-      <Tabs.Screen
-        name="history"
-        options={{
-          tabBarLabel: 'History',
+          tabBarLabel: 'Wallet',
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           tabBarLabel: 'Profile',
+        }}
+      />
+      <Tabs.Screen
+        name="more"
+        options={{
+          tabBarLabel: 'More',
+        }}
+      />
+      <Tabs.Screen
+        name="cards"
+        options={{
+          href: null,
+          tabBarLabel: 'Cards',
+        }}
+      />
+      <Tabs.Screen
+        name="payments"
+        options={{
+          href: null,
+          tabBarLabel: 'Payments',
+        }}
+      />
+      <Tabs.Screen
+        name="analytics"
+        options={{
+          href: null,
+          tabBarLabel: 'Analytics',
+        }}
+      />
+      <Tabs.Screen
+        name="trade"
+        options={{
+          href: null,
+          tabBarLabel: 'Trade',
+        }}
+      />
+      <Tabs.Screen
+        name="travel"
+        options={{
+          href: null,
+          tabBarLabel: 'Travel',
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          href: null,
+          tabBarLabel: 'History',
         }}
       />
     </Tabs>
