@@ -140,6 +140,7 @@ export default function ActionModal({
       return;
     }
 
+    setLoading(true);
     // A PIN is required to send; tell the user before they type one.
     try {
       const pinRes = await apiRequest('/auth/pin/status');
@@ -152,6 +153,8 @@ export default function ActionModal({
       }
     } catch (_e) {
       // If the check fails, let the transfer endpoint decide.
+    } finally {
+      setLoading(false);
     }
 
     setStatusError(false);
@@ -166,46 +169,53 @@ export default function ActionModal({
     if (pin.length < 4 || !recipientInfo) return;
     setPinError('');
     setLoading(true);
-    const res = await onSubmitTransfer({
-      recipientName: recipientInfo.revtag || recipientInfo.name,
-      amount: Number(amount),
-      currency: selectedCurrency,
-      reference,
-      totpCode: requires2fa ? totpCode : '',
-      pin,
-    });
-    setLoading(false);
-    if (res && res.success === false) {
-      const is2fa = Boolean(res?.requires2fa || res?.data?.requires2fa);
-      if (is2fa) {
+    try {
+      const res = await onSubmitTransfer({
+        recipientName: recipientInfo.revtag || recipientInfo.name,
+        amount: Number(amount),
+        currency: selectedCurrency,
+        reference,
+        totpCode: requires2fa ? totpCode : '',
+        pin,
+      });
+      if (res && res.success === false) {
+        const is2fa = Boolean(res?.requires2fa || res?.data?.requires2fa);
+        if (is2fa) {
+          setPinSheetVisible(false);
+          setRequires2fa(true);
+          setStatusError(false);
+          setStatusMessage(res.message || '2FA code required');
+          return;
+        }
+        const pinProblem = /pin/i.test(res.message || '') || Boolean(res.needsPin);
+        if (pinProblem) {
+          // Keep the keypad open and let the user retry the PIN.
+          setPin('');
+          setPinError(res.message || 'PIN could not be verified. Try again.');
+          return;
+        }
         setPinSheetVisible(false);
-        setRequires2fa(true);
-        setStatusError(false);
-        setStatusMessage(res.message || '2FA code required');
-        return;
-      }
-      const pinProblem = /pin/i.test(res.message || '') || Boolean(res.needsPin);
-      if (pinProblem) {
-        // Keep the keypad open and let the user retry the PIN.
-        setPin('');
-        setPinError(res.message || 'PIN could not be verified. Try again.');
+        setStatusError(true);
+        setStatusMessage(res.message || 'Transfer failed');
         return;
       }
       setPinSheetVisible(false);
+      // A successful transfer gives a short confirming buzz and a large receipt.
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      setStatusError(false);
+      setStatusMessage('');
+      setSuccessInfo({
+        amountLabel: `${selectedCurrency} ${Number(amount).toFixed(2)}`,
+        recipient: recipientInfo.name || recipient,
+        reference,
+      });
+    } catch (_e) {
+      setPinSheetVisible(false);
       setStatusError(true);
-      setStatusMessage(res.message || 'Transfer failed');
-      return;
+      setStatusMessage('Transfer failed. Please try again.');
+    } finally {
+      setLoading(false);
     }
-    setPinSheetVisible(false);
-    // A successful transfer gives a short confirming buzz and a large receipt.
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setStatusError(false);
-    setStatusMessage('');
-    setSuccessInfo({
-      amountLabel: `${selectedCurrency} ${Number(amount).toFixed(2)}`,
-      recipient: recipientInfo.name || recipient,
-      reference,
-    });
   };
 
   const handleRequestSubmit = async () => {

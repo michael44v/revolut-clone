@@ -73,12 +73,14 @@ jobs:
       - name: Report Gradle failure
         if: failure()
         run: |
-          {
-            echo '### Gradle output tail'
-            echo '```'
-            tail -n 120 /tmp/gradle-build.log 2>/dev/null || echo 'no log captured'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f /tmp/gradle-build.log ]; then
+            # Surface the tail as job annotations so it is readable without admin rights.
+            tail -n 80 /tmp/gradle-build.log | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          else
+            echo '::error::No Gradle log was captured.'
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
