@@ -5,6 +5,7 @@ import { TrendingUp, TrendingDown, ChevronLeft } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { tradingService } from '../services/tradingService';
+import { walletService } from '../services/walletService';
 import PriceChart from '../components/PriceChart';
 
 function formatPrice(value) {
@@ -33,16 +34,31 @@ export default function TradeScreen() {
   const [editSl, setEditSl] = useState('');
   const [editTp, setEditTp] = useState('');
   const [savingEdit, setSavingEdit] = useState('');
+  const [usdBalance, setUsdBalance] = useState(0);
 
   async function load() {
-    const [m, p] = await Promise.all([tradingService.getMarkets(), tradingService.getPositions('open')]);
+    const [m, p, w] = await Promise.all([
+      tradingService.getMarkets(),
+      tradingService.getPositions('open'),
+      walletService.getWallets(),
+    ]);
     if (m.success) {
       setMarkets(m.data.markets || []);
       if (!selected && (m.data.markets || []).length) setSelected(m.data.markets[0]);
     }
     if (p.success) setPositions(p.data.positions || []);
+    if (w.success) {
+      const usd = (w.data.wallets || []).find((wallet) => wallet.currency === 'USD');
+      setUsdBalance(Number(usd?.balance || 0));
+    }
     setLoading(false);
   }
+
+  const orderPrice = Number(selected?.last_price || 0);
+  const orderLeverage = Number(leverage) || 1;
+  const requiredMargin = Number(quantity) > 0 && orderPrice > 0
+    ? (Number(quantity) * orderPrice) / orderLeverage
+    : 0;
 
   useEffect(() => {
     let isMounted = true;
@@ -85,6 +101,13 @@ export default function TradeScreen() {
     const qty = Number(quantity);
     if (!qty || qty <= 0) {
       Alert.alert('Invalid quantity');
+      return;
+    }
+    if (requiredMargin > usdBalance + 0.005) {
+      Alert.alert(
+        'Not enough margin',
+        `This order needs about $${requiredMargin.toFixed(2)} margin but only $${usdBalance.toFixed(2)} is available. Lower the quantity or leverage.`
+      );
       return;
     }
     setPlacing(true);
@@ -244,6 +267,10 @@ export default function TradeScreen() {
 
             <Text style={[styles.label, { color: colors.textSecondary }]}>Quantity</Text>
             <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} value={quantity} onChangeText={setQuantity} keyboardType="numeric" placeholder="0.00" placeholderTextColor={colors.textMuted} />
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              Margin available: ${usdBalance.toFixed(2)}
+              {requiredMargin > 0 ? ` · this order needs $${requiredMargin.toFixed(2)}` : ''}
+            </Text>
 
             <Text style={[styles.label, { color: colors.textSecondary }]}>Stop Loss (optional)</Text>
             <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} value={stopLoss} onChangeText={setStopLoss} keyboardType="numeric" />
@@ -351,6 +378,7 @@ const styles = StyleSheet.create({
   sideBtn: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
   typePill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
   label: { fontSize: 12, fontWeight: '600', marginTop: 8 },
+  hint: { fontSize: 11, marginTop: 4 },
   input: { height: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14, marginTop: 4 },
   submit: { height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   submitText: { color: '#fff', fontSize: 15, fontWeight: '700' },
