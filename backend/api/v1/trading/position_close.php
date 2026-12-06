@@ -91,5 +91,3 @@ try {
     $conn->rollback();
     json_error($e->getMessage(), 400);
 }
-EOF
-echo done

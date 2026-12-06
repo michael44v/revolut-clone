@@ -25,4 +25,3 @@ if ($affected === 0) {
     json_error('Market not found', 404);
 }
 json_success('Price updated', ['symbol' => $symbol, 'price' => (float)$price]);
-EOF

@@ -22,4 +22,3 @@ foreach ($mock as $h) {
   if ($city === '' || stripos($h['city'], $city) !== false) $results[] = $h;
 }
 json_success('Hotels found', ['hotels' => $results, 'checkIn' => $checkIn, 'checkOut' => $checkOut, 'guests' => $guests]);
-EOF

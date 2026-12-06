@@ -48,4 +48,3 @@ while ($row = $res->fetch_assoc()) {
 $stmt->close();
 
 json_success('Positions retrieved', ['positions' => $positions]);
-EOF

@@ -42,4 +42,3 @@ while ($row = $res->fetch_assoc()) $trades[] = $row;
 $stmt->close();
 
 json_success('Trade history retrieved', ['trades' => $trades]);
-EOF

@@ -18,4 +18,3 @@ while ($row = $res->fetch_assoc()) {
 $stmt->close();
 
 json_success('Markets retrieved', ['markets' => $markets]);
-EOF

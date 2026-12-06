@@ -36,4 +36,3 @@ $stmt->execute();
 $stmt->close();
 
 json_success('Booking confirmed', ['bookingUid' => $bookingUid, 'status' => $status]);
-EOF

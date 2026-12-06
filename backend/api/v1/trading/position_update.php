@@ -24,4 +24,3 @@ $stmt->close();
 
 if ($affected === 0) json_error('Position not found or not open', 404);
 json_success('Position updated', ['positionUid' => $positionUid]);
-EOF

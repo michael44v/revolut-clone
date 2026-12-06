@@ -16,4 +16,3 @@ while ($r = $res->fetch_assoc()) $rows[] = $r;
 $stmt->close();
 
 json_success('Bookings retrieved', ['bookings' => $rows]);
-EOF

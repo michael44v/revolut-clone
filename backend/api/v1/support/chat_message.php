@@ -94,5 +94,3 @@ $stmt->execute();
 $stmt->close();
 
 json_success('Reply', ['reply' => $assistantReply, 'escalated' => $escalate, 'phone' => $phone]);
-EOF
-echo done
