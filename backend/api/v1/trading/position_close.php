@@ -73,7 +73,7 @@ try {
     $feeMinor = 0;
     $tradeCurrency = 'USD';
     $stmt = $conn->prepare("INSERT INTO trades (trade_uid, user_id, position_id, market_id, side, event_type, quantity, price, fee_minor, pnl_minor, currency) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
-    $stmt->bind_param("siiiissddis", $tradeUid, $user['id'], $pos['id'], $pos['market_id'], $side, $tradeEvent, $size, $price, $feeMinor, $pnlMinor, $tradeCurrency);
+    $stmt->bind_param("siiissddis", $tradeUid, $user['id'], $pos['id'], $pos['market_id'], $side, $tradeEvent, $size, $price, $feeMinor, $pnlMinor, $tradeCurrency);
     $stmt->execute();
     $stmt->close();
 
