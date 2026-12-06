@@ -52,7 +52,14 @@ export default function TradeScreen() {
       const wallets = w.data.wallets || [];
       const usd = wallets.find((wallet) => wallet.currency === 'USD');
       setUsdBalance(Number(usd?.balance || 0));
-      setTotalBalance(wallets.reduce((sum, wallet) => sum + Number(wallet.balance || 0), 0));
+      // The API converts every wallet into USD; adding raw balances would treat
+      // GBP/EUR/CAD as dollars and misstate the margin that is really available.
+      const usdEquivalent = Number(w.data.totalUsdEquivalent);
+      setTotalBalance(
+        Number.isFinite(usdEquivalent) && usdEquivalent > 0
+          ? usdEquivalent
+          : wallets.reduce((sum, wallet) => sum + Number(wallet.balance || 0), 0)
+      );
     }
     setLoading(false);
   }
@@ -271,7 +278,7 @@ export default function TradeScreen() {
             <Text style={[styles.label, { color: colors.textSecondary }]}>Quantity</Text>
             <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} value={quantity} onChangeText={setQuantity} keyboardType="numeric" placeholder="0.00" placeholderTextColor={colors.textMuted} />
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              USD margin: ${usdBalance.toFixed(2)} · all wallets: ${totalBalance.toFixed(2)}
+              USD margin: ${usdBalance.toFixed(2)} · all wallets ≈ ${totalBalance.toFixed(2)}
               {requiredMargin > 0 ? ` · this order needs $${requiredMargin.toFixed(2)}` : ''}
               {requiredMargin > usdBalance + 0.005 && requiredMargin <= totalBalance + 0.005
                 ? ' · we will convert from your other wallets'
