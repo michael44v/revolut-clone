@@ -25,4 +25,11 @@ $stmt->bind_param("sisssiisss", $policyUid, $user['id'], 'mock', $plan, $coverag
 $stmt->execute();
 $stmt->close();
 
+$spendCategory = 'insurance';
+$spendCountry = null;
+$stmt = $conn->prepare("INSERT INTO travel_spend (user_id, category, country, currency, amount_minor, source_type, source_id) VALUES (?,?,?,?,?,?,?)");
+$stmt->bind_param("isssiss", $user['id'], $spendCategory, $spendCountry, $currency, $premiumMinor, 'insurance', $policyUid);
+$stmt->execute();
+$stmt->close();
+
 json_success('Policy purchased', ['policyUid' => $policyUid, 'status' => $status]);

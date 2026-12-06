@@ -25,4 +25,10 @@ $stmt->bind_param("sisssdiissss", $esimUid, $user['id'], 'mock', $region, $plan,
 $stmt->execute();
 $stmt->close();
 
+$spendCategory = 'esim';
+$stmt = $conn->prepare("INSERT INTO travel_spend (user_id, category, country, currency, amount_minor, source_type, source_id) VALUES (?,?,?,?,?,?,?)");
+$stmt->bind_param("isssiss", $user['id'], $spendCategory, $region, $currency, $priceMinor, 'esim', $esimUid);
+$stmt->execute();
+$stmt->close();
+
 json_success('eSIM purchased', ['esimUid' => $esimUid, 'activationCode' => $code, 'qrPayload' => $qr]);

@@ -21,6 +21,12 @@ export default function TravelScreen({ embedded = false } = {}) {
   const [rewards, setRewards] = useState(null);
   const [loading, setLoading] = useState(false);
   const [city, setCity] = useState('');
+  const [hotelResults, setHotelResults] = useState([]);
+  const [esimPlans, setEsimPlans] = useState([]);
+  const [loungeResults, setLoungeResults] = useState([]);
+  const [esimRegion, setEsimRegion] = useState('');
+  const [airport, setAirport] = useState('');
+  const [browsing, setBrowsing] = useState(false);
 
   async function loadAll() {
     const [h, e, l, p, s, r, o] = await Promise.all([
@@ -71,25 +77,79 @@ export default function TravelScreen({ embedded = false } = {}) {
 
   useEffect(() => {
     let isMounted = true;
-    async function run() { if (isMounted) await loadAll(); }
+    async function run() {
+      if (isMounted) await loadAll();
+      const [h, e, l] = await Promise.all([
+        travelService.searchHotels({ city: '', guests: 1 }),
+        travelService.browseEsims(''),
+        travelService.searchLounges(''),
+      ]);
+      if (!isMounted) return;
+      if (h.success) setHotelResults(h.data.hotels || []);
+      if (e.success) setEsimPlans(e.data.plans || []);
+      if (l.success) setLoungeResults(l.data.lounges || []);
+    }
     run();
     return () => { isMounted = false; };
   }, []);
 
-  async function searchHotels() {
+  async function browseHotels() {
+    setBrowsing(true);
     const res = await travelService.searchHotels({ city, guests: 1 });
-    if (res.success && (res.data.hotels || []).length) {
-      const h = res.data.hotels[0];
-      const book = await travelService.bookHotel({
-        hotelId: h.hotel_id, hotelName: h.name, city: h.city, country: h.country,
-        checkIn: '2026-12-10', checkOut: '2026-12-12', guests: 1,
-        totalMinor: h.price_minor, currency: h.currency,
-      });
-      Alert.alert(book.success ? 'Booked' : 'Failed', book.message);
-      loadAll();
-    } else {
-      Alert.alert('No hotels found');
-    }
+    setBrowsing(false);
+    if (res.success) setHotelResults(res.data.hotels || []);
+    else Alert.alert('Search failed', res.message);
+  }
+
+  async function bookHotelItem(h) {
+    const book = await travelService.bookHotel({
+      hotelId: h.hotel_id, hotelName: h.name, city: h.city, country: h.country,
+      checkIn: isoDate(7), checkOut: isoDate(9), guests: 1,
+      totalMinor: h.price_minor, currency: h.currency,
+    });
+    Alert.alert(book.success ? 'Booked' : 'Failed', book.message);
+    if (book.success) loadAll();
+  }
+
+  async function searchEsimPlans() {
+    setBrowsing(true);
+    const res = await travelService.browseEsims(esimRegion);
+    setBrowsing(false);
+    if (res.success) setEsimPlans(res.data.plans || []);
+    else Alert.alert('Search failed', res.message);
+  }
+
+  async function buyEsimPlan(plan) {
+    const r = await travelService.purchaseEsim({
+      countryRegion: plan.country_region,
+      planName: plan.plan_name,
+      dataGb: plan.data_gb,
+      validityDays: plan.validity_days,
+      priceMinor: plan.price_minor,
+      currency: plan.currency,
+    });
+    Alert.alert(r.success ? 'Purchased' : 'Failed', r.message + (r.data?.activationCode ? ` Code: ${r.data.activationCode}` : ''));
+    if (r.success) loadAll();
+  }
+
+  async function searchLoungePasses() {
+    setBrowsing(true);
+    const res = await travelService.searchLounges(airport.trim().toUpperCase());
+    setBrowsing(false);
+    if (res.success) setLoungeResults(res.data.lounges || []);
+    else Alert.alert('Search failed', res.message);
+  }
+
+  async function buyLoungePass(lounge) {
+    const r = await travelService.purchaseLounge({
+      airport: lounge.airport,
+      loungeName: lounge.lounge_name,
+      visitDate: isoDate(7),
+      priceMinor: lounge.price_minor,
+      currency: lounge.currency,
+    });
+    Alert.alert(r.success ? 'Purchased' : 'Failed', r.message + (r.data?.passCode ? ` Code: ${r.data.passCode}` : ''));
+    if (r.success) loadAll();
   }
 
   const tabs = [
@@ -134,11 +194,36 @@ export default function TravelScreen({ embedded = false } = {}) {
         {tab === 'hotels' && (
           <View style={styles.section}>
             <View style={styles.searchRow}>
-              <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} placeholder="City" value={city} onChangeText={setCity} placeholderTextColor={colors.textMuted} />
-              <TouchableOpacity onPress={searchHotels} style={[styles.btn, { backgroundColor: colors.primary }]}>
-                <Text style={styles.btnText}>Search & Book</Text>
+              <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} placeholder="City or country" value={city} onChangeText={setCity} placeholderTextColor={colors.textMuted} />
+              <TouchableOpacity onPress={browseHotels} style={[styles.btn, { backgroundColor: colors.primary }]} disabled={browsing}>
+                <Text style={styles.btnText}>{browsing ? 'Searching…' : 'Search'}</Text>
               </TouchableOpacity>
             </View>
+
+            <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Available hotels ({hotelResults.length})</Text>
+            {hotelResults.slice(0, 12).map((h) => (
+              <View key={h.hotel_id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{h.name}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{h.city}, {h.country} · ★ {Number(h.rating).toFixed(1)}</Text>
+                <View style={styles.itemRow}>
+                  <Text style={{ color: colors.text, fontWeight: '600' }}>{h.currency} {(h.price_minor / 100).toFixed(2)}</Text>
+                  <TouchableOpacity onPress={() => bookHotelItem(h)} style={[styles.smallBtn, { backgroundColor: colors.primary }]}>
+                    <Text style={styles.smallBtnText}>Book</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+            {hotelResults.length === 0 && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No hotels match that search.</Text>
+            )}
+            {hotelResults.length > 12 && (
+              <Text style={[styles.hint, { color: colors.textMuted }]}>Showing 12 of {hotelResults.length} — search a city to narrow down.</Text>
+            )}
+
+            <Text style={[styles.sectionHeading, { color: colors.textSecondary, marginTop: 8 }]}>My bookings</Text>
+            {hotels.length === 0 && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No hotel bookings yet.</Text>
+            )}
             {hotels.map((h) => (
               <View key={h.booking_uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{h.hotel_name}</Text>
@@ -150,17 +235,37 @@ export default function TravelScreen({ embedded = false } = {}) {
         )}
         {tab === 'esims' && (
           <View style={styles.section}>
-            <TouchableOpacity onPress={async () => {
-              const res = await travelService.browseEsims('');
-              if (res.success && res.data.plans.length) {
-                const p = res.data.plans[0];
-                const r = await travelService.purchaseEsim({ countryRegion: p.country_region, planName: p.plan_name, dataGb: p.data_gb, validityDays: p.validity_days, priceMinor: p.price_minor, currency: p.currency });
-                Alert.alert(r.success ? 'Purchased' : 'Failed', r.message + (r.data?.activationCode ? ` Code: ${r.data.activationCode}` : ''));
-                loadAll();
-              }
-            }} style={[styles.btn, { backgroundColor: colors.primary, alignSelf: 'flex-start' }]}>
-              <Text style={styles.btnText}>Buy sample eSIM</Text>
-            </TouchableOpacity>
+            <View style={styles.searchRow}>
+              <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} placeholder="Country or region" value={esimRegion} onChangeText={setEsimRegion} placeholderTextColor={colors.textMuted} />
+              <TouchableOpacity onPress={searchEsimPlans} style={[styles.btn, { backgroundColor: colors.primary }]} disabled={browsing}>
+                <Text style={styles.btnText}>{browsing ? 'Searching…' : 'Search'}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Available eSIM plans ({esimPlans.length})</Text>
+            {esimPlans.slice(0, 12).map((p) => (
+              <View key={p.plan_id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{p.plan_name}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{p.country_region} · {p.data_gb}GB · {p.validity_days} days</Text>
+                <View style={styles.itemRow}>
+                  <Text style={{ color: colors.text, fontWeight: '600' }}>{p.currency} {(p.price_minor / 100).toFixed(2)}</Text>
+                  <TouchableOpacity onPress={() => buyEsimPlan(p)} style={[styles.smallBtn, { backgroundColor: colors.primary }]}>
+                    <Text style={styles.smallBtnText}>Buy</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+            {esimPlans.length === 0 && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No plans match that search.</Text>
+            )}
+            {esimPlans.length > 12 && (
+              <Text style={[styles.hint, { color: colors.textMuted }]}>Showing 12 of {esimPlans.length} — search a country to narrow down.</Text>
+            )}
+
+            <Text style={[styles.sectionHeading, { color: colors.textSecondary, marginTop: 8 }]}>My eSIMs</Text>
+            {esims.length === 0 && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No eSIMs purchased yet.</Text>
+            )}
             {esims.map((e) => (
               <View key={e.esim_uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{e.plan_name}</Text>
@@ -172,17 +277,37 @@ export default function TravelScreen({ embedded = false } = {}) {
         )}
         {tab === 'lounges' && (
           <View style={styles.section}>
-            <TouchableOpacity onPress={async () => {
-              const res = await travelService.searchLounges('');
-              if (res.success && res.data.lounges.length) {
-                const l = res.data.lounges[0];
-                const r = await travelService.purchaseLounge({ airport: l.airport, loungeName: l.lounge_name, visitDate: '2026-12-15', priceMinor: l.price_minor, currency: l.currency });
-                Alert.alert(r.success ? 'Purchased' : 'Failed', r.message + (r.data?.passCode ? ` Code: ${r.data.passCode}` : ''));
-                loadAll();
-              }
-            }} style={[styles.btn, { backgroundColor: colors.primary, alignSelf: 'flex-start' }]}>
-              <Text style={styles.btnText}>Buy sample lounge pass</Text>
-            </TouchableOpacity>
+            <View style={styles.searchRow}>
+              <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} placeholder="Airport code (e.g. LHR)" value={airport} onChangeText={setAirport} autoCapitalize="characters" placeholderTextColor={colors.textMuted} />
+              <TouchableOpacity onPress={searchLoungePasses} style={[styles.btn, { backgroundColor: colors.primary }]} disabled={browsing}>
+                <Text style={styles.btnText}>{browsing ? 'Searching…' : 'Search'}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Available lounges ({loungeResults.length})</Text>
+            {loungeResults.slice(0, 12).map((l) => (
+              <View key={l.lounge_id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{l.lounge_name}</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{l.airport} · {l.city}, {l.country}</Text>
+                <View style={styles.itemRow}>
+                  <Text style={{ color: colors.text, fontWeight: '600' }}>{l.currency} {(l.price_minor / 100).toFixed(2)}</Text>
+                  <TouchableOpacity onPress={() => buyLoungePass(l)} style={[styles.smallBtn, { backgroundColor: colors.primary }]}>
+                    <Text style={styles.smallBtnText}>Buy pass</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+            {loungeResults.length === 0 && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No lounges match that airport.</Text>
+            )}
+            {loungeResults.length > 12 && (
+              <Text style={[styles.hint, { color: colors.textMuted }]}>Showing 12 of {loungeResults.length} — enter an airport code to narrow down.</Text>
+            )}
+
+            <Text style={[styles.sectionHeading, { color: colors.textSecondary, marginTop: 8 }]}>My lounge passes</Text>
+            {lounges.length === 0 && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No lounge passes yet.</Text>
+            )}
             {lounges.map((l) => (
               <View key={l.pass_uid} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{l.lounge_name}</Text>
@@ -225,7 +350,12 @@ export default function TravelScreen({ embedded = false } = {}) {
         )}
         {tab === 'spend' && (
           <View style={styles.section}>
-            {spend.length === 0 && <Text style={{ color: colors.textSecondary }}>No travel spend yet.</Text>}
+            <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Travel spend</Text>
+            {spend.length === 0 && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                No travel spend yet. Hotel, eSIM, lounge and insurance purchases appear here.
+              </Text>
+            )}
             {spend.map((s, i) => (
               <View key={i} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{s.category} · {s.country || '—'}</Text>
@@ -278,4 +408,9 @@ const styles = StyleSheet.create({
   btnText: { color: '#fff', fontWeight: '600', fontSize: 13 },
   card: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 4 },
   cardTitle: { fontSize: 15, fontWeight: '700' },
+  sectionHeading: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
+  itemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+  smallBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  smallBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  hint: { fontSize: 12, lineHeight: 17 },
 });

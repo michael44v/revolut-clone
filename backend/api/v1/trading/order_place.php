@@ -53,27 +53,24 @@ if ($price <= 0) {
 
 $conn->begin_transaction();
 try {
-    $stmt = $conn->prepare("SELECT id, balance_minor FROM wallets WHERE user_id = ? AND currency = 'BTC' LIMIT 1 FOR UPDATE");
+    // Margin and PnL settle in the user's USD account for every market, so
+    // trading does not require holding BTC (or the traded asset) first.
+    $stmt = $conn->prepare("SELECT id, balance_minor FROM wallets WHERE user_id = ? AND currency = 'USD' LIMIT 1 FOR UPDATE");
     $stmt->bind_param("i", $user['id']);
     $stmt->execute();
     $wallet = $stmt->get_result()->fetch_assoc();
     $stmt->close();
-    if (!$wallet) json_error('BTC wallet not found', 400);
-
-    $stmt = $conn->prepare("SELECT last_price FROM markets WHERE symbol = 'BTC' LIMIT 1");
-    $stmt->execute();
-    $btcRow = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-    $btcPrice = (float) ($btcRow['last_price'] ?? 0);
-    if ($btcPrice <= 0) $btcPrice = $price;
+    if (!$wallet) json_error('USD wallet not found. Add a USD account to start trading.', 400);
 
     $notionalUsd = $quantity * $price;
     $marginUsd = $notionalUsd / $leverage;
-    $marginBtc = $marginUsd / $btcPrice;
-    $marginMinor = (int) round($marginBtc * 100000000);
+    $marginMinor = (int) round($marginUsd * 100);
 
+    if ($marginMinor <= 0) {
+        throw new Exception('Order margin is too small');
+    }
     if ($marginMinor > (int)$wallet['balance_minor']) {
-        throw new Exception('Insufficient BTC margin balance');
+        throw new Exception('Insufficient USD margin balance');
     }
 
     $orderUid = 'ord_' . bin2hex(random_bytes(8));
@@ -98,14 +95,14 @@ try {
         $positionUid = 'pos_' . bin2hex(random_bytes(8));
 
         $stmt = $conn->prepare("INSERT INTO positions (position_uid, user_id, market_id, order_id, side, leverage, size, entry_price, margin_minor, margin_currency, stop_loss, take_profit, liquidation_price, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
-        $stmt->bind_param("siiisiddisddds", $positionUid, $user['id'], $market['id'], $orderId, $positionSide, $leverage, $quantity, $price, $marginMinor, 'BTC', $stopLoss, $takeProfit, $liqPrice, 'open');
+        $stmt->bind_param("siiisiddisddds", $positionUid, $user['id'], $market['id'], $orderId, $positionSide, $leverage, $quantity, $price, $marginMinor, 'USD', $stopLoss, $takeProfit, $liqPrice, 'open');
         $stmt->execute();
         $positionId = $conn->insert_id;
         $stmt->close();
 
         $tradeUid = 'trd_' . bin2hex(random_bytes(8));
         $stmt = $conn->prepare("INSERT INTO trades (trade_uid, user_id, position_id, market_id, order_id, side, event_type, quantity, price, fee_minor, pnl_minor, currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
-        $stmt->bind_param("siiiiisdddds", $tradeUid, $user['id'], $positionId, $market['id'], $orderId, $side, 'open', $quantity, $price, 0, 0, 'BTC');
+        $stmt->bind_param("siiiiisdddds", $tradeUid, $user['id'], $positionId, $market['id'], $orderId, $side, 'open', $quantity, $price, 0, 0, 'USD');
         $stmt->execute();
         $stmt->close();
     }

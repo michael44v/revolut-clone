@@ -24,4 +24,11 @@ $stmt->bind_param("sissssissss", $passUid, $user['id'], 'mock', $airport, $loung
 $stmt->execute();
 $stmt->close();
 
+$spendCategory = 'lounge';
+$spendCountry = null;
+$stmt = $conn->prepare("INSERT INTO travel_spend (user_id, category, country, currency, amount_minor, source_type, source_id) VALUES (?,?,?,?,?,?,?)");
+$stmt->bind_param("isssiss", $user['id'], $spendCategory, $spendCountry, $currency, $priceMinor, 'lounge', $passUid);
+$stmt->execute();
+$stmt->close();
+
 json_success('Lounge pass purchased', ['passUid' => $passUid, 'passCode' => $code, 'qrPayload' => $qr]);

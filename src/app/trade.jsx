@@ -29,6 +29,10 @@ export default function TradeScreen() {
   const [loading, setLoading] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [chart, setChart] = useState(null);
+  const [editingUid, setEditingUid] = useState(null);
+  const [editSl, setEditSl] = useState('');
+  const [editTp, setEditTp] = useState('');
+  const [savingEdit, setSavingEdit] = useState('');
 
   async function load() {
     const [m, p] = await Promise.all([tradingService.getMarkets(), tradingService.getPositions('open')]);
@@ -107,10 +111,39 @@ export default function TradeScreen() {
   async function closePos(p) {
     const res = await tradingService.closePosition(p.position_uid, p.current_price);
     if (res?.success) {
-      Alert.alert('Closed', `PnL: ${res.data?.pnlMinor}`);
+      const pnl = res.data?.pnlUsd ?? Number(res.data?.pnlMinor || 0) / 100;
+      Alert.alert('Closed', `PnL: $${Number(pnl).toFixed(2)}`);
       load();
     } else {
       Alert.alert('Close failed', res?.message);
+    }
+  }
+
+  function startEditPosition(p) {
+    setEditingUid(p.position_uid);
+    setEditSl(p.stop_loss != null ? String(p.stop_loss) : '');
+    setEditTp(p.take_profit != null ? String(p.take_profit) : '');
+  }
+
+  async function savePositionEdit(p) {
+    const stopLoss = editSl.trim() === '' ? null : Number(editSl);
+    const takeProfit = editTp.trim() === '' ? null : Number(editTp);
+    if (stopLoss != null && (!Number.isFinite(stopLoss) || stopLoss <= 0)) {
+      Alert.alert('Invalid stop loss', 'Enter a price greater than zero, or leave it empty.');
+      return;
+    }
+    if (takeProfit != null && (!Number.isFinite(takeProfit) || takeProfit <= 0)) {
+      Alert.alert('Invalid take profit', 'Enter a price greater than zero, or leave it empty.');
+      return;
+    }
+    setSavingEdit(p.position_uid);
+    const res = await tradingService.updatePosition(p.position_uid, stopLoss, takeProfit);
+    setSavingEdit('');
+    if (res?.success) {
+      setEditingUid(null);
+      load();
+    } else {
+      Alert.alert('Update failed', res?.message || 'Could not update stop loss / take profit.');
     }
   }
 
@@ -235,12 +268,59 @@ export default function TradeScreen() {
               </Text>
             </View>
             <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Size: {p.size} · Entry: {p.entry_price} · Liq: {p.liquidation_price}</Text>
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Margin: {p.margin_minor} sat</Text>
-            <View style={styles.row}>
-              <TouchableOpacity onPress={() => closePos(p)} style={[styles.smallBtn, { backgroundColor: colors.danger }]}>
-                <Text style={styles.smallBtnText}>Close</Text>
-              </TouchableOpacity>
-            </View>
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+              Margin: {p.margin_currency === 'BTC' ? `${p.margin_minor} sat` : `$${(Number(p.margin_minor) / 100).toFixed(2)}`}
+              {'  ·  '}SL: {p.stop_loss ?? '—'}  ·  TP: {p.take_profit ?? '—'}
+            </Text>
+
+            {editingUid === p.position_uid ? (
+              <View style={{ gap: 6, marginTop: 4 }}>
+                <Text style={[styles.label, { color: colors.textSecondary, marginTop: 0 }]}>Stop loss</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border, marginTop: 0 }]}
+                  value={editSl}
+                  onChangeText={setEditSl}
+                  keyboardType="decimal-pad"
+                  placeholder="No stop loss"
+                  placeholderTextColor={colors.textMuted}
+                />
+                <Text style={[styles.label, { color: colors.textSecondary, marginTop: 4 }]}>Take profit</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border, marginTop: 0 }]}
+                  value={editTp}
+                  onChangeText={setEditTp}
+                  keyboardType="decimal-pad"
+                  placeholder="No take profit"
+                  placeholderTextColor={colors.textMuted}
+                />
+                <View style={styles.row}>
+                  <TouchableOpacity
+                    onPress={() => savePositionEdit(p)}
+                    disabled={savingEdit === p.position_uid}
+                    style={[styles.smallBtn, { backgroundColor: colors.primary }]}
+                  >
+                    <Text style={styles.smallBtnText}>
+                      {savingEdit === p.position_uid ? 'Saving…' : 'Save changes'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setEditingUid(null)}
+                    style={[styles.smallBtn, { backgroundColor: colors.cardSecondary }]}
+                  >
+                    <Text style={[styles.smallBtnText, { color: colors.text }]}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.row}>
+                <TouchableOpacity onPress={() => startEditPosition(p)} style={[styles.smallBtn, { backgroundColor: colors.primary }]}>
+                  <Text style={styles.smallBtnText}>Edit SL / TP</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => closePos(p)} style={[styles.smallBtn, { backgroundColor: colors.danger }]}>
+                  <Text style={styles.smallBtnText}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         ))}
       </ScrollView>

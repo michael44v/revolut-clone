@@ -40,10 +40,10 @@ export const tradingService = {
   },
 
   async updatePosition(positionUid, stopLoss, takeProfit) {
-    const body = { positionUid };
-    if (stopLoss != null) body.stopLoss = stopLoss;
-    if (takeProfit != null) body.takeProfit = takeProfit;
-    return await apiRequest('/trading/position/update', { method: 'POST', body });
+    return await apiRequest('/trading/position/update', {
+      method: 'POST',
+      body: { positionUid, stopLoss: stopLoss ?? null, takeProfit: takeProfit ?? null },
+    });
   },
 
   async getHistory(filters = {}) {
