@@ -173,6 +173,63 @@ try {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
 
+    if (isset($_GET['inspect'])) {
+        $existingTables = [];
+        $tableResult = $conn->query('SHOW TABLES');
+        while ($row = $tableResult->fetch_array()) {
+            $existingTables[] = $row[0];
+        }
+        $tableResult->free();
+
+        $columns = [];
+        $columnResult = $conn->query(
+            "SELECT TABLE_NAME, COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('users', 'markets')"
+        );
+        while ($row = $columnResult->fetch_assoc()) {
+            $columns[$row['TABLE_NAME']][] = $row['COLUMN_NAME'];
+        }
+        $columnResult->free();
+
+        $wantedColumns = [
+            'users' => [
+                'transaction_pin_hash', 'kyc_document_url', 'kyc_document_type',
+                'kyc_document_front_url', 'kyc_document_back_url', 'kyc_selfie_url',
+                'is_admin', 'last_auth_at', 'status', 'suspended_reason', 'suspended_at',
+            ],
+            'markets' => ['last_price', 'last_price_updated_at'],
+        ];
+
+        $missingColumns = [];
+        foreach ($wantedColumns as $table => $wanted) {
+            $present = $columns[$table] ?? [];
+            foreach ($wanted as $column) {
+                if (!in_array($column, $present, true)) {
+                    $missingColumns[$table][] = $column;
+                }
+            }
+        }
+
+        $wantedTables = [
+            'crypto_holdings', 'device_tokens', 'user_2fa', 'user_pins', 'markets',
+            'trading_orders', 'positions', 'trades', 'trading_fees', 'statements',
+            'hotel_bookings', 'esims', 'lounge_passes', 'insurance_policies',
+            'travel_spend', 'rewards', 'cashback_transactions', 'reward_redemptions',
+            'support_chats', 'support_messages', 'app_config',
+        ];
+        $missingTables = array_values(array_diff($wantedTables, $existingTables));
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Schema inspection',
+            'data' => [
+                'missing_tables' => $missingTables,
+                'missing_columns' => $missingColumns,
+            ],
+        ], JSON_PRETTY_PRINT);
+        exit;
+    }
+
     $applied = [];
     $result = $conn->query('SELECT `migration` FROM `schema_migrations`');
     while ($row = $result->fetch_assoc()) {
