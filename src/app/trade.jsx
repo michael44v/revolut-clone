@@ -35,6 +35,7 @@ export default function TradeScreen() {
   const [editTp, setEditTp] = useState('');
   const [savingEdit, setSavingEdit] = useState('');
   const [usdBalance, setUsdBalance] = useState(0);
+  const [totalBalance, setTotalBalance] = useState(0);
 
   async function load() {
     const [m, p, w] = await Promise.all([
@@ -48,8 +49,10 @@ export default function TradeScreen() {
     }
     if (p.success) setPositions(p.data.positions || []);
     if (w.success) {
-      const usd = (w.data.wallets || []).find((wallet) => wallet.currency === 'USD');
+      const wallets = w.data.wallets || [];
+      const usd = wallets.find((wallet) => wallet.currency === 'USD');
       setUsdBalance(Number(usd?.balance || 0));
+      setTotalBalance(wallets.reduce((sum, wallet) => sum + Number(wallet.balance || 0), 0));
     }
     setLoading(false);
   }
@@ -103,10 +106,10 @@ export default function TradeScreen() {
       Alert.alert('Invalid quantity');
       return;
     }
-    if (requiredMargin > usdBalance + 0.005) {
+    if (requiredMargin > totalBalance + 0.005) {
       Alert.alert(
         'Not enough margin',
-        `This order needs about $${requiredMargin.toFixed(2)} margin but only $${usdBalance.toFixed(2)} is available. Lower the quantity or leverage.`
+        `This order needs about $${requiredMargin.toFixed(2)} margin but only $${totalBalance.toFixed(2)} is available. Lower the quantity or leverage.`
       );
       return;
     }
@@ -268,8 +271,11 @@ export default function TradeScreen() {
             <Text style={[styles.label, { color: colors.textSecondary }]}>Quantity</Text>
             <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} value={quantity} onChangeText={setQuantity} keyboardType="numeric" placeholder="0.00" placeholderTextColor={colors.textMuted} />
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Margin available: ${usdBalance.toFixed(2)}
+              USD margin: ${usdBalance.toFixed(2)} · all wallets: ${totalBalance.toFixed(2)}
               {requiredMargin > 0 ? ` · this order needs $${requiredMargin.toFixed(2)}` : ''}
+              {requiredMargin > usdBalance + 0.005 && requiredMargin <= totalBalance + 0.005
+                ? ' · we will convert from your other wallets'
+                : ''}
             </Text>
 
             <Text style={[styles.label, { color: colors.textSecondary }]}>Stop Loss (optional)</Text>
