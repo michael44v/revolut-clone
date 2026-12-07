@@ -74,10 +74,18 @@ function investment_snapshot(int $userId): array {
     $realizedMinor = (int) ($stmt->get_result()->fetch_assoc()['realized'] ?? 0);
     $stmt->close();
 
+    // Money already taken back out is part of the return, not a loss: P&L is
+    // (equity + withdrawn) - deposited, and ROI is measured against deposits.
+    $stmt = $conn->prepare("SELECT COALESCE(SUM(amount_minor), 0) AS withdrawn FROM transactions WHERE user_id = ? AND category = 'Investing' AND type = 'credit' AND reference LIKE 'INV-WDR%'");
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+    $withdrawnMinor = (int) ($stmt->get_result()->fetch_assoc()['withdrawn'] ?? 0);
+    $stmt->close();
+
     $balanceMinor = $account['balanceMinor'];
     $netDepositedMinor = $account['netDepositedMinor'];
     $equityMinor = $balanceMinor + $unrealizedMinor;
-    $totalPnlMinor = $equityMinor - $netDepositedMinor;
+    $totalPnlMinor = ($equityMinor + $withdrawnMinor) - $netDepositedMinor;
     $roiPercent = $netDepositedMinor > 0
         ? round(($totalPnlMinor / $netDepositedMinor) * 100, 2)
         : 0.0;
@@ -94,6 +102,8 @@ function investment_snapshot(int $userId): array {
         'realizedPnl' => minor_to_amount($realizedMinor),
         'totalPnlMinor' => $totalPnlMinor,
         'totalPnl' => minor_to_amount($totalPnlMinor),
+        'totalWithdrawnMinor' => $withdrawnMinor,
+        'totalWithdrawn' => minor_to_amount($withdrawnMinor),
         'equityMinor' => $equityMinor,
         'equity' => minor_to_amount($equityMinor),
         'roiPercent' => $roiPercent,
