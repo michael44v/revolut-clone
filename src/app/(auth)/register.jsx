@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,19 +9,42 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Modal,
+  FlatList,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, User, Mail, Lock, ShieldCheck, AlertCircle } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  User,
+  Mail,
+  Lock,
+  ShieldCheck,
+  AlertCircle,
+  ChevronDown,
+  Smartphone,
+  Check,
+} from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import TermsCheckbox from '../../components/TermsCheckbox';
+import { COUNTRIES, DEFAULT_COUNTRY } from '../../utils/countries';
 
 export default function RegisterScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
 
+  // 'phone' | 'email'
+  const [mode, setMode] = useState('phone');
+  // phone mode only: 'identifier' (phone field) -> 'details'
+  const [step, setStep] = useState('identifier');
+
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+  const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,9 +53,57 @@ export default function RegisterScreen() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
 
+  const phoneDigits = phone.replace(/\D/g, '').replace(/^0+/, '');
+  const fullPhone = `${country.dial}${phoneDigits}`;
+  const phoneValid = phoneDigits.length >= 7;
+  const identifier = mode === 'phone' ? fullPhone : email.trim();
+
+  const showDetails = mode === 'email' || step === 'details';
+  const primaryDisabled = mode === 'phone' && step === 'identifier' && !phoneValid;
+  const fieldBg = colors.cardSecondary || colors.card;
+
+  const subtitle =
+    mode === 'email'
+      ? 'Enter your details to open your account'
+      : step === 'details'
+        ? 'Tell us a bit about you to finish up'
+        : 'Enter your phone number to get started';
+
+  const countryList = useMemo(() => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return COUNTRIES;
+    return COUNTRIES.filter((c) => `${c.name} ${c.dial} ${c.code}`.toLowerCase().includes(q));
+  }, [countrySearch]);
+
+  const switchMode = (next) => {
+    setMode(next);
+    setStep('identifier');
+    setError('');
+    setTermsError(false);
+  };
+
+  const handleBack = () => {
+    if (mode === 'phone' && step === 'details') {
+      setStep('identifier');
+      setError('');
+      return;
+    }
+    if (mode === 'email') {
+      switchMode('phone');
+      return;
+    }
+    router.back();
+  };
+
   const handleToggleTerms = () => {
     setAcceptedTerms((prev) => !prev);
     setTermsError(false);
+  };
+
+  const handlePhoneContinue = () => {
+    if (!phoneValid) return;
+    setError('');
+    setStep('details');
   };
 
   const handleRegister = async () => {
@@ -40,7 +111,7 @@ export default function RegisterScreen() {
       setTermsError(true);
       return;
     }
-    if (!name || !email || !password) {
+    if (!name.trim() || !password || (mode === 'email' && !email.trim())) {
       setError('Please fill in all fields');
       return;
     }
@@ -50,14 +121,51 @@ export default function RegisterScreen() {
     }
     setError('');
     setLoading(true);
-    const res = await register(name, email, password);
-    setLoading(false);
-    if (res.success) {
-      router.replace('/(tabs)');
-    } else {
-      setError(res.message);
+    try {
+      const res = await register(name.trim(), identifier, password);
+      if (res.success) {
+        router.replace('/(tabs)');
+      } else {
+        setError(res.message || 'Unable to create your account. Please try again.');
+      }
+    } catch (_e) {
+      setError('Unable to create your account. Please check your connection and try again.');
+    } finally {
+      setLoading(false);
     }
   };
+
+  const handleGoogle = async () => {
+    if (typeof loginWithGoogle !== 'function') {
+      Alert.alert('Google sign-up', 'Google sign-up is not set up yet.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const res = await loginWithGoogle();
+      if (res?.success) {
+        router.replace('/(tabs)');
+      } else if (res?.message) {
+        setError(res.message);
+      }
+    } catch (_e) {
+      setError('Google sign-up failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const pillBtn = (children, onPress) => (
+    <TouchableOpacity
+      style={[styles.altBtn, { backgroundColor: colors.card }]}
+      onPress={onPress}
+      disabled={loading}
+      activeOpacity={0.85}
+    >
+      {children}
+    </TouchableOpacity>
+  );
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -68,18 +176,18 @@ export default function RegisterScreen() {
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           <View style={styles.header}>
             <TouchableOpacity
-              onPress={() => router.back()}
-              style={[styles.backButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+              onPress={handleBack}
+              style={[styles.backButton, { backgroundColor: colors.card }]}
+              activeOpacity={0.8}
             >
-              <ArrowLeft size={20} color={colors.text} />
+              <ArrowLeft size={22} color={colors.text} />
             </TouchableOpacity>
             <Text style={[styles.title, { color: colors.text }]}>Open your account</Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Join over 100,000+ simulation users managing simulated global wallets.
-            </Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
           </View>
 
           {error ? (
@@ -90,92 +198,175 @@ export default function RegisterScreen() {
           ) : null}
 
           <View style={styles.form}>
-            <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Full Legal Name</Text>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <User size={18} color={colors.textSecondary} style={{ marginRight: 10 }} />
+            {/* Phone mode: phone row */}
+            {mode === 'phone' && step === 'identifier' ? (
+              <View style={styles.phoneRow}>
+                <TouchableOpacity
+                  style={[styles.countryBtn, { backgroundColor: fieldBg }]}
+                  onPress={() => {
+                    setCountrySearch('');
+                    setPickerOpen(true);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.flag}>{country.flag}</Text>
+                  <Text style={[styles.dial, { color: colors.text }]}>{country.dial}</Text>
+                  <ChevronDown size={16} color={colors.textSecondary} />
+                </TouchableOpacity>
                 <TextInput
-                  style={[styles.input, { color: colors.text }]}
-                  placeholder="Alex Rivera"
+                  style={[styles.phoneInput, { backgroundColor: fieldBg, color: colors.text }]}
+                  placeholder="Enter your phone"
                   placeholderTextColor={colors.textMuted}
-                  value={name}
-                  onChangeText={setName}
-                  autoCapitalize="words"
+                  keyboardType="phone-pad"
+                  value={phone}
+                  onChangeText={setPhone}
+                  autoFocus
                 />
               </View>
-            </View>
+            ) : null}
 
-            <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Email Address</Text>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
+            {/* Phone mode, step 2: show the number being used */}
+            {mode === 'phone' && step === 'details' ? (
+              <TouchableOpacity
+                style={[styles.fieldWrap, { backgroundColor: fieldBg }]}
+                onPress={() => setStep('identifier')}
+                activeOpacity={0.8}
               >
-                <Mail size={18} color={colors.textSecondary} style={{ marginRight: 10 }} />
+                <Smartphone size={18} color={colors.textSecondary} style={styles.fieldIcon} />
+                <Text style={[styles.fieldText, { color: colors.text }]}>
+                  {country.flag} {country.dial} {phoneDigits}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {/* Email mode: email field */}
+            {mode === 'email' ? (
+              <View style={[styles.fieldWrap, { backgroundColor: fieldBg }]}>
+                <Mail size={18} color={colors.textSecondary} style={styles.fieldIcon} />
                 <TextInput
-                  style={[styles.input, { color: colors.text }]}
-                  placeholder="alex.rivera@example.com"
+                  style={[styles.fieldInput, { color: colors.text }]}
+                  placeholder="name@example.com"
                   placeholderTextColor={colors.textMuted}
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
                   keyboardType="email-address"
+                  autoFocus
                 />
               </View>
-            </View>
+            ) : null}
 
-            <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Password</Text>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Lock size={18} color={colors.textSecondary} style={{ marginRight: 10 }} />
-                <TextInput
-                  style={[styles.input, { color: colors.text }]}
-                  placeholder="At least 6 characters"
-                  placeholderTextColor={colors.textMuted}
-                  secureTextEntry
-                  value={password}
-                  onChangeText={setPassword}
+            {/* Name + password (after phone is entered, or in email mode) */}
+            {showDetails ? (
+              <>
+                <View style={[styles.fieldWrap, { backgroundColor: fieldBg }]}>
+                  <User size={18} color={colors.textSecondary} style={styles.fieldIcon} />
+                  <TextInput
+                    style={[styles.fieldInput, { color: colors.text }]}
+                    placeholder="Full legal name"
+                    placeholderTextColor={colors.textMuted}
+                    value={name}
+                    onChangeText={setName}
+                    autoCapitalize="words"
+                    autoFocus={mode === 'phone'}
+                  />
+                </View>
+
+                <View style={[styles.fieldWrap, { backgroundColor: fieldBg }]}>
+                  <Lock size={18} color={colors.textSecondary} style={styles.fieldIcon} />
+                  <TextInput
+                    style={[styles.fieldInput, { color: colors.text }]}
+                    placeholder="Password (at least 6 characters)"
+                    placeholderTextColor={colors.textMuted}
+                    secureTextEntry
+                    value={password}
+                    onChangeText={setPassword}
+                  />
+                </View>
+
+                <View style={styles.termsBox}>
+                  <ShieldCheck size={16} color={colors.success} />
+                  <Text style={[styles.termsText, { color: colors.textSecondary }]}>
+                    This is a realistic fintech simulation. No real funds or sensitive information are
+                    required.
+                  </Text>
+                </View>
+
+                <TermsCheckbox
+                  checked={acceptedTerms}
+                  onToggle={handleToggleTerms}
+                  error={termsError}
                 />
-              </View>
-            </View>
+              </>
+            ) : null}
 
-            <View style={styles.termsBox}>
-              <ShieldCheck size={16} color={colors.success} />
-              <Text style={[styles.termsText, { color: colors.textSecondary }]}>
-                This is a realistic fintech simulation. No real funds or sensitive information are required.
-              </Text>
-            </View>
-
-            <TermsCheckbox
-              checked={acceptedTerms}
-              onToggle={handleToggleTerms}
-              error={termsError}
-            />
-
+            {/* Primary action */}
             <TouchableOpacity
-              style={[styles.submitButton, { backgroundColor: colors.primary }]}
-              onPress={handleRegister}
-              disabled={loading}
+              style={[
+                styles.primaryBtn,
+                {
+                  backgroundColor: primaryDisabled ? colors.card : colors.primary,
+                  opacity: primaryDisabled ? 0.7 : 1,
+                },
+              ]}
+              onPress={mode === 'phone' && step === 'identifier' ? handlePhoneContinue : handleRegister}
+              disabled={loading || primaryDisabled}
               activeOpacity={0.85}
             >
               {loading ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.submitButtonText}>Create Account</Text>
+                <Text
+                  style={[
+                    styles.primaryText,
+                    { color: primaryDisabled ? colors.textSecondary : '#FFFFFF' },
+                  ]}
+                >
+                  {showDetails ? 'Create Account' : 'Continue'}
+                </Text>
               )}
             </TouchableOpacity>
+
+            {/* Alternatives (hidden on the details step of phone mode) */}
+            {mode === 'email' || step === 'identifier' ? (
+              <>
+                <View style={styles.orRow}>
+                  <View style={[styles.orLine, { backgroundColor: colors.border }]} />
+                  <Text style={[styles.orText, { color: colors.textSecondary }]}>or</Text>
+                  <View style={[styles.orLine, { backgroundColor: colors.border }]} />
+                </View>
+
+                {mode === 'phone'
+                  ? pillBtn(
+                      <>
+                        <Mail size={20} color={colors.text} />
+                        <Text style={[styles.altText, { color: colors.text }]}>
+                          Continue with email
+                        </Text>
+                      </>,
+                      () => switchMode('email')
+                    )
+                  : pillBtn(
+                      <>
+                        <Smartphone size={20} color={colors.text} />
+                        <Text style={[styles.altText, { color: colors.text }]}>
+                          Continue with phone
+                        </Text>
+                      </>,
+                      () => switchMode('phone')
+                    )}
+
+                {pillBtn(
+                  <>
+                    <Text style={styles.googleG}>G</Text>
+                    <Text style={[styles.altText, { color: colors.text }]}>
+                      Continue with Google
+                    </Text>
+                  </>,
+                  handleGoogle
+                )}
+              </>
+            ) : null}
           </View>
 
           <View style={styles.footer}>
@@ -188,118 +379,175 @@ export default function RegisterScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Country picker */}
+      <Modal visible={pickerOpen} transparent animationType="fade">
+        <TouchableOpacity
+          style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}
+          activeOpacity={1}
+          onPress={() => setPickerOpen(false)}
+        >
+          <View style={[styles.sheet, { backgroundColor: colors.card }]}>
+            <Text style={[styles.sheetTitle, { color: colors.text }]}>Select country</Text>
+            <TextInput
+              style={[styles.searchInput, { backgroundColor: fieldBg, color: colors.text }]}
+              placeholder="Search country or code"
+              placeholderTextColor={colors.textMuted}
+              value={countrySearch}
+              onChangeText={setCountrySearch}
+              autoCorrect={false}
+            />
+            <FlatList
+              data={countryList}
+              keyExtractor={(item) => item.code}
+              initialNumToRender={20}
+              style={{ maxHeight: 400 }}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => {
+                const selected = item.code === country.code;
+                return (
+                  <TouchableOpacity
+                    style={styles.countryRow}
+                    onPress={() => {
+                      setCountry(item);
+                      setPickerOpen(false);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.flag}>{item.flag}</Text>
+                    <Text style={[styles.countryName, { color: colors.text }]}>{item.name}</Text>
+                    <Text style={[styles.countryDial, { color: colors.textSecondary }]}>
+                      {item.dial}
+                    </Text>
+                    {selected ? <Check size={16} color={colors.primary} /> : null}
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   scrollContent: {
     paddingHorizontal: 24,
     paddingBottom: 32,
     flexGrow: 1,
-    justifyContent: 'space-between',
   },
-  header: {
-    paddingTop: 12,
-    marginBottom: 20,
-  },
+  header: { paddingTop: 12, marginBottom: 28 },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    marginBottom: 20,
+    marginBottom: 28,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
+  title: { fontSize: 30, fontWeight: '800', letterSpacing: -0.8, marginBottom: 8 },
+  subtitle: { fontSize: 14, lineHeight: 21 },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     marginBottom: 16,
   },
-  errorText: {
-    fontSize: 13,
-    fontWeight: '500',
-    flex: 1,
-  },
-  form: {
-    gap: 16,
-  },
-  inputGroup: {
-    gap: 6,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  inputWrapper: {
+  errorText: { fontSize: 13, fontWeight: '500', flex: 1 },
+  form: { gap: 14 },
+
+  phoneRow: { flexDirection: 'row', gap: 10 },
+  countryBtn: {
+    height: 54,
+    borderRadius: 27,
+    paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    height: 52,
+    gap: 8,
   },
-  input: {
+  flag: { fontSize: 20 },
+  dial: { fontSize: 15, fontWeight: '500' },
+  phoneInput: {
     flex: 1,
+    height: 54,
+    borderRadius: 27,
+    paddingHorizontal: 22,
     fontSize: 15,
-    height: '100%',
   },
+
+  fieldWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 54,
+    borderRadius: 27,
+    paddingHorizontal: 20,
+  },
+  fieldIcon: { marginRight: 12 },
+  fieldInput: { flex: 1, fontSize: 15, height: '100%' },
+  fieldText: { flex: 1, fontSize: 15 },
+
   termsBox: {
     flexDirection: 'row',
     gap: 10,
     alignItems: 'flex-start',
     paddingVertical: 4,
   },
-  termsText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  submitButton: {
-    height: 52,
-    borderRadius: 14,
+  termsText: { flex: 1, fontSize: 12, lineHeight: 17 },
+
+  primaryBtn: {
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
-    shadowColor: '#635BFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
+    marginTop: 4,
   },
-  submitButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
+  primaryText: { fontSize: 16, fontWeight: '600' },
+
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginVertical: 6 },
+  orLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  orText: { fontSize: 15 },
+
+  altBtn: {
+    height: 54,
+    borderRadius: 27,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
   },
+  altText: { fontSize: 15, fontWeight: '500' },
+  googleG: { fontSize: 19, fontWeight: '800', color: '#4285F4' },
+
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 16,
+    paddingVertical: 24,
+    marginTop: 'auto',
   },
-  footerText: {
+  footerText: { fontSize: 14 },
+  footerLink: { fontSize: 14, fontWeight: '600' },
+
+  overlay: { flex: 1, justifyContent: 'flex-end', padding: 16 },
+  sheet: { borderRadius: 24, padding: 18, gap: 8 },
+  sheetTitle: { fontSize: 17, fontWeight: '700', marginBottom: 6 },
+  searchInput: {
+    height: 44,
+    borderRadius: 22,
+    paddingHorizontal: 16,
     fontSize: 14,
+    marginBottom: 4,
   },
-  footerLink: {
-    fontSize: 14,
-    fontWeight: '600',
+  countryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
   },
+  countryName: { flex: 1, fontSize: 15, fontWeight: '500' },
+  countryDial: { fontSize: 15, fontWeight: '500' },
 });

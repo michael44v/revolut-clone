@@ -8,38 +8,35 @@ import {
   Modal,
   TextInput,
   ActivityIndicator,
+  Alert,
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   TrendingUp,
-  ArrowDownLeft,
-  ArrowUpRight,
-  Globe,
+  Plus,
+  ArrowDown,
+  ArrowUp,
   Coins,
+  BarChart3,
+  Wallet,
+  Globe,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { walletService } from '../../services/walletService';
 import { cryptoService } from '../../services/cryptoService';
 import { investService } from '../../services/investService';
 import TopBar from '../../components/TopBar';
-import FeatureGrid from '../../components/FeatureGrid';
 
 const FEATURES = [
   { id: 'trade', label: 'Trade', icon: TrendingUp },
-  { id: 'deposit', label: 'Add money', icon: ArrowDownLeft },
-  { id: 'withdraw', label: 'Withdraw', icon: ArrowUpRight },
+  { id: 'deposit', label: 'Add money', icon: Plus },
+  { id: 'withdraw', label: 'Withdraw', icon: ArrowUp },
   { id: 'buy', label: 'Buy crypto', icon: Coins },
 ];
 
-const CRYPTO_ASSETS = [
-  { asset: 'BTC', name: 'Bitcoin' },
-  { asset: 'ETH', name: 'Ethereum' },
-  { asset: 'SOL', name: 'Solana' },
-  { asset: 'XRP', name: 'XRP' },
-  { asset: 'ADA', name: 'Cardano' },
-];
+const CRYPTO_ASSETS = ['BTC', 'ETH', 'SOL', 'XRP', 'ADA'];
 
 const MARKET_TABS = [
   { id: 'currencies', label: 'Currencies' },
@@ -47,16 +44,29 @@ const MARKET_TABS = [
   { id: 'stocks', label: 'Stocks' },
 ];
 
-function money(value) {
-  const number = Number(value) || 0;
-  return number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+const fmt = (n) =>
+  Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function priceLabel(value) {
+const priceLabel = (value) => {
   const number = Number(value) || 0;
   if (number >= 1000) return number.toLocaleString(undefined, { maximumFractionDigits: 2 });
   if (number >= 1) return number.toFixed(2);
   return number.toFixed(4);
+};
+
+function SummaryRow({ icon: Icon, title, value, sub, tone, colors }) {
+  return (
+    <View style={styles.summaryRow}>
+      <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
+        <Icon size={18} color={colors.text} />
+      </View>
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, { color: colors.text }]}>{title}</Text>
+        {sub ? <Text style={[styles.rowSub, { color: colors.textSecondary }]}>{sub}</Text> : null}
+      </View>
+      {value ? <Text style={[styles.rowValue, { color: tone || colors.text }]}>{value}</Text> : null}
+    </View>
+  );
 }
 
 export default function InvestScreen() {
@@ -65,18 +75,18 @@ export default function InvestScreen() {
 
   const [account, setAccount] = useState(null);
   const [wallets, setWallets] = useState([]);
+  const [totalUsd, setTotalUsd] = useState(0);
   const [holdings, setHoldings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
 
-  const [sheet, setSheet] = useState(null); // 'deposit' | 'withdraw' | 'buy'
+  const [sheetMode, setSheetMode] = useState(null); // 'deposit' | 'withdraw' | 'buy'
   const [sheetCurrency, setSheetCurrency] = useState('USD');
   const [cryptoAsset, setCryptoAsset] = useState('BTC');
   const [amount, setAmount] = useState('');
   const [pin, setPin] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState(null);
 
   const [marketVisible, setMarketVisible] = useState(false);
   const [marketTab, setMarketTab] = useState('currencies');
@@ -93,6 +103,7 @@ export default function InvestScreen() {
     if (accountRes?.data?.account) setAccount(accountRes.data.account);
     if (walletRes.success) {
       setWallets(Array.isArray(walletRes.data?.wallets) ? walletRes.data.wallets : []);
+      setTotalUsd(Number(walletRes.data?.totalUsdEquivalent) || 0);
     }
     if (cryptoRes.success) {
       setHoldings(Array.isArray(cryptoRes.data?.holdings) ? cryptoRes.data.holdings : []);
@@ -119,7 +130,7 @@ export default function InvestScreen() {
       if (isMounted) await load();
     })();
 
-    // Live P&L and ROI while the page is open.
+    // Live profit/loss and ROI while the page is open.
     const interval = setInterval(() => {
       if (isMounted) load();
     }, 8000);
@@ -157,10 +168,9 @@ export default function InvestScreen() {
   );
 
   const openSheet = (mode) => {
-    setSheet(mode);
+    setSheetMode(mode);
     setAmount('');
     setPin('');
-    setFeedback(null);
     setSheetCurrency(wallets[0]?.currency || 'USD');
   };
 
@@ -175,23 +185,20 @@ export default function InvestScreen() {
   const submitSheet = async () => {
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
-      setFeedback({ tone: 'error', message: 'Enter an amount greater than zero.' });
+      Alert.alert('Enter an amount', 'Please enter an amount greater than zero.');
       return;
     }
-
-    if (sheet === 'withdraw' && !pin.trim()) {
-      setFeedback({ tone: 'error', message: 'Enter your transaction PIN to withdraw.' });
+    if (sheetMode === 'withdraw' && !pin.trim()) {
+      Alert.alert('PIN required', 'Enter your transaction PIN to withdraw.');
       return;
     }
 
     setSubmitting(true);
-    setFeedback(null);
-
     let res;
     try {
-      if (sheet === 'deposit') {
+      if (sheetMode === 'deposit') {
         res = await investService.deposit({ currency: sheetCurrency, amount: value });
-      } else if (sheet === 'withdraw') {
+      } else if (sheetMode === 'withdraw') {
         res = await investService.withdraw({
           currency: sheetCurrency,
           amount: value,
@@ -207,15 +214,20 @@ export default function InvestScreen() {
     } catch (_e) {
       res = { success: false, message: 'Something went wrong. Please try again.' };
     }
-
     setSubmitting(false);
 
     if (res?.success) {
+      setSheetMode(null);
       await load();
-      setSheet(null);
-      setFeedback(null);
     } else {
-      setFeedback({ tone: 'error', message: res?.message || 'Please try again.' });
+      Alert.alert(
+        sheetMode === 'deposit'
+          ? 'Deposit failed'
+          : sheetMode === 'withdraw'
+            ? 'Withdrawal failed'
+            : 'Purchase failed',
+        res?.message || 'Please try again.'
+      );
     }
   };
 
@@ -228,9 +240,10 @@ export default function InvestScreen() {
     : holdings;
 
   const activeWallet = wallets.find((w) => w.currency === sheetCurrency) || wallets[0] || null;
+
   const roi = Number(account?.roiPercent) || 0;
   const totalPnl = Number(account?.totalPnl) || 0;
-  const positive = roi >= 0;
+  const up = roi >= 0;
 
   const marketRows =
     marketTab === 'currencies'
@@ -278,187 +291,168 @@ export default function InvestScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        <View style={[styles.balanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.balanceTop}>
-            <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>Investing account</Text>
-            <View
-              style={[
-                styles.roiPill,
-                { backgroundColor: positive ? colors.successLight : colors.dangerLight },
-              ]}
-            >
-              <TrendingUp
-                size={12}
-                color={positive ? colors.success : colors.danger}
-                style={positive ? undefined : { transform: [{ scaleY: -1 }] }}
-              />
-              <Text
-                style={[styles.roiText, { color: positive ? colors.success : colors.danger }]}
-              >
-                {positive ? '+' : ''}
-                {roi.toFixed(2)}% ROI
-              </Text>
-            </View>
-          </View>
-
-          <Text style={[styles.balanceValue, { color: colors.text }]}>${money(account?.equity)}</Text>
-
-          <View style={styles.balanceMeta}>
-            <View style={styles.metaItem}>
-              <Text style={[styles.metaLabel, { color: colors.textSecondary }]}>Total P&L</Text>
-              <Text
-                style={[styles.metaValue, { color: positive ? colors.success : colors.danger }]}
-              >
-                {totalPnl >= 0 ? '+' : '-'}${money(Math.abs(totalPnl))}
-              </Text>
-            </View>
-            <View style={styles.metaItem}>
-              <Text style={[styles.metaLabel, { color: colors.textSecondary }]}>Net invested</Text>
-              <Text style={[styles.metaValue, { color: colors.text }]}>
-                ${money(account?.netDeposited)}
-              </Text>
-            </View>
-            <View style={styles.metaItem}>
-              <Text style={[styles.metaLabel, { color: colors.textSecondary }]}>Cash available</Text>
-              <Text style={[styles.metaValue, { color: colors.text }]}>
-                ${money(account?.balance)}
-              </Text>
-            </View>
-          </View>
-
-          <Text style={[styles.balanceFootnote, { color: colors.textSecondary }]}>
-            Unrealized ${money(account?.unrealizedPnl)} · Realized ${money(account?.realizedPnl)} ·{' '}
-            {account?.openPositions || 0} open position{(account?.openPositions || 0) === 1 ? '' : 's'}
+        {/* Hero: the separate investing account */}
+        <View style={styles.hero}>
+          <Text style={[styles.heroEyebrow, { color: colors.textSecondary }]}>
+            Investing account · capital at risk
+          </Text>
+          <Text style={[styles.heroValue, { color: colors.text }]}>US${fmt(account?.equity)}</Text>
+          <Text style={[styles.heroChange, { color: up ? colors.success : colors.danger }]}>
+            {up ? '+' : '-'}US${fmt(Math.abs(totalPnl))} · {up ? '+' : ''}
+            {roi.toFixed(2)}% ROI
+          </Text>
+          <Text style={[styles.heroFootnote, { color: colors.textSecondary }]}>
+            Unrealized US${fmt(account?.unrealizedPnl)} · Realized US${fmt(account?.realizedPnl)} ·{' '}
+            {account?.openPositions || 0} open
           </Text>
         </View>
 
-        <FeatureGrid items={FEATURES} onPress={handleFeature} columns={4} />
+        {/* Quick actions */}
+        <View style={styles.actionsRow}>
+          {FEATURES.map((f) => {
+            const Icon = f.icon;
+            return (
+              <TouchableOpacity
+                key={f.id}
+                style={styles.actionItem}
+                onPress={() => handleFeature(f.id)}
+                activeOpacity={0.75}
+              >
+                <View style={[styles.actionCircle, { backgroundColor: colors.primaryLight }]}>
+                  <Icon size={20} color={colors.text} />
+                </View>
+                <Text style={[styles.actionLabel, { color: colors.text }]} numberOfLines={1}>
+                  {f.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-        <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Move money in from any currency account, trade from it, and withdraw your profits back to
-          your main account whenever you like.
-        </Text>
+        {/* Investing summary */}
+        <View style={[styles.card, { backgroundColor: colors.card }]}>
+          <SummaryRow
+            colors={colors}
+            icon={BarChart3}
+            title="Net invested"
+            sub="Money moved in from your accounts"
+            value={`US$${fmt(account?.netDeposited)}`}
+          />
+          <SummaryRow
+            colors={colors}
+            icon={TrendingUp}
+            title="Total profit / loss"
+            value={`${totalPnl >= 0 ? '+' : '-'}US$${fmt(Math.abs(totalPnl))}`}
+            tone={up ? colors.success : colors.danger}
+          />
+          <SummaryRow
+            colors={colors}
+            icon={Wallet}
+            title="Cash available to trade"
+            value={`US$${fmt(account?.balance)}`}
+          />
+          <SummaryRow
+            colors={colors}
+            icon={Coins}
+            title="Brokerage (crypto)"
+            sub={`Wallet cash US$${fmt(totalUsd)}`}
+            value={`US$${fmt(cryptoUsdTotal)}`}
+          />
+        </View>
 
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Currency accounts</Text>
-          {loading ? (
-            <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start' }} />
-          ) : visibleWallets.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              No currency accounts found.
-            </Text>
-          ) : (
-            <View style={[styles.listCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              {visibleWallets.map((wallet, index) => (
-                <View
-                  key={wallet.id}
-                  style={[
-                    styles.row,
-                    index < visibleWallets.length - 1 && {
-                      borderBottomWidth: 1,
-                      borderBottomColor: colors.borderSubtle,
-                    },
-                  ]}
-                >
+        {/* Accounts */}
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Your accounts</Text>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : visibleWallets.length === 0 ? (
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>No currency accounts found.</Text>
+        ) : (
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
+            {visibleWallets.map((wallet) => (
+              <View key={wallet.id} style={styles.summaryRow}>
+                <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
                   <Text style={styles.flag}>{wallet.flag}</Text>
-                  <View style={styles.rowText}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>
-                      {wallet.currency} account
-                    </Text>
-                    <Text style={[styles.rowSub, { color: colors.textSecondary }]}>{wallet.name}</Text>
-                  </View>
-                  <Text style={[styles.rowValue, { color: colors.text }]}>
-                    {wallet.symbol}
-                    {money(wallet.balance)}
-                  </Text>
                 </View>
-              ))}
-            </View>
-          )}
-        </View>
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowTitle, { color: colors.text }]}>{wallet.currency} account</Text>
+                  <Text style={[styles.rowSub, { color: colors.textSecondary }]}>{wallet.name}</Text>
+                </View>
+                <Text style={[styles.rowValue, { color: colors.text }]}>
+                  {wallet.symbol}
+                  {fmt(wallet.balance)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
 
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Crypto balances</Text>
-          {loading ? (
-            <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start' }} />
-          ) : visibleHoldings.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              No crypto holdings yet. Use Buy crypto above to add some from any account.
-            </Text>
-          ) : (
-            <View style={[styles.listCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              {visibleHoldings.map((holding, index) => (
-                <View
-                  key={holding.asset}
-                  style={[
-                    styles.row,
-                    index < visibleHoldings.length - 1 && {
-                      borderBottomWidth: 1,
-                      borderBottomColor: colors.borderSubtle,
-                    },
-                  ]}
-                >
-                  <View style={[styles.assetBadge, { backgroundColor: colors.primaryLight }]}>
-                    <Text style={[styles.assetBadgeText, { color: colors.primary }]}>
-                      {holding.asset}
-                    </Text>
-                  </View>
-                  <View style={styles.rowText}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>
-                      {holding.name || holding.asset}
-                    </Text>
-                    <Text style={[styles.rowSub, { color: colors.textSecondary }]}>
-                      {Number(holding.amount).toFixed(8)} {holding.asset}
-                    </Text>
-                  </View>
-                  <Text style={[styles.rowValue, { color: colors.text }]}>
-                    ${money(holding.usdValue)}
+        {/* Crypto */}
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Crypto balances</Text>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : visibleHoldings.length === 0 ? (
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>
+            No crypto holdings yet. Tap Buy crypto to buy with any of your currency accounts.
+          </Text>
+        ) : (
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
+            {visibleHoldings.map((holding) => (
+              <View key={holding.asset} style={styles.summaryRow}>
+                <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
+                  <Text style={[styles.assetBadgeText, { color: colors.primary }]}>{holding.asset}</Text>
+                </View>
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowTitle, { color: colors.text }]}>
+                    {holding.name || holding.asset}
+                  </Text>
+                  <Text style={[styles.rowSub, { color: colors.textSecondary }]}>
+                    {Number(holding.amount).toFixed(8)} {holding.asset}
                   </Text>
                 </View>
-              ))}
-              <Text style={[styles.listFooter, { color: colors.textSecondary }]}>
-                Crypto total ≈ ${money(cryptoUsdTotal)}
-              </Text>
-            </View>
-          )}
-        </View>
+                <Text style={[styles.rowValue, { color: colors.text }]}>
+                  ${fmt(holding.usdValue)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
 
       {/* Deposit / withdraw / buy sheet */}
-      <Modal visible={!!sheet} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
+      <Modal visible={!!sheetMode} transparent animationType="fade" onRequestClose={() => setSheetMode(null)}>
         <TouchableOpacity
           style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}
           activeOpacity={1}
-          onPress={() => setSheet(null)}
+          onPress={() => setSheetMode(null)}
         >
-          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.sheet, { backgroundColor: colors.card }]}>
             <Text style={[styles.sheetTitle, { color: colors.text }]}>
-              {sheet === 'deposit'
+              {sheetMode === 'deposit'
                 ? 'Add money to investing'
-                : sheet === 'withdraw'
+                : sheetMode === 'withdraw'
                   ? 'Withdraw from investing'
                   : 'Buy crypto'}
             </Text>
             <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
-              {sheet === 'deposit'
+              {sheetMode === 'deposit'
                 ? 'Move funds from any currency account into your investing account.'
-                : sheet === 'withdraw'
+                : sheetMode === 'withdraw'
                   ? 'Send profits back to one of your currency accounts.'
                   : 'Buy crypto straight from any of your currency accounts.'}
             </Text>
 
-            {sheet === 'buy' ? (
+            {sheetMode === 'buy' ? (
               <View style={styles.currencyRow}>
-                {CRYPTO_ASSETS.map((item) => {
-                  const selected = item.asset === cryptoAsset;
+                {CRYPTO_ASSETS.map((asset) => {
+                  const selected = asset === cryptoAsset;
                   return (
                     <TouchableOpacity
-                      key={item.asset}
+                      key={asset}
                       style={[
                         styles.currencyChip,
                         { backgroundColor: selected ? colors.primary : colors.chip },
                       ]}
-                      onPress={() => setCryptoAsset(item.asset)}
+                      onPress={() => setCryptoAsset(asset)}
                       activeOpacity={0.8}
                     >
                       <Text
@@ -467,7 +461,7 @@ export default function InvestScreen() {
                           { color: selected ? '#FFFFFF' : colors.textSecondary },
                         ]}
                       >
-                        {item.asset}
+                        {asset}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -502,10 +496,7 @@ export default function InvestScreen() {
             </View>
 
             <TextInput
-              style={[
-                styles.input,
-                { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
-              ]}
+              style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text }]}
               placeholder={`Amount in ${sheetCurrency}`}
               placeholderTextColor={colors.textMuted}
               keyboardType="decimal-pad"
@@ -513,12 +504,9 @@ export default function InvestScreen() {
               onChangeText={setAmount}
             />
 
-            {sheet === 'withdraw' ? (
+            {sheetMode === 'withdraw' ? (
               <TextInput
-                style={[
-                  styles.input,
-                  { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
-                ]}
+                style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text }]}
                 placeholder="Transaction PIN"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
@@ -530,21 +518,10 @@ export default function InvestScreen() {
             ) : null}
 
             <Text style={[styles.balanceHint, { color: colors.textSecondary }]}>
-              {sheet === 'withdraw'
-                ? `Investing cash available: $${money(account?.balance)}`
-                : `Available: ${activeWallet?.symbol || ''}${money(activeWallet?.balance)}`}
+              {sheetMode === 'withdraw'
+                ? `Investing cash available: US$${fmt(account?.balance)}`
+                : `Available: ${activeWallet?.symbol || ''}${fmt(activeWallet?.balance)}`}
             </Text>
-
-            {feedback ? (
-              <Text
-                style={[
-                  styles.feedback,
-                  { color: feedback.tone === 'error' ? colors.danger : colors.success },
-                ]}
-              >
-                {feedback.message}
-              </Text>
-            ) : null}
 
             <TouchableOpacity
               style={[styles.submitBtn, { backgroundColor: colors.primary }]}
@@ -556,9 +533,9 @@ export default function InvestScreen() {
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.submitText}>
-                  {sheet === 'deposit'
+                  {sheetMode === 'deposit'
                     ? 'Move to investing'
-                    : sheet === 'withdraw'
+                    : sheetMode === 'withdraw'
                       ? 'Withdraw to account'
                       : `Buy ${cryptoAsset}`}
                 </Text>
@@ -571,7 +548,7 @@ export default function InvestScreen() {
       {/* Live markets */}
       <Modal visible={marketVisible} transparent animationType="fade" onRequestClose={() => setMarketVisible(false)}>
         <View style={[styles.overlay, styles.overlayCenter, { backgroundColor: colors.modalOverlay }]}>
-          <View style={[styles.marketCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.detailCard, { backgroundColor: colors.card }]}>
             <View style={styles.marketHeader}>
               <Text style={[styles.sheetTitle, { color: colors.text }]}>Live markets</Text>
               {marketLoading ? <ActivityIndicator size="small" color={colors.primary} /> : null}
@@ -603,23 +580,14 @@ export default function InvestScreen() {
               })}
             </View>
 
-            <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ width: '100%', maxHeight: 340 }} showsVerticalScrollIndicator={false}>
               {marketRows.length === 0 ? (
                 <Text style={[styles.sheetSub, { color: colors.textSecondary, marginTop: 12 }]}>
                   Prices are unavailable right now.
                 </Text>
               ) : (
-                marketRows.map((row, index) => (
-                  <View
-                    key={row.key}
-                    style={[
-                      styles.row,
-                      index < marketRows.length - 1 && {
-                        borderBottomWidth: 1,
-                        borderBottomColor: colors.borderSubtle,
-                      },
-                    ]}
-                  >
+                marketRows.map((row) => (
+                  <View key={row.key} style={styles.summaryRow}>
                     <View style={styles.rowText}>
                       <Text style={[styles.rowTitle, { color: colors.text }]}>{row.title}</Text>
                       <Text style={[styles.rowSub, { color: colors.textSecondary }]}>
@@ -631,7 +599,7 @@ export default function InvestScreen() {
                       <Text
                         style={[
                           styles.rowSub,
-                          { color: row.isUp ? colors.success : colors.danger, fontWeight: '600' },
+                          { color: row.isUp ? colors.success : colors.danger, fontWeight: '700' },
                         ]}
                       >
                         {row.change}
@@ -643,11 +611,11 @@ export default function InvestScreen() {
             </ScrollView>
 
             <Text style={[styles.marketFootnote, { color: colors.textSecondary }]}>
-              Simulated live feed · refreshes every 5 seconds
+              Simulated live feed · 12 currencies, 5 cryptos, 15 stocks
             </Text>
 
             <TouchableOpacity
-              style={[styles.submitBtn, { backgroundColor: colors.cardSecondary }]}
+              style={[styles.submitBtn, { backgroundColor: colors.cardSecondary, marginTop: 12 }]}
               onPress={() => setMarketVisible(false)}
             >
               <Text style={[styles.submitText, { color: colors.text }]}>Close</Text>
@@ -662,102 +630,91 @@ export default function InvestScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingBottom: 32 },
-  balanceCard: {
-    marginHorizontal: 20,
-    marginTop: 16,
-    marginBottom: 20,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    gap: 6,
-  },
-  balanceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  balanceLabel: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
-  roiPill: {
+  hero: { alignItems: 'center', paddingTop: 36, paddingHorizontal: 20 },
+  heroEyebrow: { fontSize: 12, fontWeight: '600', lineHeight: 17 },
+  heroValue: { fontSize: 44, fontWeight: '800', letterSpacing: -1.4, marginTop: 4, lineHeight: 52 },
+  heroChange: { fontSize: 13, fontWeight: '700', marginTop: 6, lineHeight: 18 },
+  heroFootnote: { fontSize: 11.5, fontWeight: '500', marginTop: 4, lineHeight: 16 },
+  actionsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 10,
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    marginTop: 32,
+    marginBottom: 26,
   },
-  roiText: { fontSize: 11.5, fontWeight: '700', lineHeight: 16 },
-  balanceValue: { fontSize: 40, fontWeight: '800', letterSpacing: -1.2, lineHeight: 48 },
-  balanceMeta: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, gap: 8 },
-  metaItem: { flex: 1, gap: 2 },
-  metaLabel: { fontSize: 10.5, fontWeight: '600', lineHeight: 15 },
-  metaValue: { fontSize: 13.5, fontWeight: '700', lineHeight: 19 },
-  balanceFootnote: { fontSize: 11.5, lineHeight: 17, marginTop: 8 },
-  hint: {
-    marginHorizontal: 20,
-    marginTop: 2,
-    marginBottom: 20,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  section: { marginHorizontal: 20, marginBottom: 22, gap: 10 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, lineHeight: 23 },
-  listCard: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
-  flag: { fontSize: 20 },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
-  rowSub: { fontSize: 11.5, lineHeight: 16 },
-  rowValue: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  listFooter: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    lineHeight: 16,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(148,163,184,0.25)',
-  },
-  assetBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  actionItem: { alignItems: 'center', width: 76, gap: 8 },
+  actionCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  assetBadgeText: { fontSize: 11, fontWeight: '800' },
-  empty: { fontSize: 13, lineHeight: 19 },
+  actionLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center', lineHeight: 16 },
+  card: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 14,
+  },
+  iconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flag: { fontSize: 18 },
+  assetBadgeText: { fontSize: 10, fontWeight: '800' },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  rowSub: { fontSize: 12.5, fontWeight: '500', lineHeight: 17 },
+  rowValue: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    marginHorizontal: 20,
+    marginTop: 8,
+    marginBottom: 10,
+    lineHeight: 23,
+  },
+  loader: { alignSelf: 'flex-start', marginHorizontal: 20, marginBottom: 16 },
+  empty: { fontSize: 13, lineHeight: 19, marginHorizontal: 20, marginBottom: 16 },
   overlay: { flex: 1, justifyContent: 'flex-end', padding: 16 },
-  overlayCenter: { alignItems: 'center', justifyContent: 'center', padding: 22 },
-  sheet: { borderRadius: 22, borderWidth: 1, padding: 20, gap: 10 },
-  sheetTitle: { fontSize: 17, fontWeight: '700', lineHeight: 24 },
+  overlayCenter: { alignItems: 'center', justifyContent: 'center', padding: 24 },
+  sheet: { borderRadius: 22, padding: 18, gap: 10 },
+  sheetTitle: { fontSize: 17, fontWeight: '700', lineHeight: 23 },
   sheetSub: { fontSize: 12, lineHeight: 18 },
-  currencyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  currencyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   currencyChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
   currencyChipText: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
   input: {
-    height: 50,
+    height: 48,
     borderRadius: 13,
-    borderWidth: 1,
     paddingHorizontal: 14,
     fontSize: 15,
     marginTop: 4,
   },
   balanceHint: { fontSize: 12, fontWeight: '500', lineHeight: 17 },
-  feedback: { fontSize: 12, lineHeight: 17, fontWeight: '600' },
   submitBtn: {
-    height: 50,
+    height: 48,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
   },
-  submitText: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '700', lineHeight: 20 },
-  marketCard: {
-    width: '100%',
-    maxHeight: '86%',
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    gap: 8,
-  },
+  submitText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', lineHeight: 19 },
+  detailCard: { width: '100%', maxHeight: '84%', borderRadius: 22, padding: 20 },
   marketHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  marketTabs: { flexDirection: 'row', gap: 8, marginVertical: 8 },
+  marketTabs: { flexDirection: 'row', gap: 8, marginTop: 10, marginBottom: 4 },
   marketTab: { flex: 1, paddingVertical: 9, borderRadius: 12, alignItems: 'center' },
   marketTabText: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
-  marketFootnote: { fontSize: 10.5, lineHeight: 15, marginTop: 6 },
+  marketFootnote: { fontSize: 10.5, lineHeight: 15, marginTop: 8 },
 });

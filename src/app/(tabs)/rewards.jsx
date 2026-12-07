@@ -129,7 +129,6 @@ export default function RevPointsScreen() {
     : transactions.slice(0, 5);
 
   const points = Number(rewards?.points_balance) || 0;
-  const cashback = (Number(rewards?.cashback_balance_minor) || 0) / 100;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>

@@ -32,12 +32,7 @@ export default function TopBar({
 
   return (
     <>
-      <View
-        style={[
-          styles.bar,
-          { backgroundColor: colors.background, borderBottomColor: colors.borderSubtle },
-        ]}
-      >
+      <View style={styles.bar}>
         <View style={styles.row}>
           <TouchableOpacity
             style={[styles.avatarBtn, { backgroundColor: colors.primary }]}
@@ -94,13 +89,13 @@ export default function TopBar({
             <TouchableOpacity
               style={[
                 styles.iconBtn,
-                { backgroundColor: colors.primaryLight, borderColor: colors.primaryLight },
+                { backgroundColor: colors.card, borderColor: colors.border },
               ]}
               onPress={onActionPress}
               accessibilityLabel={actionLabel}
               activeOpacity={0.8}
             >
-              <ActionIcon size={18} color={colors.primary} />
+              <ActionIcon size={18} color={colors.text} />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -132,9 +127,8 @@ export default function TopBar({
 const styles = StyleSheet.create({
   bar: {
     paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+    paddingBottom: 6,
   },
   row: {
     flexDirection: 'row',
@@ -142,31 +136,31 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   avatarBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   avatarImage: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   avatarInitial: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
   searchField: {
     flex: 1,
-    height: 38,
-    borderRadius: 12,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     gap: 7,
   },
   searchInput: {
@@ -175,9 +169,9 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -186,7 +180,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    marginTop: 10,
+    marginTop: 12,
   },
   backBtn: {
     marginLeft: -4,
