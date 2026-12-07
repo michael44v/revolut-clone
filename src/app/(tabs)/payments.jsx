@@ -23,6 +23,7 @@ import {
   CreditCard,
   Plus,
   ChevronRight,
+  Inbox,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -39,6 +40,22 @@ import CryptoConvertModal from '../../components/CryptoConvertModal';
 import ActionModal from '../../components/ActionModal';
 
 const FILTERS = ['All', 'Income', 'Transfers', 'Shopping', 'Exchange'];
+const SPACE = { xs: 6, sm: 10, md: 16, lg: 24, xl: 32 };
+
+function ActionTile({ icon: Icon, label, onPress, colors }) {
+  return (
+    <TouchableOpacity
+      style={[styles.actionTile, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
+      <View style={[styles.actionIcon, { backgroundColor: colors.primaryLight }]}>
+        <Icon size={20} color={colors.primary} />
+      </View>
+      <Text style={[styles.actionLabel, { color: colors.text }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
 
 export default function PaymentsScreen({ embedded = false } = {}) {
   const { colors } = useTheme();
@@ -152,9 +169,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
 
   const handleCryptoConvert = async ({ asset, amount, toCurrency, recipient }) => {
     const res = await cryptoService.convertToCash({ asset, amount, toCurrency, recipient });
-    if (res.success) {
-      setRefreshKey((key) => key + 1);
-    }
+    if (res.success) setRefreshKey((key) => key + 1);
     return res;
   };
 
@@ -268,9 +283,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
     const term = search.trim().toLowerCase();
     const matchesSearch =
       !term ||
-      `${item.title || ''} ${item.reference || ''} ${item.subtitle || ''}`
-        .toLowerCase()
-        .includes(term);
+      `${item.title || ''} ${item.reference || ''} ${item.subtitle || ''}`.toLowerCase().includes(term);
 
     let matchesCategory = true;
     if (activeFilter === 'Income') {
@@ -286,6 +299,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
     return matchesSearch && matchesCategory;
   });
 
+  const pendingCount = incomingRequests.length;
   const Container = embedded ? View : SafeAreaView;
 
   return (
@@ -311,71 +325,50 @@ export default function PaymentsScreen({ embedded = false } = {}) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        <CardSummary
-          title="Your cards"
-          cards={cards}
-          loading={cardsLoading}
-          onAddCard={() => router.push('/(tabs)/cards')}
-          onCardPress={() => router.push('/(tabs)/cards')}
-        />
+        {/* Cards */}
+        <View style={styles.cardsBlock}>
+          <CardSummary
+            title="Your cards"
+            cards={cards}
+            loading={cardsLoading}
+            onAddCard={() => router.push('/(tabs)/cards')}
+            onCardPress={() => router.push('/(tabs)/cards')}
+          />
+        </View>
 
-        <View style={styles.actionsRow}>
-          <TouchableOpacity
-            style={[styles.actionTile, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => setActiveModalAction('send')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: colors.primaryLight }]}>
-              <Send size={18} color={colors.primary} />
-            </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Transfer</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionTile, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => setActiveModalAction('request')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: colors.primaryLight }]}>
-              <ArrowDownLeft size={18} color={colors.primary} />
-            </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Request</Text>
-          </TouchableOpacity>
+        {/* Quick actions */}
+        <View style={styles.section}>
+          <View style={styles.actionsRow}>
+            <ActionTile icon={Send} label="Transfer" colors={colors} onPress={() => setActiveModalAction('send')} />
+            <ActionTile icon={ArrowDownLeft} label="Request" colors={colors} onPress={() => setActiveModalAction('request')} />
+            <ActionTile icon={Plus} label="Deposit" colors={colors} onPress={() => setActiveModalAction('add')} />
+            <ActionTile icon={Coins} label="Crypto" colors={colors} onPress={() => setCryptoVisible(true)} />
+          </View>
 
           <TouchableOpacity
-            style={[styles.actionTile, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => setActiveModalAction('add')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: colors.primaryLight }]}>
-              <Plus size={18} color={colors.primary} />
-            </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Deposit</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionTile, { backgroundColor: colors.card, borderColor: colors.border }]}
+            style={[styles.requestsRow, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={openRequests}
             activeOpacity={0.8}
           >
-            <View style={[styles.actionIcon, { backgroundColor: colors.primaryLight }]}>
-              <Send size={18} color={colors.primary} />
+            <View style={[styles.requestsRowIcon, { backgroundColor: colors.primaryLight }]}>
+              <Inbox size={18} color={colors.primary} />
             </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Requests</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionTile, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => setCryptoVisible(true)}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: colors.primaryLight }]}>
-              <Coins size={18} color={colors.primary} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.requestsRowTitle, { color: colors.text }]}>Payment requests</Text>
+              <Text style={[styles.requestsRowSub, { color: colors.textSecondary }]}>
+                Approve, decline or cancel requests
+              </Text>
             </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Crypto</Text>
+            {pendingCount > 0 ? (
+              <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                <Text style={styles.badgeText}>{pendingCount}</Text>
+              </View>
+            ) : null}
+            <ChevronRight size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
+        {/* Recent contacts */}
         <View style={styles.section}>
           <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Recent contacts</Text>
 
@@ -386,7 +379,12 @@ export default function PaymentsScreen({ embedded = false } = {}) {
               No recent contacts yet. People you pay or who pay you will appear here.
             </Text>
           ) : (
-            <View style={styles.contactsRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.contactsRow}
+              style={styles.bleed}
+            >
               {contacts.map((contact, idx) => (
                 <TouchableOpacity
                   key={`${contact.id}-${idx}`}
@@ -398,9 +396,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                     <Image source={{ uri: contact.avatar }} style={styles.contactAvatarImage} />
                   ) : (
                     <View style={[styles.contactAvatar, { backgroundColor: colors.primaryLight }]}>
-                      <Text style={[styles.avatarText, { color: colors.primary }]}>
-                        {contact.initials}
-                      </Text>
+                      <Text style={[styles.avatarText, { color: colors.primary }]}>{contact.initials}</Text>
                     </View>
                   )}
                   <Text style={[styles.contactName, { color: colors.text }]} numberOfLines={1}>
@@ -408,47 +404,41 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                   </Text>
                 </TouchableOpacity>
               ))}
-            </View>
+            </ScrollView>
           )}
         </View>
 
+        {/* Transactions */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>
+            <Text style={[styles.sectionHeading, { color: colors.textSecondary, marginBottom: 0 }]}>
               Transactions ({filteredTransactions.length})
             </Text>
-            <TouchableOpacity
-              onPress={() => router.push('/history')}
-              style={styles.viewAll}
-              activeOpacity={0.7}
-            >
+            <TouchableOpacity onPress={() => router.push('/history')} style={styles.viewAll} activeOpacity={0.7}>
               <Text style={[styles.viewAllText, { color: colors.primary }]}>History</Text>
               <ChevronRight size={14} color={colors.primary} />
             </TouchableOpacity>
           </View>
 
-          <View style={styles.filterRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+            style={[styles.bleed, { marginBottom: SPACE.md }]}
+          >
             {FILTERS.map((f) => (
               <TouchableOpacity
                 key={f}
-                style={[
-                  styles.filterChip,
-                  { backgroundColor: activeFilter === f ? colors.primary : colors.chip },
-                ]}
+                style={[styles.filterChip, { backgroundColor: activeFilter === f ? colors.primary : colors.chip }]}
                 onPress={() => setActiveFilter(f)}
                 activeOpacity={0.7}
               >
-                <Text
-                  style={[
-                    styles.filterText,
-                    { color: activeFilter === f ? '#FFFFFF' : colors.textSecondary },
-                  ]}
-                >
+                <Text style={[styles.filterText, { color: activeFilter === f ? '#FFFFFF' : colors.textSecondary }]}>
                   {f}
                 </Text>
               </TouchableOpacity>
             ))}
-          </View>
+          </ScrollView>
 
           {filteredTransactions.length === 0 ? (
             <View style={styles.emptyContainer}>
@@ -457,64 +447,62 @@ export default function PaymentsScreen({ embedded = false } = {}) {
               </Text>
             </View>
           ) : (
-            filteredTransactions.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.txCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={() => setSelectedTx(item)}
-                activeOpacity={0.7}
-              >
-                <View
-                  style={[
-                    styles.txIconBox,
-                    {
-                      backgroundColor:
-                        item.category === 'Exchange' || item.category === 'Crypto'
+            filteredTransactions.map((item) => {
+              const isExchange = item.category === 'Exchange' || item.category === 'Crypto';
+              const isIncome = item.amount > 0;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.txCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  onPress={() => setSelectedTx(item)}
+                  activeOpacity={0.7}
+                >
+                  <View
+                    style={[
+                      styles.txIconBox,
+                      {
+                        backgroundColor: isExchange
                           ? colors.primaryLight
-                          : item.amount > 0
+                          : isIncome
                             ? colors.successLight
                             : colors.cardSecondary,
-                    },
-                  ]}
-                >
-                  {item.category === 'Exchange' || item.category === 'Crypto' ? (
-                    <Repeat size={18} color={colors.primary} />
-                  ) : item.amount > 0 ? (
-                    <ArrowDownLeft size={18} color={colors.success} />
-                  ) : (
-                    <Send size={18} color={colors.primary} />
-                  )}
-                </View>
-                <View style={styles.txDetails}>
-                  <Text style={[styles.txTitle, { color: colors.text }]} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={[styles.txRef, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {item.date} • {item.reference || item.subtitle}
-                  </Text>
-                </View>
-                <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                  <Text
-                    style={[
-                      styles.txAmount,
-                      { color: item.amount > 0 ? colors.success : colors.text },
+                      },
                     ]}
                   >
-                    {item.amount > 0 ? '+' : ''}
-                    {item.symbol}
-                    {Math.abs(item.amount).toFixed(2)}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.txStatus,
-                      { color: item.status === 'completed' ? colors.textMuted : colors.warning },
-                    ]}
-                  >
-                    {item.status}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ))
+                    {isExchange ? (
+                      <Repeat size={18} color={colors.primary} />
+                    ) : isIncome ? (
+                      <ArrowDownLeft size={18} color={colors.success} />
+                    ) : (
+                      <Send size={18} color={colors.primary} />
+                    )}
+                  </View>
+                  <View style={styles.txDetails}>
+                    <Text style={[styles.txTitle, { color: colors.text }]} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={[styles.txRef, { color: colors.textSecondary }]} numberOfLines={1}>
+                      {item.date} • {item.reference || item.subtitle}
+                    </Text>
+                  </View>
+                  <View style={styles.txRight}>
+                    <Text style={[styles.txAmount, { color: isIncome ? colors.success : colors.text }]}>
+                      {isIncome ? '+' : ''}
+                      {item.symbol}
+                      {Math.abs(item.amount).toFixed(2)}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.txStatus,
+                        { color: item.status === 'completed' ? colors.textMuted : colors.warning },
+                      ]}
+                    >
+                      {item.status}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -538,34 +526,33 @@ export default function PaymentsScreen({ embedded = false } = {}) {
         onConvert={handleCryptoConvert}
       />
 
-      {/* Incoming / outgoing payment requests */}
+      {/* Payment requests (bottom sheet) */}
       <Modal visible={requestsVisible} transparent animationType="slide">
-        <View style={[styles.detailOverlay, { backgroundColor: colors.modalOverlay }]}>
-          <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border, maxHeight: '80%' }]}>
-            <Text style={[styles.detailTitle, { color: colors.text }]}>Payment Requests</Text>
+        <View style={[styles.sheetOverlay, { backgroundColor: colors.modalOverlay }]}>
+          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.sheetHandle, { backgroundColor: colors.border }]} />
+            <Text style={[styles.sheetTitle, { color: colors.text }]}>Payment requests</Text>
+
             {requestsLoading ? (
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primary} style={{ marginVertical: SPACE.xl }} />
             ) : (
-              <ScrollView style={{ width: '100%' }} showsVerticalScrollIndicator={false}>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: SPACE.sm }}>
                 <Text style={[styles.requestsSectionTitle, { color: colors.textSecondary }]}>
-                  TO PAY ({incomingRequests.length})
+                  To pay ({incomingRequests.length})
                 </Text>
                 {incomingRequests.length === 0 ? (
-                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No incoming requests.</Text>
+                  <Text style={[styles.sheetEmpty, { color: colors.textSecondary }]}>No incoming requests.</Text>
                 ) : (
                   incomingRequests.map((req) => (
-                    <View key={req.requestUid} style={{ marginBottom: 12, width: '100%' }}>
-                      <Text style={{ color: colors.text, fontWeight: '600' }}>
+                    <View key={req.requestUid} style={[styles.requestCard, { backgroundColor: colors.cardSecondary }]}>
+                      <Text style={[styles.requestName, { color: colors.text }]}>
                         {req.requesterName} ({req.requesterTag})
                       </Text>
-                      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                      <Text style={[styles.requestMeta, { color: colors.textSecondary }]}>
                         {req.symbol}{Number(req.amount).toFixed(2)} {req.currency} - {req.note}
                       </Text>
                       <TextInput
-                        style={[
-                          styles.pinInput,
-                          { backgroundColor: colors.cardSecondary, borderColor: colors.border, color: colors.text },
-                        ]}
+                        style={[styles.pinInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
                         placeholder="Transaction PIN"
                         placeholderTextColor={colors.textMuted}
                         keyboardType="number-pad"
@@ -573,57 +560,48 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                         value={requestPins[req.requestUid] || ''}
                         onChangeText={(v) => setRequestPins((p) => ({ ...p, [req.requestUid]: v }))}
                       />
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                      <View style={styles.requestBtnRow}>
                         <TouchableOpacity
-                          style={[styles.closeDetailBtn, { backgroundColor: colors.success, flex: 1, height: 40 }]}
+                          style={[styles.smallBtn, { backgroundColor: colors.success }]}
                           onPress={() => handleAcceptRequest(req)}
                           disabled={requestActionLoading === req.requestUid}
                         >
-                          <Text style={styles.closeDetailText}>
+                          <Text style={styles.btnText}>
                             {requestActionLoading === req.requestUid ? 'Processing...' : 'Approve'}
                           </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.closeDetailBtn, { backgroundColor: colors.danger, flex: 1, height: 40 }]}
+                          style={[styles.smallBtn, { backgroundColor: colors.danger }]}
                           onPress={() => handleDeclineRequest(req)}
                           disabled={requestActionLoading === req.requestUid}
                         >
-                          <Text style={styles.closeDetailText}>Decline</Text>
+                          <Text style={styles.btnText}>Decline</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
                   ))
                 )}
 
-                <Text style={[styles.requestsSectionTitle, { color: colors.textSecondary, marginTop: 16 }]}>
-                  SENT BY YOU ({outgoingRequests.length})
+                <Text style={[styles.requestsSectionTitle, { color: colors.textSecondary, marginTop: SPACE.lg }]}>
+                  Sent by you ({outgoingRequests.length})
                 </Text>
                 {outgoingRequests.length === 0 ? (
-                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No sent requests.</Text>
+                  <Text style={[styles.sheetEmpty, { color: colors.textSecondary }]}>No sent requests.</Text>
                 ) : (
                   outgoingRequests.map((req) => (
-                    <View key={req.requestUid} style={{ marginBottom: 12, width: '100%' }}>
-                      <Text style={{ color: colors.text, fontWeight: '600' }}>
+                    <View key={req.requestUid} style={[styles.requestCard, { backgroundColor: colors.cardSecondary }]}>
+                      <Text style={[styles.requestName, { color: colors.text }]}>
                         {req.payerName} ({req.payerTag})
                       </Text>
-                      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                      <Text style={[styles.requestMeta, { color: colors.textSecondary }]}>
                         {req.symbol}{Number(req.amount).toFixed(2)} {req.currency} - {req.note}
                       </Text>
                       <TouchableOpacity
-                        style={[
-                          styles.closeDetailBtn,
-                          {
-                            backgroundColor: colors.cardSecondary,
-                            marginTop: 8,
-                            height: 40,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                          },
-                        ]}
+                        style={[styles.smallBtn, styles.outlineBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
                         onPress={() => handleCancelRequest(req)}
                         disabled={requestActionLoading === req.requestUid}
                       >
-                        <Text style={[styles.closeDetailText, { color: colors.danger }]}>
+                        <Text style={[styles.btnText, { color: colors.danger }]}>
                           {requestActionLoading === req.requestUid ? 'Cancelling...' : 'Cancel request'}
                         </Text>
                       </TouchableOpacity>
@@ -632,11 +610,12 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                 )}
               </ScrollView>
             )}
+
             <TouchableOpacity
-              style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, marginTop: 12 }]}
+              style={[styles.btn, { backgroundColor: colors.cardSecondary, marginTop: SPACE.md }]}
               onPress={() => setRequestsVisible(false)}
             >
-              <Text style={[styles.closeDetailText, { color: colors.text }]}>Close</Text>
+              <Text style={[styles.btnText, { color: colors.text }]}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -651,12 +630,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
               <Text style={[styles.detailCategory, { color: colors.textSecondary }]}>
                 {selectedTx.category} • {selectedTx.date}
               </Text>
-              <Text
-                style={[
-                  styles.detailAmount,
-                  { color: selectedTx.amount > 0 ? colors.success : colors.text },
-                ]}
-              >
+              <Text style={[styles.detailAmount, { color: selectedTx.amount > 0 ? colors.success : colors.text }]}>
                 {selectedTx.amount > 0 ? '+' : ''}
                 {selectedTx.symbol}
                 {Math.abs(selectedTx.amount).toFixed(2)}
@@ -674,19 +648,23 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                     {String(selectedTx.status || '').toUpperCase()}
                   </Text>
                 </View>
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
                 <View style={styles.detailRow}>
                   <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Reference</Text>
-                  <Text style={[styles.infoVal, { color: colors.text }]}>{selectedTx.reference}</Text>
+                  <Text style={[styles.infoVal, { color: colors.text }]} numberOfLines={1}>
+                    {selectedTx.reference}
+                  </Text>
                 </View>
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
                 <View style={styles.detailRow}>
                   <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Settlement</Text>
                   <Text style={[styles.infoVal, { color: colors.text }]}>Double-entry verified</Text>
                 </View>
               </View>
 
-              <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
+              <View style={styles.detailBtnRow}>
                 <TouchableOpacity
-                  style={[styles.closeDetailBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                  style={[styles.btn, { backgroundColor: colors.primary, flex: 1 }]}
                   onPress={() => {
                     const tx = selectedTx;
                     Share.share({
@@ -694,13 +672,13 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                     }).catch(() => {});
                   }}
                 >
-                  <Text style={styles.closeDetailText}>Share / Download</Text>
+                  <Text style={styles.btnText}>Share receipt</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, flex: 1 }]}
+                  style={[styles.btn, { backgroundColor: colors.cardSecondary, flex: 1 }]}
                   onPress={() => setSelectedTx(null)}
                 >
-                  <Text style={[styles.closeDetailText, { color: colors.text }]}>Close</Text>
+                  <Text style={[styles.btnText, { color: colors.text }]}>Close</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -713,106 +691,140 @@ export default function PaymentsScreen({ embedded = false } = {}) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingTop: 16, paddingBottom: 28 },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 20,
-    marginBottom: 22,
-  },
-  actionTile: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 7,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  actionIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionLabel: { fontSize: 12, fontWeight: '600' },
-  section: { paddingHorizontal: 20, marginBottom: 20 },
+  content: { paddingTop: SPACE.lg, paddingBottom: 48 },
+
+  cardsBlock: { marginBottom: SPACE.xl },
+  section: { paddingHorizontal: 20, marginBottom: SPACE.xl },
+  bleed: { marginHorizontal: -20 },
+
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: SPACE.md,
   },
   sectionHeading: {
     fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
+    marginBottom: SPACE.md,
   },
-  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  viewAllText: { fontSize: 12, fontWeight: '700' },
-  emptyContacts: { fontSize: 13, lineHeight: 19 },
-  contactsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  contactItem: { alignItems: 'center', width: 70, gap: 6 },
-  contactAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 4 },
+  viewAllText: { fontSize: 13, fontWeight: '700' },
+
+  // Quick actions
+  actionsRow: { flexDirection: 'row', gap: 12, marginBottom: SPACE.md },
+  actionTile: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: SPACE.sm,
+    paddingVertical: SPACE.md,
+    borderRadius: 18,
+    borderWidth: 1,
   },
-  contactAvatarImage: { width: 48, height: 48, borderRadius: 24 },
-  avatarText: { fontSize: 15, fontWeight: '700' },
+  actionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  actionLabel: { fontSize: 12, fontWeight: '600' },
+
+  requestsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: SPACE.md,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  requestsRowIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  requestsRowTitle: { fontSize: 14, fontWeight: '600' },
+  requestsRowSub: { fontSize: 12 },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+
+  // Contacts
+  emptyContacts: { fontSize: 13, lineHeight: 20 },
+  contactsRow: { paddingHorizontal: 20, gap: 18 },
+  contactItem: { alignItems: 'center', width: 64, gap: 8 },
+  contactAvatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  contactAvatarImage: { width: 52, height: 52, borderRadius: 26 },
+  avatarText: { fontSize: 16, fontWeight: '700' },
   contactName: { fontSize: 12, fontWeight: '500', textAlign: 'center' },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
-  filterText: { fontSize: 12, fontWeight: '600' },
+
+  // Filters
+  filterRow: { paddingHorizontal: 20, gap: SPACE.sm },
+  filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18 },
+  filterText: { fontSize: 13, fontWeight: '600' },
+
+  // Transactions
   txCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 16,
+    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.md,
+    borderRadius: 18,
     borderWidth: 1,
-    marginBottom: 10,
-    gap: 12,
+    marginBottom: 12,
+    gap: 14,
   },
-  txIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  txDetails: { flex: 1, gap: 2 },
-  txTitle: { fontSize: 14, fontWeight: '600' },
-  txRef: { fontSize: 11 },
+  txIconBox: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  txDetails: { flex: 1, gap: 4 },
+  txTitle: { fontSize: 15, fontWeight: '600' },
+  txRef: { fontSize: 12 },
+  txRight: { alignItems: 'flex-end', gap: 4 },
   txAmount: { fontSize: 15, fontWeight: '700' },
-  txStatus: { fontSize: 10, textTransform: 'capitalize' },
-  emptyContainer: { paddingVertical: 28, alignItems: 'center' },
+  txStatus: { fontSize: 11, textTransform: 'capitalize' },
+  emptyContainer: { paddingVertical: 40, alignItems: 'center' },
   emptyText: { fontSize: 13 },
+
+  // Requests sheet
+  sheetOverlay: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    maxHeight: '85%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    paddingHorizontal: SPACE.lg,
+    paddingTop: 12,
+    paddingBottom: SPACE.xl,
+  },
+  sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: SPACE.md },
+  sheetTitle: { fontSize: 18, fontWeight: '700', marginBottom: SPACE.lg },
+  sheetEmpty: { fontSize: 13, marginBottom: SPACE.sm },
   requestsSectionTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.5,
-    marginBottom: 8,
+    textTransform: 'uppercase',
+    marginBottom: 12,
   },
+  requestCard: { borderRadius: 16, padding: SPACE.md, marginBottom: 12 },
+  requestName: { fontSize: 14, fontWeight: '600', marginBottom: 4 },
+  requestMeta: { fontSize: 12, lineHeight: 18 },
   pinInput: {
-    marginTop: 8,
-    paddingHorizontal: 12,
-    height: 40,
-    borderRadius: 10,
+    marginTop: 12,
+    paddingHorizontal: 14,
+    height: 46,
+    borderRadius: 12,
     borderWidth: 1,
     fontSize: 14,
   },
-  detailOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  detailCard: { width: '100%', borderRadius: 24, padding: 24, borderWidth: 1, alignItems: 'center' },
-  detailTitle: { fontSize: 18, fontWeight: '700', marginBottom: 4, textAlign: 'center' },
-  detailCategory: { fontSize: 13, marginBottom: 16 },
-  detailAmount: { fontSize: 30, fontWeight: '800', marginBottom: 20 },
-  detailInfoBox: { width: '100%', borderRadius: 16, padding: 16, gap: 10, marginBottom: 20 },
-  detailRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  requestBtnRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: 12 },
+  smallBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  outlineBtn: { flex: 0, marginTop: 12, borderWidth: 1 },
+
+  // Detail modal
+  detailOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACE.lg },
+  detailCard: { width: '100%', borderRadius: 28, padding: 28, borderWidth: 1, alignItems: 'center' },
+  detailTitle: { fontSize: 18, fontWeight: '700', marginBottom: SPACE.xs, textAlign: 'center' },
+  detailCategory: { fontSize: 13, marginBottom: SPACE.lg },
+  detailAmount: { fontSize: 32, fontWeight: '800', marginBottom: SPACE.lg },
+  detailInfoBox: { width: '100%', borderRadius: 18, paddingHorizontal: SPACE.md, paddingVertical: 6, marginBottom: SPACE.lg },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, gap: SPACE.md },
+  divider: { height: StyleSheet.hairlineWidth },
   infoLabel: { fontSize: 13 },
-  infoVal: { fontSize: 13, fontWeight: '600' },
-  closeDetailBtn: { width: '100%', height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  closeDetailText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  infoVal: { fontSize: 13, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
+  detailBtnRow: { flexDirection: 'row', gap: 12, width: '100%' },
+
+  // Buttons
+  btn: { height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  btnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
 });
