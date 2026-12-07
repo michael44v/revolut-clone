@@ -99,10 +99,12 @@ export default function TabLayout() {
       <Tabs.Screen name="payments" options={{ tabBarLabel: 'Payments' }} />
       <Tabs.Screen name="crypto" options={{ tabBarLabel: 'Crypto' }} />
       <Tabs.Screen name="rewards" options={{ tabBarLabel: 'RevPoints' }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
-      <Tabs.Screen name="cards" options={{ href: null }} />
-      <Tabs.Screen name="more" options={{ href: null }} />
-      <Tabs.Screen name="wallet" options={{ href: null }} />
+      {/* Kept out of the custom tab bar by VISIBLE_TABS above. They must stay
+          routable (no href: null) so links like /profile actually resolve. */}
+      <Tabs.Screen name="profile" options={{ tabBarLabel: 'Profile' }} />
+      <Tabs.Screen name="cards" options={{ tabBarLabel: 'Cards' }} />
+      <Tabs.Screen name="more" options={{ tabBarLabel: 'More' }} />
+      <Tabs.Screen name="wallet" options={{ tabBarLabel: 'Wallet' }} />
     </Tabs>
   );
 }

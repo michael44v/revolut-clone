@@ -67,8 +67,12 @@ export default function ProfileSidebar({ visible, onClose }) {
     });
   };
 
+  // Navigate first, then dismiss: pushing from the drawer's close callback
+  // could fire while the modal was still animating out and the screen never
+  // changed.
   const go = (path) => {
-    close(() => router.push(path));
+    onClose?.();
+    router.push(path);
   };
 
   const handleLogout = () => {

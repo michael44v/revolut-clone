@@ -49,6 +49,9 @@ export default function ProfileScreen() {
   const [nameDraft, setNameDraft] = useState(null);
   const [savingName, setSavingName] = useState(false);
   const nameValue = nameDraft === null ? user?.name || '' : nameDraft;
+  const [phoneDraft, setPhoneDraft] = useState(null);
+  const [savingPhone, setSavingPhone] = useState(false);
+  const phoneValue = phoneDraft === null ? user?.phone || '' : phoneDraft;
 
   const handleSaveName = async () => {
     const nextName = nameValue.trim();
@@ -96,6 +99,36 @@ export default function ProfileScreen() {
       } catch (_e) {}
     })();
   }, []);
+
+  const handleSavePhone = async () => {
+    const nextPhone = phoneValue.trim();
+    const digits = nextPhone.replace(/\D/g, '');
+
+    if (!nextPhone) {
+      Alert.alert('Phone number required', 'Enter your number including the country code, e.g. +1 555 123 4567.');
+      return;
+    }
+    if (digits.length < 7) {
+      Alert.alert('Invalid number', 'Enter a valid phone number including the country code.');
+      return;
+    }
+
+    setSavingPhone(true);
+    const res = await apiRequest('/users/update_profile', {
+      method: 'POST',
+      body: { phone: nextPhone },
+    });
+    setSavingPhone(false);
+
+    if (res?.success) {
+      const saved = res.data?.phone || nextPhone;
+      setPhoneDraft(saved);
+      updateUser({ phone: saved });
+      Alert.alert('Saved', 'Your phone number is saved. You can now sign in with it.');
+    } else {
+      Alert.alert('Could not save phone number', res?.message || 'Please try again.');
+    }
+  };
 
   const handlePickAvatar = async () => {
     try {
@@ -298,6 +331,47 @@ export default function ProfileScreen() {
                 onPress={handleSaveName}
               >
                 <Text style={styles.actionBtnText}>{savingName ? 'Saving…' : 'Save name'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        {/* Phone number */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>PHONE NUMBER</Text>
+          <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={{ padding: 16 }}>
+              <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 10, lineHeight: 18 }}>
+                Add your phone number to sign in with it instead of your email. Use the country code,
+                e.g. +1 555 123 4567.
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]}
+                value={phoneValue}
+                onChangeText={setPhoneDraft}
+                placeholder="+1 555 123 4567"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="phone-pad"
+                autoComplete="tel"
+              />
+              <Text style={{ color: colors.textSecondary, fontSize: 11.5, marginTop: 8, lineHeight: 17 }}>
+                {user?.phone ? `Currently saved: ${user.phone}` : 'No phone number saved yet.'}
+              </Text>
+              <TouchableOpacity
+                style={[
+                  styles.actionBtn,
+                  {
+                    backgroundColor: colors.primary,
+                    marginTop: 10,
+                    opacity: savingPhone || phoneValue.trim() === (user?.phone || '') ? 0.6 : 1,
+                  },
+                ]}
+                disabled={savingPhone || phoneValue.trim() === (user?.phone || '')}
+                onPress={handleSavePhone}
+              >
+                <Text style={styles.actionBtnText}>
+                  {savingPhone ? 'Saving…' : user?.phone ? 'Update phone number' : 'Add phone number'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

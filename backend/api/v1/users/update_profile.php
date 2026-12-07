@@ -25,6 +25,40 @@ if (isset($input['name'])) {
     }
 }
 
+$savedPhone = $user['phone'] ?? null;
+if (array_key_exists('phone', $input)) {
+    $rawPhone = trim((string) $input['phone']);
+
+    if ($rawPhone === '') {
+        // Removing the number is allowed; login falls back to email.
+        $stmt = $conn->prepare("UPDATE users SET phone = NULL WHERE id = ?");
+        $stmt->bind_param("i", $user['id']);
+        $stmt->execute();
+        $stmt->close();
+        $savedPhone = null;
+    } else {
+        $phone = normalize_phone_number($rawPhone);
+        if (!validate_phone_number($phone)) {
+            json_error('Enter a valid phone number, including the country code', 400);
+        }
+
+        $stmt = $conn->prepare("SELECT id FROM users WHERE phone = ? AND id <> ? LIMIT 1");
+        $stmt->bind_param("si", $phone, $user['id']);
+        $stmt->execute();
+        $existing = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($existing) {
+            json_error('That phone number is already linked to another account', 409);
+        }
+
+        $stmt = $conn->prepare("UPDATE users SET phone = ? WHERE id = ?");
+        $stmt->bind_param("si", $phone, $user['id']);
+        $stmt->execute();
+        $stmt->close();
+        $savedPhone = $phone;
+    }
+}
+
 if (isset($input['themeMode'])) {
     $mode = in_array($input['themeMode'], ['light', 'dark', 'system'], true) ? $input['themeMode'] : 'system';
     $stmt = $conn->prepare("UPDATE user_settings SET theme_mode = ? WHERE user_id = ?");
@@ -41,4 +75,6 @@ if (isset($input['biometricsEnabled'])) {
     $stmt->close();
 }
 
-json_success('Profile updated successfully');
+json_success('Profile updated successfully', [
+    'phone' => $savedPhone,
+]);

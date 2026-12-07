@@ -115,7 +115,13 @@ export const AuthProvider = ({ children }) => {
       if (res?.success && profile) {
         setUser((prev) => {
           if (!prev) return prev;
-          const next = { ...prev, tier: profile.tier, kycStatus: profile.kycStatus };
+          const next = {
+            ...prev,
+            name: profile.name || prev.name,
+            phone: profile.phone ?? prev.phone,
+            tier: profile.tier,
+            kycStatus: profile.kycStatus,
+          };
           storage.setItem(AUTH_USER_KEY, JSON.stringify(next)).catch(() => {});
           return next;
         });

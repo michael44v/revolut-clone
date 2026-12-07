@@ -17,6 +17,22 @@ function validate_email(string $email): bool {
     return (bool) filter_var($email, FILTER_VALIDATE_EMAIL);
 }
 
+/**
+ * Normalize a typed phone number to E.164-ish "+<digits>" form.
+ */
+function normalize_phone_number(?string $phone): string {
+    if ($phone === null) return '';
+    $digits = preg_replace('/\D+/', '', $phone);
+    if ($digits === '' || $digits === null) return '';
+    return '+' . substr($digits, 0, 15);
+}
+
+function validate_phone_number(string $phone): bool {
+    $digits = preg_replace('/\D+/', '', $phone);
+    $length = strlen((string) $digits);
+    return $length >= 7 && $length <= 15;
+}
+
 function validate_positive_amount($amount): ?float {
     if (!is_numeric($amount)) return null;
     $val = (float) $amount;
