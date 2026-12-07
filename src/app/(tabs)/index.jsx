@@ -485,8 +485,27 @@ export default function HomeScreen() {
           <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.sheetTitle, { color: colors.text }]}>Send</Text>
             <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
-              Deposit money into a currency account or move your crypto.
+              Transfer to another user, deposit money, or move your crypto.
             </Text>
+
+            <TouchableOpacity
+              style={[styles.optionRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}
+              onPress={() => {
+                setSendSheetOpen(false);
+                setActiveModalAction('send');
+              }}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: colors.primaryLight }]}>
+                <Send size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.optionTitle, { color: colors.text }]}>Transfer</Text>
+                <Text style={[styles.optionSub, { color: colors.textSecondary }]}>
+                  Send money to another Revolut user
+                </Text>
+              </View>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.optionRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}

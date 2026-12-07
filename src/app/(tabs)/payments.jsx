@@ -25,6 +25,8 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import { apiRequest } from '../../services/api';
 import { transactionService } from '../../services/transactionService';
 import { contactService } from '../../services/contactService';
 import { cryptoService } from '../../services/cryptoService';
@@ -40,6 +42,7 @@ const FILTERS = ['All', 'Income', 'Transfers', 'Shopping', 'Exchange'];
 
 export default function PaymentsScreen({ embedded = false } = {}) {
   const { colors } = useTheme();
+  const { user } = useAuth();
   const router = useRouter();
 
   const [search, setSearch] = useState('');
@@ -157,6 +160,30 @@ export default function PaymentsScreen({ embedded = false } = {}) {
 
   const handleAddMoney = async (currency, amount) => {
     const res = await walletService.addFunds(currency, amount);
+    if (res?.success) setRefreshKey((key) => key + 1);
+    return res;
+  };
+
+  const handleTransfer = async ({ recipientName, amount, currency, reference, totpCode, pin }) => {
+    try {
+      const pinRes = await apiRequest('/auth/pin/status');
+      if (!pinRes?.success || !pinRes?.data?.hasPin) {
+        Alert.alert('Transaction PIN required', 'Set up a transaction PIN in your Profile before transferring money.');
+        return { success: false, message: 'Transaction PIN required' };
+      }
+    } catch (_e) {}
+    if (user?.kycStatus !== 'verified') {
+      Alert.alert('KYC Required', 'Complete KYC verification in your Profile before transferring money.');
+      return { success: false, message: 'KYC verification required' };
+    }
+    const res = await transactionService.createSimulatedTransfer({
+      recipientName,
+      amount,
+      currency,
+      reference,
+      totpCode,
+      pin,
+    });
     if (res?.success) setRefreshKey((key) => key + 1);
     return res;
   };
@@ -293,6 +320,17 @@ export default function PaymentsScreen({ embedded = false } = {}) {
         />
 
         <View style={styles.actionsRow}>
+          <TouchableOpacity
+            style={[styles.actionTile, { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={() => setActiveModalAction('send')}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: colors.primaryLight }]}>
+              <Send size={18} color={colors.primary} />
+            </View>
+            <Text style={[styles.actionLabel, { color: colors.text }]}>Transfer</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.actionTile, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => setActiveModalAction('request')}
@@ -487,6 +525,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
         wallets={wallets}
         onClose={() => setActiveModalAction(null)}
         onAddMoney={handleAddMoney}
+        onSubmitTransfer={handleTransfer}
         onSubmitRequest={handleRequestMoney}
       />
 
