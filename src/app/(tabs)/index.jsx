@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
   RefreshControl,
@@ -12,26 +12,40 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import {
+  Send,
+  ArrowDownLeft,
+  Repeat,
+  TrendingUp,
+  ChevronDown,
+  CreditCard,
+  Check,
+  Wallet,
+  Coins,
+} from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { walletService } from '../../services/walletService';
 import { apiRequest } from '../../services/api';
 import { transactionService } from '../../services/transactionService';
-import { analyticsService, notificationService } from '../../services/dashboardService';
+import { cardService } from '../../services/dashboardService';
 import { cryptoService } from '../../services/cryptoService';
-import { pushNotificationService } from '../../services/pushNotificationService';
 import { financialStore } from '../../services/financialStore';
 
-import HomeHeader from '../../components/HomeHeader';
-import BalanceCard from '../../components/BalanceCard';
-import QuickActions from '../../components/QuickActions';
-import WalletCarousel from '../../components/WalletCarousel';
+import TopBar from '../../components/TopBar';
+import FeatureGrid from '../../components/FeatureGrid';
+import CardSummary from '../../components/CardSummary';
 import RecentTransactions from '../../components/RecentTransactions';
-import SpendingAnalyticsCard from '../../components/SpendingAnalyticsCard';
 import CryptoConvertModal from '../../components/CryptoConvertModal';
 import ActionModal from '../../components/ActionModal';
-import NotificationModal from '../../components/NotificationModal';
 import { DashboardSkeleton } from '../../components/SkeletonLoader';
+
+const FEATURES = [
+  { id: 'send', label: 'Send', icon: Send },
+  { id: 'request', label: 'Request', icon: ArrowDownLeft },
+  { id: 'exchange', label: 'Exchange', icon: Repeat },
+  { id: 'trade', label: 'Trade', icon: TrendingUp },
+];
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -42,82 +56,62 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [wallets, setWallets] = useState([]);
   const [totalUsd, setTotalUsd] = useState(0);
-  const [selectedWallet, setSelectedWallet] = useState(null);
-  const [isBalanceVisible, setIsBalanceVisible] = useState(true);
+  const [activeCurrency, setActiveCurrency] = useState('USD');
+  const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [transactions, setTransactions] = useState([]);
-  const [analytics, setAnalytics] = useState(null);
+  const [cards, setCards] = useState([]);
+  const [cardsLoading, setCardsLoading] = useState(true);
+  const [search, setSearch] = useState('');
+
   const [activeModalAction, setActiveModalAction] = useState(null);
+  const [sendSheetOpen, setSendSheetOpen] = useState(false);
   const [selectedTx, setSelectedTx] = useState(null);
-  const [notificationModalVisible, setNotificationModalVisible] = useState(false);
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [pinSetupVisible, setPinSetupVisible] = useState(false);
+
+  const [cryptoVisible, setCryptoVisible] = useState(false);
+  const [cryptoMode, setCryptoMode] = useState('convert');
   const [cryptoHoldings, setCryptoHoldings] = useState([]);
   const [cryptoRates, setCryptoRates] = useState({});
   const [cryptoError, setCryptoError] = useState('');
-  const [cryptoVisible, setCryptoVisible] = useState(false);
-  const [cryptoMode, setCryptoMode] = useState('convert');
-  const [pinSetupVisible, setPinSetupVisible] = useState(false);
 
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent && wallets.length === 0) {
       setIsLoading(true);
     }
     try {
-      // Live fetch directly from backend MySQL database
-      const [walletRes, txRes, analyticsRes, notifRes, cryptoRes] = await Promise.all([
+      const [walletRes, txRes, cardRes] = await Promise.all([
         walletService.getWallets(),
-        transactionService.getTransactions(6),
-        analyticsService.getMonthlySummary(),
-        notificationService.getNotifications(),
-        cryptoService.getHoldings(),
+        transactionService.getTransactions(20),
+        cardService.getCards(),
       ]);
 
-if (walletRes.success) {
-  const walletList = Array.isArray(walletRes.data?.wallets)
-    ? walletRes.data.wallets
-    : [];
-
-  setWallets(walletList);
-  setTotalUsd(Number(walletRes.data?.totalUsdEquivalent) || 0);
-
-  setSelectedWallet((prev) => {
-    if (!prev) return walletList[0] || null;
-
-    return (
-      walletList.find((w) => w.id === prev.id) ||
-      walletList[0] ||
-      null
-    );
-  });
-}
-
-if (txRes.success) {
-  const list = Array.isArray(txRes.data?.transactions) ? txRes.data.transactions : [];
-  const sorted = [...list].sort((a, b) => {
-    const ta = a?.timestamp ? new Date(a.timestamp).getTime() : 0;
-    const tb = b?.timestamp ? new Date(b.timestamp).getTime() : 0;
-    if (tb !== ta) return tb - ta;
-    return 0;
-  });
-  setTransactions(sorted);
-}
-
-      if (analyticsRes.success) {
-        setAnalytics(analyticsRes.data);
+      if (walletRes.success) {
+        const walletList = Array.isArray(walletRes.data?.wallets) ? walletRes.data.wallets : [];
+        setWallets(walletList);
+        setTotalUsd(Number(walletRes.data?.totalUsdEquivalent) || 0);
       }
 
-      if (notifRes.success) {
-        setNotifications(notifRes.data.notifications);
-        setUnreadCount(notifRes.data.unreadCount);
+      if (txRes.success) {
+        const list = Array.isArray(txRes.data?.transactions) ? txRes.data.transactions : [];
+        const sorted = [...list].sort((a, b) => {
+          const ta = a?.timestamp ? new Date(a.timestamp).getTime() : 0;
+          const tb = b?.timestamp ? new Date(b.timestamp).getTime() : 0;
+          return tb - ta;
+        });
+        setTransactions(sorted);
       }
 
-      if (cryptoRes && cryptoRes.success) {
-        setCryptoHoldings(cryptoRes.data.holdings || []);
-        setCryptoRates(cryptoRes.data.rates || {});
-        setCryptoError('');
+      if (cardRes?.success) {
+        const cardList = Array.isArray(cardRes.data)
+          ? cardRes.data
+          : Array.isArray(cardRes.data?.cards)
+            ? cardRes.data.cards
+            : [];
+        setCards(cardList);
       } else {
-        setCryptoError(cryptoRes?.message || 'Crypto unavailable');
+        setCards([]);
       }
+      setCardsLoading(false);
     } catch (e) {
       console.warn('Error loading dashboard data from backend:', e);
     } finally {
@@ -126,28 +120,17 @@ if (txRes.success) {
   }, [wallets.length]);
 
   useEffect(() => {
-    pushNotificationService.register().catch(() => {});
-  }, []);
-
-  useEffect(() => {
     let isMounted = true;
     (async () => {
-      if (isMounted) {
-        await loadData();
-      }
+      if (isMounted) await loadData();
     })();
 
-    // Real-time notification and data polling interval (every 8s)
     const interval = setInterval(() => {
-      if (isMounted) {
-        loadData(true);
-      }
-    }, 5000);
+      if (isMounted) loadData(true);
+    }, 8000);
 
     const unsubscribe = financialStore.subscribe(() => {
-      if (isMounted) {
-        loadData(true);
-      }
+      if (isMounted) loadData(true);
     });
 
     return () => {
@@ -157,18 +140,43 @@ if (txRes.success) {
     };
   }, [loadData]);
 
+  // Load crypto only when the crypto sheet is opened.
+  useEffect(() => {
+    if (!cryptoVisible) return undefined;
+    let isMounted = true;
+    (async () => {
+      const res = await cryptoService.getHoldings();
+      if (!isMounted) return;
+      setCryptoHoldings(res.success ? res.data.holdings || [] : []);
+      setCryptoRates(res.success ? res.data.rates || {} : {});
+      setCryptoError(res.success ? '' : res.message || '');
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, [cryptoVisible]);
+
+  const activeWallet = useMemo(
+    () => wallets.find((w) => w.currency === activeCurrency) || wallets[0] || null,
+    [wallets, activeCurrency]
+  );
+
   const onRefresh = async () => {
     setRefreshing(true);
     await loadData(false);
     setRefreshing(false);
   };
 
-  const handleActionPress = (actionId) => {
-    if (actionId === 'trade') {
+  const handleFeaturePress = (id) => {
+    if (id === 'send') {
+      setSendSheetOpen(true);
+      return;
+    }
+    if (id === 'trade') {
       router.push('/trade');
       return;
     }
-    setActiveModalAction(actionId);
+    setActiveModalAction(id);
   };
 
   const handleAddMoney = async (currency, amount) => {
@@ -223,6 +231,7 @@ if (txRes.success) {
 
   const openCrypto = (mode) => {
     setCryptoMode(mode);
+    setSendSheetOpen(false);
     setCryptoVisible(true);
   };
 
@@ -270,20 +279,30 @@ if (txRes.success) {
     return res;
   };
 
-  const handleMarkAllNotificationsRead = async () => {
-    const res = await notificationService.markAllAsRead();
-    if (res.success) {
-      setNotifications(res.data.notifications);
-      setUnreadCount(0);
-    }
-  };
+  const searchTerm = search.trim().toLowerCase();
+  const matchedTransactions = searchTerm
+    ? transactions.filter((tx) =>
+        `${tx.title || ''} ${tx.category || ''} ${tx.reference || ''}`
+          .toLowerCase()
+          .includes(searchTerm)
+      )
+    : transactions;
+  const visibleTransactions = searchTerm
+    ? matchedTransactions.slice(0, 12)
+    : matchedTransactions.slice(0, 3);
+
+  const balance = Number(activeWallet?.balance) || 0;
+  const symbol = activeWallet?.symbol || '$';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <HomeHeader
-        onProfilePress={() => router.push('/(tabs)/profile')}
-        onNotificationPress={() => setNotificationModalVisible(true)}
-        unreadNotificationsCount={unreadCount}
+      <TopBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search transactions"
+        actionIcon={CreditCard}
+        actionLabel="My cards"
+        onActionPress={() => router.push('/(tabs)/cards')}
       />
 
       <ScrollView
@@ -302,96 +321,165 @@ if (txRes.success) {
           <DashboardSkeleton />
         ) : (
           <>
-            <BalanceCard
-              totalUsd={totalUsd}
-              isBalanceVisible={isBalanceVisible}
-              onToggleVisibility={() => setIsBalanceVisible(!isBalanceVisible)}
-              activeCurrency={selectedWallet?.currency || 'USD'}
-              onCurrencySelectPress={() => {
-                setActiveModalAction('exchange');
-              }}
-              userTag={user?.tag}
-            />
-
-            <QuickActions onActionPress={handleActionPress} />
-
-            {/* Crypto section (before accounts/wallets) */}
-            <View style={[styles.cryptoSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.cryptoHeader}>
-                <Text style={[styles.cryptoTitle, { color: colors.text }]}>Crypto</Text>
-                <Text style={[styles.cryptoSubtitle, { color: colors.textSecondary }]}>
-                  USD + crypto holdings
+            <View style={styles.accountRow}>
+              <TouchableOpacity
+                style={[styles.accountPill, { backgroundColor: colors.card, borderColor: colors.border }]}
+                onPress={() => setAccountPickerOpen(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.accountFlag}>{activeWallet?.flag || '🌐'}</Text>
+                <Text style={[styles.accountText, { color: colors.text }]}>
+                  {activeWallet?.currency || 'USD'} account
                 </Text>
-              </View>
-              {cryptoHoldings.length === 0 ? (
-                <Text style={[styles.cryptoEmpty, { color: colors.textSecondary }]}>
-                  {cryptoError || 'No crypto holdings yet.'}
-                </Text>
-              ) : (
-                cryptoHoldings.map((holding) => (
-                  <View key={holding.asset} style={[styles.cryptoRow, { borderBottomColor: colors.border }]}>
-                    <View>
-                      <Text style={[styles.cryptoAsset, { color: colors.text }]}>{holding.asset}</Text>
-                      <Text style={[styles.cryptoName, { color: colors.textSecondary }]}>{holding.name}</Text>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[styles.cryptoAmount, { color: colors.text }]}>
-                        {Number(holding.amount).toFixed(8)}
-                      </Text>
-                      <Text style={[styles.cryptoUsd, { color: colors.textSecondary }]}>
-                        ≈ ${Number(holding.usdValue).toFixed(2)}
-                      </Text>
-                    </View>
-                  </View>
-                ))
-              )}
-              <View style={styles.cryptoActions}>
-                <TouchableOpacity
-                  style={[styles.cryptoActionBtn, { backgroundColor: colors.primary }]}
-                  onPress={() => openCrypto('convert')}
-                >
-                  <Text style={styles.cryptoActionText}>Convert</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.cryptoActionBtn, { backgroundColor: colors.primaryLight }]}
-                  onPress={() => openCrypto('buy')}
-                >
-                  <Text style={[styles.cryptoActionText, { color: colors.primary }]}>Buy</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.cryptoActionBtn, { backgroundColor: colors.primaryLight }]}
-                  onPress={() => openCrypto('send')}
-                >
-                  <Text style={[styles.cryptoActionText, { color: colors.primary }]}>Send</Text>
-                </TouchableOpacity>
-              </View>
+                <ChevronDown size={14} color={colors.textSecondary} />
+              </TouchableOpacity>
+
+              <Text style={[styles.totalText, { color: colors.textSecondary }]}>
+                ≈ ${totalUsd.toFixed(2)} total
+              </Text>
             </View>
 
-            <WalletCarousel
-              wallets={wallets}
-              selectedWalletId={selectedWallet?.id}
-              onSelectWallet={(w) => setSelectedWallet(w)}
-              onAddCurrency={() => {
-                Alert.alert(
-                  'Add Currency Wallet',
-                  'Multi-currency accounts support USD, GBP and EUR with immediate double-entry verification.',
-                  [{ text: 'Got it' }]
-                );
-              }}
-            />
+            <View style={styles.balanceBlock}>
+              <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>
+                Available balance
+              </Text>
+              <Text style={[styles.balanceValue, { color: colors.text }]}>
+                {symbol}
+                {balance.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </Text>
+              <Text style={[styles.balanceHint, { color: colors.textMuted }]}>
+                {activeWallet?.name || 'Multi-currency account'}
+              </Text>
+            </View>
 
-            <SpendingAnalyticsCard analytics={analytics} />
+            <FeatureGrid items={FEATURES} onPress={handleFeaturePress} />
 
             <RecentTransactions
-              transactions={transactions}
+              transactions={visibleTransactions}
               onSelectTransaction={(tx) => setSelectedTx(tx)}
-              onSeeAll={() => router.push('/(tabs)/wallet')}
+              onSeeAll={() => router.push('/(tabs)/payments')}
+              seeAllLabel="View more"
+              title={searchTerm ? 'Search results' : 'Last transactions'}
+            />
+
+            <CardSummary
+              title="My cards"
+              cards={cards}
+              loading={cardsLoading}
+              onAddCard={() => router.push('/(tabs)/cards')}
             />
           </>
         )}
       </ScrollView>
 
-      {/* Quick Action Modal (Add, Send, Request, Exchange) */}
+      {/* Account type picker */}
+      <Modal visible={accountPickerOpen} transparent animationType="fade">
+        <TouchableOpacity
+          style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}
+          activeOpacity={1}
+          onPress={() => setAccountPickerOpen(false)}
+        >
+          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.sheetTitle, { color: colors.text }]}>Account type</Text>
+            <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
+              Choose which currency account your home screen shows.
+            </Text>
+            {wallets.map((wallet) => {
+              const selected = wallet.currency === activeWallet?.currency;
+              return (
+                <TouchableOpacity
+                  key={wallet.id}
+                  style={[
+                    styles.optionRow,
+                    {
+                      backgroundColor: selected ? colors.primaryLight : colors.cardSecondary,
+                      borderColor: selected ? colors.primary : colors.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setActiveCurrency(wallet.currency);
+                    setAccountPickerOpen(false);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.accountFlag}>{wallet.flag}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.optionTitle, { color: colors.text }]}>
+                      {wallet.currency} account
+                    </Text>
+                    <Text style={[styles.optionSub, { color: colors.textSecondary }]}>
+                      {wallet.name}
+                    </Text>
+                  </View>
+                  <Text style={[styles.optionValue, { color: colors.text }]}>
+                    {wallet.symbol}
+                    {Number(wallet.balance).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </Text>
+                  {selected ? <Check size={16} color={colors.primary} /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Send chooser: deposit or crypto */}
+      <Modal visible={sendSheetOpen} transparent animationType="fade">
+        <TouchableOpacity
+          style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}
+          activeOpacity={1}
+          onPress={() => setSendSheetOpen(false)}
+        >
+          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.sheetTitle, { color: colors.text }]}>Send</Text>
+            <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
+              Deposit money into a currency account or move your crypto.
+            </Text>
+
+            <TouchableOpacity
+              style={[styles.optionRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}
+              onPress={() => {
+                setSendSheetOpen(false);
+                setActiveModalAction('add');
+              }}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: colors.primaryLight }]}>
+                <Wallet size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.optionTitle, { color: colors.text }]}>Deposit</Text>
+                <Text style={[styles.optionSub, { color: colors.textSecondary }]}>
+                  Add money to your {activeWallet?.currency || 'USD'} account
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.optionRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}
+              onPress={() => openCrypto('convert')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: colors.primaryLight }]}>
+                <Coins size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.optionTitle, { color: colors.text }]}>Crypto</Text>
+                <Text style={[styles.optionSub, { color: colors.textSecondary }]}>
+                  Send or convert your crypto holdings
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
       <ActionModal
         visible={!!activeModalAction}
         actionType={activeModalAction}
@@ -403,16 +491,6 @@ if (txRes.success) {
         onSubmitExchange={handleExchange}
       />
 
-      {/* Notifications Bottom Sheet Modal */}
-      <NotificationModal
-        visible={notificationModalVisible}
-        notifications={notifications}
-        unreadCount={unreadCount}
-        onClose={() => setNotificationModalVisible(false)}
-        onMarkAllAsRead={handleMarkAllNotificationsRead}
-      />
-
-      {/* Crypto Modal */}
       <CryptoConvertModal
         visible={cryptoVisible}
         mode={cryptoMode}
@@ -426,10 +504,10 @@ if (txRes.success) {
         onSend={handleCryptoSend}
       />
 
-      {/* Transaction Details Modal */}
-      {selectedTx && (
+      {/* Transaction details */}
+      {selectedTx ? (
         <Modal visible={!!selectedTx} transparent animationType="fade">
-          <View style={[styles.detailOverlay, { backgroundColor: colors.modalOverlay }]}>
+          <View style={[styles.overlay, styles.overlayCenter, { backgroundColor: colors.modalOverlay }]}>
             <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Text style={[styles.detailTitle, { color: colors.text }]}>{selectedTx.title}</Text>
               <Text style={[styles.detailCategory, { color: colors.textSecondary }]}>
@@ -455,28 +533,18 @@ if (txRes.success) {
                       { color: selectedTx.status === 'completed' ? colors.success : colors.warning },
                     ]}
                   >
-                    {selectedTx.status.toUpperCase()}
+                    {String(selectedTx.status || '').toUpperCase()}
                   </Text>
                 </View>
                 <View style={styles.detailRow}>
                   <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Reference</Text>
                   <Text style={[styles.infoVal, { color: colors.text }]}>{selectedTx.reference}</Text>
                 </View>
-                <View style={styles.detailRow}>
-                  <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Ledger Unit</Text>
-                  <Text style={[styles.infoVal, { color: colors.text }]}>Double-entry verified</Text>
-                </View>
-                {selectedTx.fee !== undefined ? (
-                  <View style={styles.detailRow}>
-                    <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Transaction Fee</Text>
-                    <Text style={[styles.infoVal, { color: colors.text }]}>$0.00 (Free)</Text>
-                  </View>
-                ) : null}
               </View>
 
-              <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
+              <View style={styles.detailActions}>
                 <TouchableOpacity
-                  style={[styles.closeDetailBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                  style={[styles.detailBtn, { backgroundColor: colors.primary }]}
                   onPress={() => {
                     const tx = selectedTx;
                     Share.share({
@@ -484,43 +552,43 @@ if (txRes.success) {
                     }).catch(() => {});
                   }}
                 >
-                  <Text style={styles.closeDetailText}>Share / Download</Text>
+                  <Text style={styles.detailBtnText}>Share</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, flex: 1 }]}
+                  style={[styles.detailBtn, { backgroundColor: colors.cardSecondary }]}
                   onPress={() => setSelectedTx(null)}
                 >
-                  <Text style={[styles.closeDetailText, { color: colors.text }]}>Close</Text>
+                  <Text style={[styles.detailBtnText, { color: colors.text }]}>Close</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </View>
         </Modal>
-      )}
+      ) : null}
 
-      {/* Transaction PIN Setup Modal */}
+      {/* Transaction PIN setup */}
       <Modal visible={pinSetupVisible} transparent animationType="fade">
-        <View style={[styles.detailOverlay, { backgroundColor: colors.modalOverlay }]}>
+        <View style={[styles.overlay, styles.overlayCenter, { backgroundColor: colors.modalOverlay }]}>
           <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.detailTitle, { color: colors.text }]}>Transaction PIN Required</Text>
-            <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 20, textAlign: 'center' }}>
+            <Text style={[styles.pinText, { color: colors.textSecondary }]}>
               You need to set up a transaction PIN before you can transfer money or send crypto.
             </Text>
-            <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
+            <View style={styles.detailActions}>
               <TouchableOpacity
-                style={[styles.closeDetailBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                style={[styles.detailBtn, { backgroundColor: colors.primary }]}
                 onPress={() => {
                   setPinSetupVisible(false);
                   router.push('/(tabs)/profile');
                 }}
               >
-                <Text style={styles.closeDetailText}>Set now</Text>
+                <Text style={styles.detailBtnText}>Set now</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.closeDetailBtn, { backgroundColor: colors.cardSecondary, flex: 1 }]}
+                style={[styles.detailBtn, { backgroundColor: colors.cardSecondary }]}
                 onPress={() => setPinSetupVisible(false)}
               >
-                <Text style={[styles.closeDetailText, { color: colors.text }]}>Later</Text>
+                <Text style={[styles.detailBtnText, { color: colors.text }]}>Later</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -534,66 +602,137 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  tagRow: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  scrollContent: {
+    paddingBottom: 28,
   },
-  tagLabel: { fontSize: 12, fontWeight: '600' },
-  tagValue: { fontSize: 14, fontWeight: '700', flex: 1 },
-  tagHint: { fontSize: 10 },
-  themeRow: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
+  accountRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    marginBottom: 14,
+    gap: 10,
   },
-  scrollContent: {
-    paddingBottom: 24,
+  accountPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  detailOverlay: {
+  accountFlag: {
+    fontSize: 16,
+  },
+  accountText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  totalText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  balanceBlock: {
+    paddingHorizontal: 20,
+    marginBottom: 22,
+  },
+  balanceLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  balanceValue: {
+    fontSize: 40,
+    fontWeight: '800',
+    letterSpacing: -1.2,
+    marginTop: 4,
+  },
+  balanceHint: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  overlay: {
     flex: 1,
+    justifyContent: 'flex-end',
+    padding: 16,
+  },
+  overlayCenter: {
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
+  sheet: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    gap: 10,
+  },
+  sheetTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  sheetSub: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 4,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  optionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  optionSub: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  optionValue: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
   detailCard: {
     width: '100%',
     borderRadius: 24,
-    padding: 24,
+    padding: 22,
     borderWidth: 1,
     alignItems: 'center',
   },
   detailTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '700',
     marginBottom: 4,
     textAlign: 'center',
   },
   detailCategory: {
     fontSize: 13,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   detailAmount: {
-    fontSize: 32,
+    fontSize: 30,
     fontWeight: '800',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   detailInfoBox: {
     width: '100%',
     borderRadius: 16,
     padding: 16,
     gap: 12,
-    marginBottom: 20,
+    marginBottom: 18,
   },
   detailRow: {
     flexDirection: 'row',
@@ -606,45 +745,27 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  closeDetailBtn: {
+  detailActions: {
+    flexDirection: 'row',
+    gap: 10,
     width: '100%',
-    height: 48,
+  },
+  detailBtn: {
+    flex: 1,
+    height: 46,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeDetailText: {
+  detailBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
   },
-  cryptoSection: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
+  pinText: {
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 18,
+    textAlign: 'center',
   },
-  cryptoHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 8,
-  },
-  cryptoTitle: { fontSize: 16, fontWeight: '700' },
-  cryptoSubtitle: { fontSize: 12 },
-  cryptoEmpty: { fontSize: 13, paddingVertical: 8 },
-  cryptoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  cryptoAsset: { fontSize: 15, fontWeight: '700' },
-  cryptoName: { fontSize: 11 },
-  cryptoAmount: { fontSize: 14, fontWeight: '600' },
-  cryptoUsd: { fontSize: 11 },
-  cryptoActions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  cryptoActionBtn: { flex: 1, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  cryptoActionText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
 });

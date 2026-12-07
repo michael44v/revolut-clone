@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TrendingUp, TrendingDown, ChevronLeft } from 'lucide-react-native';
+import { TrendingUp, TrendingDown } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { tradingService } from '../services/tradingService';
 import { walletService } from '../services/walletService';
 import PriceChart from '../components/PriceChart';
+import TopBar from '../components/TopBar';
 
 function formatPrice(value) {
   const number = Number(value);
@@ -36,6 +37,7 @@ export default function TradeScreen() {
   const [savingEdit, setSavingEdit] = useState('');
   const [usdBalance, setUsdBalance] = useState(0);
   const [totalBalance, setTotalBalance] = useState(0);
+  const [search, setSearch] = useState('');
 
   async function load() {
     const [m, p, w] = await Promise.all([
@@ -180,18 +182,27 @@ export default function TradeScreen() {
     }
   }
 
+  const marketTerm = search.trim().toLowerCase();
+  const visibleMarkets = marketTerm
+    ? markets.filter((m) => `${m.symbol || ''} ${m.name || ''}`.toLowerCase().includes(marketTerm))
+    : markets;
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={10} accessibilityLabel="Back">
-          <ChevronLeft size={24} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>Trade</Text>
-      </View>
+      <TopBar
+        title="Trade"
+        showBack
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search markets"
+        actionIcon={TrendingUp}
+        actionLabel="Trade history"
+        onActionPress={() => router.push('/history')}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         {/* Market selector */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.marketRow}>
-          {markets.map((m) => (
+          {visibleMarkets.map((m) => (
             <TouchableOpacity
               key={m.market_uid}
               onPress={() => setSelected(m)}

@@ -25,6 +25,8 @@ export default function RecentTransactions({
   transactions = [],
   onSelectTransaction,
   onSeeAll,
+  seeAllLabel = 'See all',
+  title = 'Recent Transactions',
 }) {
   const { colors } = useTheme();
 
@@ -37,12 +39,12 @@ export default function RecentTransactions({
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          Recent Transactions
+          {title}
         </Text>
 
         <TouchableOpacity onPress={onSeeAll} style={styles.seeAllBtn}>
           <Text style={[styles.seeAllText, { color: colors.primary }]}>
-            See all
+            {seeAllLabel}
           </Text>
           <ChevronRight size={14} color={colors.primary} />
         </TouchableOpacity>

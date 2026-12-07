@@ -1,16 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Hotel, Smartphone, Plane, Shield, Wallet, Gift, ChevronLeft } from 'lucide-react-native';
+import { Hotel, Smartphone, Plane, Shield, Wallet, Gift } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { travelService } from '../services/travelService';
 import { rewardsService } from '../services/rewardsService';
-import { useRouter } from 'expo-router';
+import TopBar from '../components/TopBar';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 
 export default function TravelScreen({ embedded = false } = {}) {
   const { colors } = useTheme();
   const router = useRouter();
-  const [tab, setTab] = useState('hotels');
+  const params = useLocalSearchParams();
+  const tabParam = Array.isArray(params?.tab) ? params.tab[0] : params?.tab;
+  const [pendingTab, setPendingTab] = useState('hotels');
+  const tab = tabParam || pendingTab;
+  const setTab = (key) => {
+    setPendingTab(key);
+    if (tabParam && tabParam !== key) router.setParams({ tab: key });
+  };
+  const [topSearch, setTopSearch] = useState('');
   const [hotels, setHotels] = useState([]);
   const [esims, setEsims] = useState([]);
   const [lounges, setLounges] = useState([]);
@@ -147,6 +156,17 @@ export default function TravelScreen({ embedded = false } = {}) {
     if (r.success) loadAll();
   }
 
+  const term = topSearch.trim().toLowerCase();
+  const filteredHotels = hotelResults.filter(
+    (h) => !term || `${h.name} ${h.city} ${h.country}`.toLowerCase().includes(term)
+  );
+  const filteredEsims = esimPlans.filter(
+    (p) => !term || `${p.plan_name} ${p.country_region}`.toLowerCase().includes(term)
+  );
+  const filteredLounges = loungeResults.filter(
+    (l) => !term || `${l.lounge_name} ${l.airport} ${l.city}`.toLowerCase().includes(term)
+  );
+
   const tabs = [
     { key: 'hotels', label: 'Hotels', icon: Hotel },
     { key: 'esims', label: 'eSIMs', icon: Smartphone },
@@ -164,12 +184,16 @@ export default function TravelScreen({ embedded = false } = {}) {
       {...(embedded ? {} : { edges: ['top'] })}
     >
       {!embedded && (
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={10} accessibilityLabel="Back">
-            <ChevronLeft size={24} color={colors.text} />
-          </TouchableOpacity>
-          <Text style={[styles.title, { color: colors.text }]}>Travel & Lifestyle</Text>
-        </View>
+        <TopBar
+          title="Travel & lifestyle"
+          showBack
+          searchValue={topSearch}
+          onSearchChange={setTopSearch}
+          searchPlaceholder="Search this page"
+          actionIcon={Plane}
+          actionLabel="Lounge passes"
+          onActionPress={() => setTab('lounges')}
+        />
       )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabRow}>
         {tabs.map((t) => {
@@ -196,7 +220,7 @@ export default function TravelScreen({ embedded = false } = {}) {
             </View>
 
             <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Available hotels ({hotelResults.length})</Text>
-            {hotelResults.slice(0, 12).map((h) => (
+            {filteredHotels.slice(0, 12).map((h) => (
               <View key={h.hotel_id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{h.name}</Text>
                 <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{h.city}, {h.country} · ★ {Number(h.rating).toFixed(1)}</Text>
@@ -238,7 +262,7 @@ export default function TravelScreen({ embedded = false } = {}) {
             </View>
 
             <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Available eSIM plans ({esimPlans.length})</Text>
-            {esimPlans.slice(0, 12).map((p) => (
+            {filteredEsims.slice(0, 12).map((p) => (
               <View key={p.plan_id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{p.plan_name}</Text>
                 <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{p.country_region} · {p.data_gb}GB · {p.validity_days} days</Text>
@@ -280,7 +304,7 @@ export default function TravelScreen({ embedded = false } = {}) {
             </View>
 
             <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Available lounges ({loungeResults.length})</Text>
-            {loungeResults.slice(0, 12).map((l) => (
+            {filteredLounges.slice(0, 12).map((l) => (
               <View key={l.lounge_id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{l.lounge_name}</Text>
                 <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{l.airport} · {l.city}, {l.country}</Text>

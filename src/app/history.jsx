@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { useRouter } from 'expo-router';
+import { RefreshCw } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { tradingService } from '../services/tradingService';
 import { apiRequest } from '../services/api';
+import TopBar from '../components/TopBar';
 
 export default function HistoryScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
   const [trades, setTrades] = useState([]);
   const [statements, setStatements] = useState([]);
   const [asset, setAsset] = useState('');
@@ -47,12 +46,16 @@ export default function HistoryScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={10} accessibilityLabel="Back">
-          <ChevronLeft size={24} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>History & Statements</Text>
-      </View>
+      <TopBar
+        title="History & statements"
+        showBack
+        searchValue={asset}
+        onSearchChange={setAsset}
+        searchPlaceholder="Search trade history"
+        actionIcon={RefreshCw}
+        actionLabel="Reload history"
+        onActionPress={loadTrades}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Trade History</Text>

@@ -2,10 +2,18 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, CreditCard, User, Menu } from 'lucide-react-native';
+import { Home, TrendingUp, CreditCard, Coins, Gift } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 
-const VISIBLE_TABS = ['index', 'wallet', 'profile', 'more'];
+const TAB_META = {
+  index: { label: 'Home', icon: Home },
+  invest: { label: 'Invest', icon: TrendingUp },
+  payments: { label: 'Payments', icon: CreditCard },
+  crypto: { label: 'Crypto', icon: Coins },
+  rewards: { label: 'RevPoints', icon: Gift },
+};
+
+const VISIBLE_TABS = Object.keys(TAB_META);
 
 function CustomTabBar({ state, descriptors }) {
   const { colors } = useTheme();
@@ -23,58 +31,56 @@ function CustomTabBar({ state, descriptors }) {
         },
       ]}
     >
-      {state.routes.filter((route) => VISIBLE_TABS.includes(route.name)).map((route) => {
-        const { options } = descriptors[route.key];
-        const isFocused = state.routes[state.index]?.key === route.key;
+      {state.routes
+        .filter((route) => VISIBLE_TABS.includes(route.name))
+        .map((route) => {
+          const { options } = descriptors[route.key];
+          const isFocused = state.routes[state.index]?.key === route.key;
+          const meta = TAB_META[route.name];
+          const IconComponent = meta.icon;
 
-        const onPress = () => {
-          if (!isFocused) {
-            router.navigate(route.name === 'index' ? '/(tabs)' : `/(tabs)/${route.name}`);
-          }
-        };
+          const onPress = () => {
+            if (!isFocused) {
+              router.navigate(route.name === 'index' ? '/(tabs)' : `/(tabs)/${route.name}`);
+            }
+          };
 
-        const activeColor = colors.primary;
-        const inactiveColor = colors.textSecondary;
-        const iconSize = 22;
+          const activeColor = colors.primary;
+          const inactiveColor = colors.textSecondary;
+          const label = options.tabBarLabel || meta.label;
 
-        let IconComponent = Home;
-        if (route.name === 'wallet') IconComponent = CreditCard;
-        if (route.name === 'profile') IconComponent = User;
-        if (route.name === 'more') IconComponent = Menu;
-
-        const label = options.tabBarLabel || route.name;
-
-        return (
-          <TouchableOpacity
-            key={route.key}
-            accessibilityRole="button"
-            accessibilityState={isFocused ? { selected: true } : {}}
-            accessibilityLabel={label}
-            onPress={onPress}
-            activeOpacity={0.7}
-            style={styles.tabButton}
-          >
-            <View style={[styles.iconWrapper, isFocused && { backgroundColor: colors.primaryLight }]}>
-              <IconComponent
-                size={iconSize}
-                color={isFocused ? activeColor : inactiveColor}
-                strokeWidth={isFocused ? 2.4 : 1.8}
-              />
-            </View>
-            <Text
-              style={[
-                styles.tabLabel,
-                {
-                  color: isFocused ? activeColor : inactiveColor,
-                  fontWeight: isFocused ? '600' : '500',
-                },
-              ]}
+          return (
+            <TouchableOpacity
+              key={route.key}
+              accessibilityRole="button"
+              accessibilityState={isFocused ? { selected: true } : {}}
+              accessibilityLabel={label}
+              onPress={onPress}
+              activeOpacity={0.7}
+              style={styles.tabButton}
             >
-              {label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
+              <View style={[styles.iconWrapper, isFocused && { backgroundColor: colors.primaryLight }]}>
+                <IconComponent
+                  size={21}
+                  color={isFocused ? activeColor : inactiveColor}
+                  strokeWidth={isFocused ? 2.4 : 1.8}
+                />
+              </View>
+              <Text
+                style={[
+                  styles.tabLabel,
+                  {
+                    color: isFocused ? activeColor : inactiveColor,
+                    fontWeight: isFocused ? '700' : '500',
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
     </View>
   );
 }
@@ -87,44 +93,15 @@ export default function TabLayout() {
         headerShown: false,
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          tabBarLabel: 'Home',
-        }}
-      />
-      <Tabs.Screen
-        name="wallet"
-        options={{
-          tabBarLabel: 'Wallet',
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          tabBarLabel: 'Profile',
-        }}
-      />
-      <Tabs.Screen
-        name="more"
-        options={{
-          tabBarLabel: 'More',
-        }}
-      />
-      <Tabs.Screen
-        name="cards"
-        options={{
-          href: null,
-          tabBarLabel: 'Cards',
-        }}
-      />
-      <Tabs.Screen
-        name="payments"
-        options={{
-          href: null,
-          tabBarLabel: 'Payments',
-        }}
-      />
+      <Tabs.Screen name="index" options={{ tabBarLabel: 'Home' }} />
+      <Tabs.Screen name="invest" options={{ tabBarLabel: 'Invest' }} />
+      <Tabs.Screen name="payments" options={{ tabBarLabel: 'Payments' }} />
+      <Tabs.Screen name="crypto" options={{ tabBarLabel: 'Crypto' }} />
+      <Tabs.Screen name="rewards" options={{ tabBarLabel: 'RevPoints' }} />
+      <Tabs.Screen name="profile" options={{ href: null }} />
+      <Tabs.Screen name="cards" options={{ href: null }} />
+      <Tabs.Screen name="more" options={{ href: null }} />
+      <Tabs.Screen name="wallet" options={{ href: null }} />
     </Tabs>
   );
 }
@@ -160,7 +137,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     marginTop: 2,
   },
 });

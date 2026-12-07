@@ -1,16 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Modal, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowUpRight, ArrowDownLeft, Wallet, Plus, ChevronLeft } from 'lucide-react-native';
-import { useRouter } from 'expo-router';
+import { ArrowUpRight, ArrowDownLeft, Wallet, Plus } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { analyticsService, savingsService } from '../services/dashboardService';
 import { walletService } from '../services/walletService';
 import { financialStore } from '../services/financialStore';
+import TopBar from '../components/TopBar';
 
 export default function AnalyticsScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
   const [data, setData] = useState(null);
   const [pockets, setPockets] = useState([]);
   const [wallets, setWallets] = useState([]);
@@ -20,6 +19,7 @@ export default function AnalyticsScreen() {
   const [planType, setPlanType] = useState('flexible');
   const [planCurrency, setPlanCurrency] = useState('USD');
   const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -49,14 +49,23 @@ export default function AnalyticsScreen() {
     };
   }, []);
 
+  const analyticsTerm = search.trim().toLowerCase();
+  const visiblePockets = pockets.filter(
+    (p) => !analyticsTerm || `${p.name || ''}`.toLowerCase().includes(analyticsTerm)
+  );
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={10} accessibilityLabel="Back">
-          <ChevronLeft size={24} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>Analytics & Insights</Text>
-      </View>
+      <TopBar
+        title="Analytics & insights"
+        showBack
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search savings plans"
+        actionIcon={Plus}
+        actionLabel="New savings plan"
+        onActionPress={() => setShowCreate(true)}
+      />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Cashflow overview */}
@@ -146,7 +155,7 @@ export default function AnalyticsScreen() {
               <Text style={styles.createPlanText}>New plan</Text>
             </TouchableOpacity>
           </View>
-          {pockets.map((p) => {
+          {visiblePockets.map((p) => {
             const pct = Math.round((p.currentAmount / p.targetAmount) * 100);
             return (
               <View

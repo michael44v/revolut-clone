@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
+import { Phone } from 'lucide-react-native';
 import { supportService } from '../services/supportService';
+import TopBar from '../components/TopBar';
 
 export default function SupportScreen() {
   const { colors } = useTheme();
@@ -11,6 +13,7 @@ export default function SupportScreen() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [phone, setPhone] = useState('');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -47,16 +50,25 @@ export default function SupportScreen() {
     }
   }
 
+  const supportTerm = search.trim().toLowerCase();
+  const visibleMessages = supportTerm
+    ? messages.filter((m) => String(m.content || '').toLowerCase().includes(supportTerm))
+    : messages;
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Support</Text>
-        <TouchableOpacity onPress={callSupport} style={[styles.callBtn, { backgroundColor: colors.chip }]}>
-          <Text style={{ color: colors.text, fontWeight: '600', fontSize: 12 }}>Talk to human</Text>
-        </TouchableOpacity>
-      </View>
+      <TopBar
+        title="Support"
+        showBack
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search this conversation"
+        actionIcon={Phone}
+        actionLabel="Talk to a human"
+        onActionPress={callSupport}
+      />
       <ScrollView contentContainerStyle={styles.messages}>
-        {messages.map((m, i) => (
+        {visibleMessages.map((m, i) => (
           <View key={i} style={[styles.bubble, m.sender === 'user' ? styles.userBubble : styles.aiBubble, { backgroundColor: m.sender === 'user' ? colors.primary : colors.card }]}>
             <Text style={{ color: m.sender === 'user' ? '#fff' : colors.text }}>{m.content}</Text>
           </View>

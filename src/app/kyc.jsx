@@ -12,13 +12,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
-  ChevronLeft,
   ChevronRight,
   Check,
   Camera,
   FileText,
   Clock,
   ShieldAlert,
+  ShieldCheck,
   ScanFace,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -27,6 +27,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../services/api';
 import { VerifiedBadge } from '../components/KycBadge';
 import LiveFaceCapture from '../components/LiveFaceCapture';
+import TopBar from '../components/TopBar';
 
 const DOCUMENT_TYPES = [
   { id: 'passport', label: 'Passport', description: 'Photo page with your details' },
@@ -250,13 +251,14 @@ export default function KycScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()} activeOpacity={0.7}>
-          <ChevronLeft size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Identity verification</Text>
-        <View style={styles.backBtn} />
-      </View>
+      <TopBar
+        title="Identity verification"
+        showBack
+        searchPlaceholder="Search verification steps"
+        actionIcon={ShieldCheck}
+        actionLabel="Verification status"
+        onActionPress={() => router.push('/(tabs)/profile')}
+      />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {renderStatusCard()}

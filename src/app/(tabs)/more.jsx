@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { BarChart3, TrendingUp, Clock, Plane, MessageCircle, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
+import TopBar from '../../components/TopBar';
 
 const ITEMS = [
   { key: 'analytics', label: 'Analytics', description: 'Spending insights and portfolio breakdown', icon: BarChart3, path: '/analytics' },
@@ -16,22 +17,35 @@ const ITEMS = [
 export default function MoreScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const visibleItems = ITEMS.filter(
+    (item) =>
+      !term || `${item.label} ${item.description}`.toLowerCase().includes(term)
+  );
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>More</Text>
-      </View>
+      <TopBar
+        title="More"
+        showBack
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search features"
+        actionIcon={BarChart3}
+        actionLabel="Analytics"
+        onActionPress={() => router.push('/analytics')}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>EXPLORE</Text>
         <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {ITEMS.map((item, index) => {
+          {visibleItems.map((item, index) => {
             const Icon = item.icon;
             return (
               <TouchableOpacity
                 key={item.key}
-                style={[styles.row, index < ITEMS.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border }]}
+                style={[styles.row, index < visibleItems.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border }]}
                 onPress={() => router.push(item.path)}
                 activeOpacity={0.7}
               >

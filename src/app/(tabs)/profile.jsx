@@ -15,6 +15,7 @@ import {
   ScanFace,
   Bell,
   Camera,
+  CreditCard,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -25,6 +26,7 @@ import { biometricsService } from '../../utils/biometrics';
 import { storage } from '../../utils/storage';
 import { KycStatusBadge } from '../../components/KycBadge';
 import TwoFactorSetupModal from '../../components/TwoFactorSetupModal';
+import TopBar from '../../components/TopBar';
 
 const BIOMETRICS_PREF_KEY = 'app_biometrics_enabled';
 
@@ -183,9 +185,14 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Profile & Settings</Text>
-      </View>
+      <TopBar
+        title="Profile & settings"
+        showBack
+        searchPlaceholder="Search settings"
+        actionIcon={CreditCard}
+        actionLabel="My cards"
+        onActionPress={() => router.push('/(tabs)/cards')}
+      />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* User Card with Interactive Avatar Changer */}

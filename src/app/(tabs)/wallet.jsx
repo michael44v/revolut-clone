@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import CardsScreen from './cards';
 import PaymentsScreen from './payments';
 import TravelScreen from '../travel';
+import TopBar from '../../components/TopBar';
 
 const SEGMENTS = [
   { key: 'cards', label: 'Cards' },
@@ -18,9 +19,7 @@ export default function WalletScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Wallet</Text>
-      </View>
+      <TopBar title="Wallet" showBack searchPlaceholder="Search wallet" />
 
       <View style={[styles.segmentRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
         {SEGMENTS.map((item) => (

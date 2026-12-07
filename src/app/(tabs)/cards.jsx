@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { cardService } from '../../services/dashboardService';
 import { financialStore } from '../../services/financialStore';
+import TopBar from '../../components/TopBar';
 
 export default function CardsScreen({ embedded = false } = {}) {
   const router = useRouter();
@@ -16,6 +17,7 @@ export default function CardsScreen({ embedded = false } = {}) {
   const [cards, setCards] = useState([]);
   const [showNumbers, setShowNumbers] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState('');
 
   const handleGetCard = async () => {
     if (creating) return;
@@ -124,33 +126,49 @@ const toggleFreeze = async (cardId) => {
 };
 
   const Container = embedded ? View : SafeAreaView;
+  const term = search.trim().toLowerCase();
+  const visibleCards = (Array.isArray(cards) ? cards : []).filter(
+    (c) =>
+      !term ||
+      `${c.brand || ''} ${c.type || ''} ${c.cardholderName || ''}`.toLowerCase().includes(term)
+  );
 
   return (
     <Container
       style={[styles.container, { backgroundColor: colors.background }]}
       {...(embedded ? {} : { edges: ['top'] })}
     >
-      <View style={styles.header}>
-        {!embedded && <Text style={[styles.title, { color: colors.text }]}>Virtual Cards</Text>}
-        <TouchableOpacity
-          style={[styles.newCardBtn, { backgroundColor: colors.primaryLight }]}
-          onPress={handleGetCard}
-          disabled={creating}
-          activeOpacity={0.8}
-        >
-          {creating ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : (
-            <Plus size={16} color={colors.primary} />
-          )}
-          <Text style={[styles.newCardText, { color: colors.primary }]}>
-            {creating ? 'Creating…' : 'Get Card'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+      {!embedded ? (
+        <TopBar
+          title="Cards"
+          showBack
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search cards"
+          actionIcon={Plus}
+          actionLabel="Get a new card"
+          onActionPress={handleGetCard}
+        />
+      ) : (
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={[styles.newCardBtn, { backgroundColor: colors.primaryLight }]}
+            onPress={handleGetCard}
+            disabled={creating}
+            activeOpacity={0.8}
+          >
+            {creating ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : null}
+            <Text style={[styles.newCardText, { color: colors.primary }]}>
+              {creating ? 'Creating…' : 'Get Card'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {(Array.isArray(cards) ? cards : []).map((c) => (
+      {visibleCards.map((c) => (
           <View key={c.id} style={styles.cardSection}>
             <LinearGradient
               colors={c.isFrozen ? ['#3F4452', '#1E212A'] : c.colorGradient}
