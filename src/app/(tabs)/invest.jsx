@@ -13,7 +13,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { TrendingUp, ArrowDownLeft, ArrowUpRight, Globe } from 'lucide-react-native';
+import {
+  TrendingUp,
+  Plus,
+  ArrowDown,
+  MoreHorizontal,
+  BarChart3,
+  Wallet,
+  Globe,
+} from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { walletService } from '../../services/walletService';
 import { cryptoService } from '../../services/cryptoService';
@@ -21,13 +29,16 @@ import { transactionService } from '../../services/transactionService';
 import { exchangeRateService } from '../../services/dashboardService';
 import { financialStore } from '../../services/financialStore';
 import TopBar from '../../components/TopBar';
-import FeatureGrid from '../../components/FeatureGrid';
 
 const FEATURES = [
   { id: 'trade', label: 'Trade', icon: TrendingUp },
-  { id: 'deposit', label: 'Deposit', icon: ArrowDownLeft },
-  { id: 'withdraw', label: 'Withdraw', icon: ArrowUpRight },
+  { id: 'deposit', label: 'Add money', icon: Plus },
+  { id: 'withdraw', label: 'Withdraw', icon: ArrowDown },
+  { id: 'more', label: 'More', icon: MoreHorizontal },
 ];
+
+const fmt = (n) =>
+  Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function InvestScreen() {
   const router = useRouter();
@@ -89,6 +100,7 @@ export default function InvestScreen() {
     () => holdings.reduce((sum, h) => sum + (Number(h.usdValue) || 0), 0),
     [holdings]
   );
+  const portfolioTotal = totalUsd + cryptoUsdTotal;
 
   const openSheet = (mode) => {
     setSheetMode(mode);
@@ -97,9 +109,25 @@ export default function InvestScreen() {
     setSheetCurrency(wallets[0]?.currency || 'USD');
   };
 
+  const openRates = async () => {
+    setRatesVisible(true);
+    setRatesLoading(true);
+    const res = await exchangeRateService.getLiveRates();
+    const raw = res?.data?.rates;
+    const list = Array.isArray(raw)
+      ? raw
+      : Object.entries(raw || {}).map(([pair, rate]) => ({ pair, rate }));
+    setRates(list);
+    setRatesLoading(false);
+  };
+
   const handleFeature = (id) => {
     if (id === 'trade') {
       router.push('/trade');
+      return;
+    }
+    if (id === 'more') {
+      openRates();
       return;
     }
     openSheet(id);
@@ -146,18 +174,6 @@ export default function InvestScreen() {
     }
   };
 
-  const openRates = async () => {
-    setRatesVisible(true);
-    setRatesLoading(true);
-    const res = await exchangeRateService.getLiveRates();
-    const raw = res?.data?.rates;
-    const list = Array.isArray(raw)
-      ? raw
-      : Object.entries(raw || {}).map(([pair, rate]) => ({ pair, rate }));
-    setRates(list);
-    setRatesLoading(false);
-  };
-
   const term = search.trim().toLowerCase();
   const visibleWallets = term
     ? wallets.filter((w) => `${w.currency} ${w.name}`.toLowerCase().includes(term))
@@ -168,12 +184,25 @@ export default function InvestScreen() {
 
   const activeWallet = wallets.find((w) => w.currency === sheetCurrency) || wallets[0] || null;
 
+  const SummaryRow = ({ icon: Icon, title, value, sub }) => (
+    <View style={styles.summaryRow}>
+      <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
+        <Icon size={18} color={colors.text} />
+      </View>
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, { color: colors.text }]}>{title}</Text>
+        {sub ? <Text style={[styles.rowSub, { color: colors.textSecondary }]}>{sub}</Text> : null}
+      </View>
+      {value ? <Text style={[styles.rowValue, { color: colors.text }]}>{value}</Text> : null}
+    </View>
+  );
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <TopBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search accounts or assets"
+        searchPlaceholder="Search"
         actionIcon={Globe}
         actionLabel="Global exchange rates"
         onActionPress={openRates}
@@ -186,101 +215,101 @@ export default function InvestScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        <View style={[styles.balanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>Total portfolio value</Text>
-          <Text style={[styles.balanceValue, { color: colors.text }]}>
-            ${totalUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </Text>
-          <View style={styles.balanceFooter}>
-            <View style={[styles.gainBadge, { backgroundColor: colors.successLight }]}>
-              <TrendingUp size={12} color={colors.success} />
-              <Text style={[styles.gainText, { color: colors.success }]}>Invest & earn</Text>
-            </View>
-            <Text style={[styles.balanceCrypto, { color: colors.textSecondary }]}>
-              Crypto ≈ ${cryptoUsdTotal.toFixed(2)}
-            </Text>
-          </View>
+        {/* Hero */}
+        <View style={styles.hero}>
+          <Text style={[styles.heroEyebrow, { color: colors.textSecondary }]}>Capital at risk</Text>
+          <Text style={[styles.heroValue, { color: colors.text }]}>US${fmt(portfolioTotal)}</Text>
+          <Text style={[styles.heroChange, { color: colors.textSecondary }]}>US$0 0.00%</Text>
         </View>
 
-        <FeatureGrid items={FEATURES} onPress={handleFeature} />
+        {/* Quick actions */}
+        <View style={styles.actionsRow}>
+          {FEATURES.map((f) => {
+            const Icon = f.icon;
+            return (
+              <TouchableOpacity
+                key={f.id}
+                style={styles.actionItem}
+                onPress={() => handleFeature(f.id)}
+                activeOpacity={0.75}
+              >
+                <View style={[styles.actionCircle, { backgroundColor: colors.primaryLight }]}>
+                  <Icon size={20} color={colors.text} />
+                </View>
+                <Text style={[styles.actionLabel, { color: colors.text }]} numberOfLines={1}>
+                  {f.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Your accounts</Text>
-          {loading ? (
-            <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start' }} />
-          ) : visibleWallets.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>No currency accounts found.</Text>
-          ) : (
-            <View style={[styles.listCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              {visibleWallets.map((wallet, index) => (
-                <View
-                  key={wallet.id}
-                  style={[
-                    styles.row,
-                    index < visibleWallets.length - 1 && {
-                      borderBottomWidth: 1,
-                      borderBottomColor: colors.borderSubtle,
-                    },
-                  ]}
-                >
+        {/* Summary card */}
+        <View style={[styles.card, { backgroundColor: colors.card }]}>
+          <SummaryRow
+            icon={BarChart3}
+            title="Brokerage account"
+            sub={`US$${fmt(cryptoUsdTotal)}`}
+          />
+          <SummaryRow icon={Wallet} title="Cash balance" value={`US$${fmt(totalUsd)}`} />
+        </View>
+
+        {/* Accounts */}
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Your accounts</Text>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : visibleWallets.length === 0 ? (
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>No currency accounts found.</Text>
+        ) : (
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
+            {visibleWallets.map((wallet) => (
+              <View key={wallet.id} style={styles.summaryRow}>
+                <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
                   <Text style={styles.flag}>{wallet.flag}</Text>
-                  <View style={styles.rowText}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>{wallet.currency} account</Text>
-                    <Text style={[styles.rowSub, { color: colors.textSecondary }]}>{wallet.name}</Text>
-                  </View>
-                  <Text style={[styles.rowValue, { color: colors.text }]}>
-                    {wallet.symbol}
-                    {Number(wallet.balance).toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </Text>
                 </View>
-              ))}
-            </View>
-          )}
-        </View>
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowTitle, { color: colors.text }]}>{wallet.currency} account</Text>
+                  <Text style={[styles.rowSub, { color: colors.textSecondary }]}>{wallet.name}</Text>
+                </View>
+                <Text style={[styles.rowValue, { color: colors.text }]}>
+                  {wallet.symbol}
+                  {fmt(wallet.balance)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
 
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Crypto balances</Text>
-          {loading ? (
-            <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start' }} />
-          ) : visibleHoldings.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              No crypto holdings yet. Buy crypto from the Crypto tab.
-            </Text>
-          ) : (
-            <View style={[styles.listCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              {visibleHoldings.map((holding, index) => (
-                <View
-                  key={holding.asset}
-                  style={[
-                    styles.row,
-                    index < visibleHoldings.length - 1 && {
-                      borderBottomWidth: 1,
-                      borderBottomColor: colors.borderSubtle,
-                    },
-                  ]}
-                >
-                  <View style={[styles.assetBadge, { backgroundColor: colors.primaryLight }]}>
-                    <Text style={[styles.assetBadgeText, { color: colors.primary }]}>
-                      {holding.asset}
-                    </Text>
-                  </View>
-                  <View style={styles.rowText}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>{holding.name || holding.asset}</Text>
-                    <Text style={[styles.rowSub, { color: colors.textSecondary }]}>
-                      {Number(holding.amount).toFixed(8)} {holding.asset}
-                    </Text>
-                  </View>
-                  <Text style={[styles.rowValue, { color: colors.text }]}>
-                    ${Number(holding.usdValue || 0).toFixed(2)}
+        {/* Crypto */}
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Crypto balances</Text>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : visibleHoldings.length === 0 ? (
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>
+            No crypto holdings yet. Buy crypto from the Crypto tab.
+          </Text>
+        ) : (
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
+            {visibleHoldings.map((holding) => (
+              <View key={holding.asset} style={styles.summaryRow}>
+                <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
+                  <Text style={[styles.assetBadgeText, { color: colors.primary }]}>{holding.asset}</Text>
+                </View>
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowTitle, { color: colors.text }]}>
+                    {holding.name || holding.asset}
+                  </Text>
+                  <Text style={[styles.rowSub, { color: colors.textSecondary }]}>
+                    {Number(holding.amount).toFixed(8)} {holding.asset}
                   </Text>
                 </View>
-              ))}
-            </View>
-          )}
-        </View>
+                <Text style={[styles.rowValue, { color: colors.text }]}>
+                  ${fmt(holding.usdValue)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
 
       {/* Deposit / withdraw sheet */}
@@ -290,9 +319,9 @@ export default function InvestScreen() {
           activeOpacity={1}
           onPress={() => setSheetMode(null)}
         >
-          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.sheet, { backgroundColor: colors.card }]}>
             <Text style={[styles.sheetTitle, { color: colors.text }]}>
-              {sheetMode === 'deposit' ? 'Deposit money' : 'Withdraw money'}
+              {sheetMode === 'deposit' ? 'Add money' : 'Withdraw money'}
             </Text>
             <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
               {sheetMode === 'deposit'
@@ -308,9 +337,7 @@ export default function InvestScreen() {
                     key={wallet.id}
                     style={[
                       styles.currencyChip,
-                      {
-                        backgroundColor: selected ? colors.primary : colors.chip,
-                      },
+                      { backgroundColor: selected ? colors.primary : colors.chip },
                     ]}
                     onPress={() => setSheetCurrency(wallet.currency)}
                     activeOpacity={0.8}
@@ -329,10 +356,7 @@ export default function InvestScreen() {
             </View>
 
             <TextInput
-              style={[
-                styles.input,
-                { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
-              ]}
+              style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text }]}
               placeholder={`Amount in ${sheetCurrency}`}
               placeholderTextColor={colors.textMuted}
               keyboardType="decimal-pad"
@@ -342,10 +366,7 @@ export default function InvestScreen() {
 
             {sheetMode === 'withdraw' ? (
               <TextInput
-                style={[
-                  styles.input,
-                  { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
-                ]}
+                style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text }]}
                 placeholder="Transaction PIN"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
@@ -382,19 +403,18 @@ export default function InvestScreen() {
       {/* Live rates */}
       <Modal visible={ratesVisible} transparent animationType="fade">
         <View style={[styles.overlay, styles.overlayCenter, { backgroundColor: colors.modalOverlay }]}>
-          <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.detailCard, { backgroundColor: colors.card }]}>
             <Text style={[styles.sheetTitle, { color: colors.text }]}>Global exchange rates</Text>
             {ratesLoading ? (
               <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
             ) : rates.length === 0 ? (
-              <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>Rates are unavailable right now.</Text>
+              <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
+                Rates are unavailable right now.
+              </Text>
             ) : (
               <ScrollView style={{ width: '100%', maxHeight: 320, marginTop: 8 }}>
                 {rates.map((rate, index) => (
-                  <View
-                    key={`${rate.pair || rate.currency || index}`}
-                    style={[styles.row, { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle }]}
-                  >
+                  <View key={`${rate.pair || rate.currency || index}`} style={styles.summaryRow}>
                     <Text style={[styles.rowTitle, { color: colors.text, flex: 1 }]}>
                       {rate.pair || rate.currency || rate.code}
                     </Text>
@@ -420,64 +440,66 @@ export default function InvestScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingBottom: 28 },
-  balanceCard: {
-    marginHorizontal: 20,
-    marginTop: 16,
-    marginBottom: 22,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-  },
-  balanceLabel: { fontSize: 13, fontWeight: '600' },
-  balanceValue: {
-    fontSize: 40,
-    fontWeight: '800',
-    letterSpacing: -1.2,
-    marginTop: 4,
-  },
-  balanceFooter: {
+  content: { paddingBottom: 32 },
+  hero: { alignItems: 'center', paddingTop: 36, paddingHorizontal: 20 },
+  heroEyebrow: { fontSize: 12, fontWeight: '600' },
+  heroValue: { fontSize: 44, fontWeight: '800', letterSpacing: -1.4, marginTop: 4 },
+  heroChange: { fontSize: 12, fontWeight: '600', marginTop: 4 },
+  actionsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
+    paddingHorizontal: 24,
+    marginTop: 44,
+    marginBottom: 26,
   },
-  gainBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  gainText: { fontSize: 11, fontWeight: '700' },
-  balanceCrypto: { fontSize: 12, fontWeight: '600' },
-  section: { marginHorizontal: 20, marginBottom: 22, gap: 10 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
-  listCard: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 14 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 13,
-  },
-  flag: { fontSize: 20 },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 14, fontWeight: '600' },
-  rowSub: { fontSize: 11 },
-  rowValue: { fontSize: 14, fontWeight: '700' },
-  assetBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  actionItem: { alignItems: 'center', width: 76, gap: 8 },
+  actionCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  assetBadgeText: { fontSize: 11, fontWeight: '800' },
-  empty: { fontSize: 13, lineHeight: 19 },
+  actionLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
+  card: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 14,
+  },
+  iconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flag: { fontSize: 18 },
+  assetBadgeText: { fontSize: 10, fontWeight: '800' },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 15, fontWeight: '700' },
+  rowSub: { fontSize: 13, fontWeight: '500' },
+  rowValue: { fontSize: 14, fontWeight: '700' },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    marginHorizontal: 20,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  loader: { alignSelf: 'flex-start', marginHorizontal: 20, marginBottom: 16 },
+  empty: { fontSize: 13, lineHeight: 19, marginHorizontal: 20, marginBottom: 16 },
   overlay: { flex: 1, justifyContent: 'flex-end', padding: 16 },
   overlayCenter: { alignItems: 'center', justifyContent: 'center', padding: 24 },
-  sheet: { borderRadius: 22, borderWidth: 1, padding: 18, gap: 10 },
+  sheet: { borderRadius: 22, padding: 18, gap: 10 },
   sheetTitle: { fontSize: 17, fontWeight: '700' },
   sheetSub: { fontSize: 12, lineHeight: 17 },
   currencyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
@@ -486,7 +508,6 @@ const styles = StyleSheet.create({
   input: {
     height: 48,
     borderRadius: 13,
-    borderWidth: 1,
     paddingHorizontal: 14,
     fontSize: 15,
     marginTop: 4,
@@ -499,11 +520,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submitText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  detailCard: {
-    width: '100%',
-    maxHeight: '80%',
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-  },
+  detailCard: { width: '100%', maxHeight: '80%', borderRadius: 22, padding: 20 },
 });

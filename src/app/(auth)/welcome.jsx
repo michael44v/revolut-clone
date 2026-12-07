@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -13,23 +13,29 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Sparkles } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 
-// Single image used for the animated card
-const CARD_IMAGE = require('../assets/images/image.png');
+// ---- Background image cycle: update these to your real assets ----
+const IMAGES = [
+  require('../assets/images/Revolut.png'),
+  require('../assets/images/photo.jpg'),
+  require('../assets/images/images.jpg'),
+];
 
-// x / y are fractions of the screen (0-1). Most bubbles sit in the top half.
-// dx / dy = how far (px) the bubble drifts; duration = one full drift (ms).
+const FADE_MS = 1100;    // fade in / fade out duration
+const DARK_GAP_MS = 600; // pause on the dark background between images
+const HOLD_MS = 3400;    // how long each image stays fully visible
+
+// Floating background bubbles (unchanged)
 const BUBBLES = [
   { size: 260, x: 0.15, y: 0.08, dx: 28, dy: 36, duration: 16000, delay: 0 },
   { size: 340, x: 0.75, y: 0.22, dx: -32, dy: 40, duration: 19000, delay: 800 },
   { size: 180, x: 0.45, y: 0.04, dx: 22, dy: 30, duration: 15000, delay: 400 },
-  { size: 280, x: 0.1,  y: 0.4,  dx: 26, dy: -34, duration: 18000, delay: 1200 },
+  { size: 280, x: 0.1, y: 0.4, dx: 26, dy: -34, duration: 18000, delay: 1200 },
 ];
 
 function Bubble({ size, x, y, dx, dy, duration, delay, screenW, screenH }) {
-  const [t] = useState(() => new Animated.Value(0));
+  const t = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const anim = Animated.sequence([
@@ -68,9 +74,8 @@ function Bubble({ size, x, y, dx, dy, duration, delay, screenW, screenH }) {
         width: size,
         height: size,
         borderRadius: size / 2,
-       backgroundColor: 'rgba(120, 111, 238, 0.05)',
-borderWidth: 0,
-        borderColor: 'rgba(170, 160, 255, 0.22)',
+        backgroundColor: 'rgba(0, 0, 0, 0.05)',
+        borderWidth: 0,
         transform: [{ translateX }, { translateY }, { scale }],
       }}
     />
@@ -83,94 +88,70 @@ export default function WelcomeScreen() {
   const { width, height } = useWindowDimensions();
   const { loginAsDemo, isLoading } = useAuth();
 
-  // ---- Animation values (normalized 0 → 1) ----
-  const [bobY] = useState(() => new Animated.Value(0));
-  const [progress] = useState(() => new Animated.Value(0));
-  const [shadowPulse] = useState(() => new Animated.Value(0));
+  // One opacity + one zoom value per image
+  const opacityAnims = useRef(IMAGES.map(() => new Animated.Value(0))).current;
+  const scaleAnims = useRef(IMAGES.map(() => new Animated.Value(1))).current;
+  const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
-    const bob = Animated.loop(
-      Animated.sequence([
-        Animated.timing(bobY, {
-          toValue: 1,
-          duration: 1400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(bobY, {
-          toValue: 0,
-          duration: 1400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
+    let cancelled = false;
+    const timers = [];
 
-    const breathe = Animated.loop(
-      Animated.sequence([
-        Animated.timing(progress, {
-          toValue: 1,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
+    opacityAnims.forEach((a) => a.setValue(0));
+    scaleAnims.forEach((a) => a.setValue(1));
+
+    // Initial image fades in over the dark background
+    Animated.timing(opacityAnims[0], {
+      toValue: 1,
+      duration: FADE_MS,
+      useNativeDriver: true,
+    }).start();
+
+    let index = 0;
+    const advance = () => {
+      if (cancelled) return;
+      const next = (index + 1) % IMAGES.length;
+      setActiveIndex(next);
+
+      // Slow zoom while the next image is on screen
+      scaleAnims[next].setValue(1);
+      const zoom = Animated.timing(scaleAnims[next], {
+        toValue: 1.07,
+        duration: FADE_MS + HOLD_MS + FADE_MS,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      });
+
+      Animated.parallel([
+        // Current image fades out → dark background
+        Animated.timing(opacityAnims[index], {
+          toValue: 0,
+          duration: FADE_MS,
           useNativeDriver: true,
         }),
-        Animated.timing(progress, {
-          toValue: 0,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    const shadow = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shadowPulse, {
-          toValue: 1,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: false,
-        }),
-        Animated.timing(shadowPulse, {
-          toValue: 0,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: false,
-        }),
-      ])
-    );
-
-    bob.start();
-    breathe.start();
-    shadow.start();
-    return () => {
-      bob.stop();
-      breathe.stop();
-      shadow.stop();
+        // Dark gap, then next image fades in, then zoom runs
+        Animated.sequence([
+          Animated.delay(FADE_MS + DARK_GAP_MS),
+          Animated.timing(opacityAnims[next], {
+            toValue: 1,
+            duration: FADE_MS,
+            useNativeDriver: true,
+          }),
+          zoom,
+        ]),
+      ]).start(() => {
+        if (cancelled) return;
+        index = next;
+        timers.push(setTimeout(advance, HOLD_MS));
+      });
     };
-  }, [bobY, progress, shadowPulse]);
 
-  // ---- Interpolate numbers → valid transform strings ----
-  const translateY = bobY.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -14],
-  });
-  const rotateZ = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['-2deg', '-7deg'],
-  });
-  const rotateX = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['4deg', '10deg'],
-  });
-  const scale = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.025],
-  });
-  const shadowOpacity = shadowPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.18, 0.32],
-  });
+    timers.push(setTimeout(advance, HOLD_MS));
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+    };
+  }, [opacityAnims, scaleAnims]);
 
   const handleDemoLogin = async () => {
     const res = await loginAsDemo();
@@ -179,16 +160,40 @@ export default function WelcomeScreen() {
     }
   };
 
-  const cardWidth = Math.min(width * 0.82, 360);
-  const cardTop = height * 0.24;
-
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
 
-      {/* Background gradient */}
+     {/* ---- Cycling background images ---- */}
+<View style={StyleSheet.absoluteFill}>
+  {IMAGES.map((src, i) => (
+    <Animated.View
+      key={i}
+      style={[StyleSheet.absoluteFill, { opacity: opacityAnims[i] }]}
+    >
+      <Animated.Image
+        source={src}
+        style={{
+          width: width,
+          height: height,          // explicit full-screen size
+          transform: [{ scale: scaleAnims[i] }],
+        }}
+        resizeMode="cover"
+        resizeMethod="resize"
+      />
+    </Animated.View>
+  ))}
+</View>
+
+      {/* Gradient overlay so text/buttons stay readable over any image */}
       <LinearGradient
-        colors={['#2A2560', '#14122B', '#0C0B1E']}
+        colors={[
+          'rgba(12, 11, 30, 0.92)',
+          'rgba(12, 11, 30, 0.35)',
+          'rgba(12, 11, 30, 0.2)',
+          'rgba(12, 11, 30, 0.95)',
+        ]}
+        locations={[0, 0.28, 0.62, 1]}
         style={StyleSheet.absoluteFill}
       />
 
@@ -199,35 +204,14 @@ export default function WelcomeScreen() {
         ))}
       </View>
 
-      {/* Animated card — single image, floating / tilting in 3D */}
-      <Animated.View
-        style={[
-          styles.cardWrap,
-          {
-            width: cardWidth,
-            top: cardTop,
-            transform: [
-              { perspective: 800 },
-              { translateY },
-              { rotateZ },
-              { rotateX },
-              { scale },
-            ],
-          },
-        ]}
-      >
-        
-      </Animated.View>
-
-      {/* Tagline under the card */}
-      <View style={[styles.taglineWrap, { top: cardTop + cardWidth / 1.586 + 40 }]}>
-        <Text style={styles.taglineTitle}>Revolut</Text>
-        <Text style={styles.taglineSub}>
-          Multi-currency accounts across the USA, UK and Canada.
-        </Text>
+      {/* ---- Top: brand ---- */}
+      <View style={[styles.header, { paddingTop: insets.top + 86 }]}>
+        <Text style={styles.title}>Revolut</Text>
+       
       </View>
 
-      {/* Bottom actions */}
+     
+      {/* ---- Bottom actions ---- */}
       <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, 24) + 8 }]}>
         <TouchableOpacity
           style={styles.primaryButton}
@@ -261,47 +245,49 @@ const styles = StyleSheet.create({
     backgroundColor: '#0C0B1E',
   },
 
-  // Animated card
-  cardWrap: {
+  // Top brand
+  header: {
     position: 'absolute',
-    alignSelf: 'center',
-    aspectRatio: 1.586,
-  },
-  cardShadow: {
-    flex: 1,
-    borderRadius: 22,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 18 },
-    shadowRadius: 30,
-    elevation: 12,
-  },
-  cardImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 22,
-  },
-
-  // Tagline
-  taglineWrap: {
-    position: 'absolute',
+    top: 0,
     left: 0,
     right: 0,
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 32,
   },
-  taglineTitle: {
+  title: {
     fontSize: 50,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.4,
     textAlign: 'center',
   },
-  taglineSub: {
+  subtitle: {
     fontSize: 13,
     color: 'rgba(255, 255, 255, 0.6)',
     textAlign: 'center',
     lineHeight: 19,
+  },
+
+  // Image cycle dots
+  dots: {
+    position: 'absolute',
+    bottom: 232,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  dotActive: {
+    backgroundColor: '#FFFFFF',
+    width: 20,
   },
 
   // Actions

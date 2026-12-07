@@ -12,12 +12,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   Send,
   ArrowDownLeft,
   Repeat,
   TrendingUp,
   ChevronDown,
+  ChevronRight,
   CreditCard,
   Check,
   Wallet,
@@ -33,9 +35,8 @@ import { cryptoService } from '../../services/cryptoService';
 import { financialStore } from '../../services/financialStore';
 
 import TopBar from '../../components/TopBar';
-import FeatureGrid from '../../components/FeatureGrid';
-import CardSummary from '../../components/CardSummary';
 import RecentTransactions from '../../components/RecentTransactions';
+import CardSummary from '../../components/CardSummary';
 import CryptoConvertModal from '../../components/CryptoConvertModal';
 import ActionModal from '../../components/ActionModal';
 import { DashboardSkeleton } from '../../components/SkeletonLoader';
@@ -293,13 +294,19 @@ export default function HomeScreen() {
 
   const balance = Number(activeWallet?.balance) || 0;
   const symbol = activeWallet?.symbol || '$';
+  const currencyCode = activeWallet?.currency || 'USD';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+<LinearGradient
+  colors={[colors.primaryLight + '40', colors.background]}
+  style={styles.topGradient}
+  pointerEvents="none"
+/>
       <TopBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search transactions"
+        searchPlaceholder="Search"
         actionIcon={CreditCard}
         actionLabel="My cards"
         onActionPress={() => router.push('/(tabs)/cards')}
@@ -321,56 +328,94 @@ export default function HomeScreen() {
           <DashboardSkeleton />
         ) : (
           <>
-            <View style={styles.accountRow}>
-              <TouchableOpacity
-                style={[styles.accountPill, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={() => setAccountPickerOpen(true)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.accountFlag}>{activeWallet?.flag || '🌐'}</Text>
-                <Text style={[styles.accountText, { color: colors.text }]}>
-                  {activeWallet?.currency || 'USD'} account
-                </Text>
-                <ChevronDown size={14} color={colors.textSecondary} />
-              </TouchableOpacity>
-
-              <Text style={[styles.totalText, { color: colors.textSecondary }]}>
-                ≈ ${totalUsd.toFixed(2)} total
+            {/* Hero balance */}
+            <View style={styles.hero}>
+              <Text style={[styles.heroEyebrow, { color: colors.textSecondary }]}>
+                Personal · {currencyCode}
               </Text>
-            </View>
-
-            <View style={styles.balanceBlock}>
-              <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>
-                Available balance
-              </Text>
-              <Text style={[styles.balanceValue, { color: colors.text }]}>
+              <Text style={[styles.heroBalance, { color: colors.text }]}>
+                {currencyCode}
                 {symbol}
                 {balance.toLocaleString(undefined, {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}
               </Text>
-              <Text style={[styles.balanceHint, { color: colors.textMuted }]}>
-                {activeWallet?.name || 'Multi-currency account'}
-              </Text>
+              <TouchableOpacity
+  style={[styles.accountsBtn, { backgroundColor: colors.card, borderColor: colors.border + '55' }]}
+  onPress={() => setAccountPickerOpen(true)}
+  activeOpacity={0.85}
+>
+                <Text style={[styles.accountsBtnText, { color: colors.text }]}>Accounts</Text>
+              </TouchableOpacity>
             </View>
 
-            <FeatureGrid items={FEATURES} onPress={handleFeaturePress} />
+            {/* Page dots */}
+            <View style={styles.dotsRow}>
+              <View style={[styles.dot, { backgroundColor: colors.border }]} />
+              <View style={[styles.dot, styles.dotActive, { backgroundColor: colors.textSecondary }]} />
+              <View style={[styles.dot, { backgroundColor: colors.border }]} />
+            </View>
+
+            {/* Quick actions */}
+            <View style={styles.actionsRow}>
+              {FEATURES.map((feature) => {
+                const Icon = feature.icon;
+                return (
+                  <TouchableOpacity
+                    key={feature.id}
+                    style={styles.actionItem}
+                    onPress={() => handleFeaturePress(feature.id)}
+                    activeOpacity={0.75}
+                  >
+                    <View
+                      style={[
+                        styles.actionCircle,
+                        { backgroundColor: colors.card, borderColor: colors.border },
+                      ]}
+                    >
+                      <Icon size={21} color={colors.text} />
+                    </View>
+                    <Text style={[styles.actionLabel, { color: colors.text }]} numberOfLines={1}>
+                      {feature.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
             <RecentTransactions
               transactions={visibleTransactions}
               onSelectTransaction={(tx) => setSelectedTx(tx)}
               onSeeAll={() => router.push('/(tabs)/payments')}
-              seeAllLabel="View more"
-              title={searchTerm ? 'Search results' : 'Last transactions'}
+              seeAllLabel="See all"
+              title={searchTerm ? 'Search results' : 'Transactions'}
             />
 
             <CardSummary
-              title="My cards"
+              title="Cards"
               cards={cards}
               loading={cardsLoading}
               onAddCard={() => router.push('/(tabs)/cards')}
             />
+
+            {/* Total wealth */}
+            <View style={styles.wealthBlock}>
+              <TouchableOpacity
+                style={styles.wealthHeader}
+                onPress={() => router.push('/analytics')}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.wealthLabel, { color: colors.textSecondary }]}>Total wealth</Text>
+                <ChevronRight size={14} color={colors.textSecondary} />
+              </TouchableOpacity>
+              <Text style={[styles.wealthValue, { color: colors.text }]}>
+                ${totalUsd.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </Text>
+            </View>
           </>
         )}
       </ScrollView>
@@ -602,56 +647,105 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+ topGradient: {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  height: 200,
+},
   scrollContent: {
-    paddingBottom: 28,
+    paddingBottom: 32,
   },
-  accountRow: {
-    flexDirection: 'row',
+  hero: {
     alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingTop: 30,
+    paddingBottom: 8,
     paddingHorizontal: 20,
-    paddingTop: 14,
-    marginBottom: 14,
-    gap: 10,
   },
-  accountPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  accountFlag: {
-    fontSize: 16,
-  },
-  accountText: {
+  heroEyebrow: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
-  totalText: {
-    fontSize: 12,
+  heroBalance: {
+    fontSize: 44,
+    fontWeight: '800',
+    letterSpacing: -1.4,
+    marginTop: 6,
+  },
+  accountsBtn: {
+    marginTop: 16,
+    paddingHorizontal: 26,
+    paddingVertical: 10,
+    borderRadius: 22,
+    borderWidth: 1,
+    
+  },
+  accountsBtnText: {
+    fontSize: 14,
     fontWeight: '600',
   },
-  balanceBlock: {
-    paddingHorizontal: 20,
+  dotsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 26,
     marginBottom: 22,
   },
-  balanceLabel: {
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  dotActive: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 28,
+    marginBottom: 30,
+  },
+  actionItem: {
+    alignItems: 'center',
+    width: 72,
+    gap: 9,
+  },
+  actionCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  wealthBlock: {
+    paddingHorizontal: 20,
+    marginTop: 24,
+  },
+  wealthHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  wealthLabel: {
     fontSize: 13,
     fontWeight: '600',
   },
-  balanceValue: {
-    fontSize: 40,
+  wealthValue: {
+    fontSize: 30,
     fontWeight: '800',
-    letterSpacing: -1.2,
+    letterSpacing: -0.8,
     marginTop: 4,
-  },
-  balanceHint: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 2,
   },
   overlay: {
     flex: 1,
@@ -767,5 +861,8 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginBottom: 18,
     textAlign: 'center',
+  },
+  accountFlag: {
+    fontSize: 16,
   },
 });
