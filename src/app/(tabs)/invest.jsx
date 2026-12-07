@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   Modal,
   TextInput,
+  KeyboardAvoidingView, 
+  Platform,
   ActivityIndicator,
   Alert,
   RefreshControl,
@@ -418,69 +420,63 @@ export default function InvestScreen() {
         )}
       </ScrollView>
 
-      {/* Deposit / withdraw / buy sheet */}
-      <Modal visible={!!sheetMode} transparent animationType="fade" onRequestClose={() => setSheetMode(null)}>
-        <TouchableOpacity
-          style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}
-          activeOpacity={1}
-          onPress={() => setSheetMode(null)}
+    
+{/* Deposit / withdraw / buy sheet */}
+<Modal
+  visible={!!sheetMode}
+  transparent
+  animationType="slide"
+  statusBarTranslucent
+  onRequestClose={() => setSheetMode(null)}
+>
+  <KeyboardAvoidingView
+    style={{ flex: 1 }}
+    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+  >
+    <TouchableOpacity
+      style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}
+      activeOpacity={1}
+      onPress={() => setSheetMode(null)}
+    >
+      <TouchableOpacity
+        activeOpacity={1}
+        onPress={() => {}}
+        style={[styles.sheet, { backgroundColor: colors.card }]}
+      >
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 12 }}
         >
-          <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-            <Text style={[styles.sheetTitle, { color: colors.text }]}>
-              {sheetMode === 'deposit'
-                ? 'Add money to investing'
-                : sheetMode === 'withdraw'
-                  ? 'Withdraw from investing'
-                  : 'Buy crypto'}
-            </Text>
-            <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
-              {sheetMode === 'deposit'
-                ? 'Move funds from any currency account into your investing account.'
-                : sheetMode === 'withdraw'
-                  ? 'Send profits back to one of your currency accounts.'
-                  : 'Buy crypto straight from any of your currency accounts.'}
-            </Text>
+          <Text style={[styles.sheetTitle, { color: colors.text }]}>
+            {sheetMode === 'deposit'
+              ? 'Add money to investing'
+              : sheetMode === 'withdraw'
+                ? 'Withdraw from investing'
+                : 'Buy crypto'}
+          </Text>
 
-            {sheetMode === 'buy' ? (
-              <View style={styles.currencyRow}>
-                {CRYPTO_ASSETS.map((asset) => {
-                  const selected = asset === cryptoAsset;
-                  return (
-                    <TouchableOpacity
-                      key={asset}
-                      style={[
-                        styles.currencyChip,
-                        { backgroundColor: selected ? colors.primary : colors.chip },
-                      ]}
-                      onPress={() => setCryptoAsset(asset)}
-                      activeOpacity={0.8}
-                    >
-                      <Text
-                        style={[
-                          styles.currencyChipText,
-                          { color: selected ? '#FFFFFF' : colors.textSecondary },
-                        ]}
-                      >
-                        {asset}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            ) : null}
+          <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
+            {sheetMode === 'deposit'
+              ? 'Move funds from any currency account into your investing account.'
+              : sheetMode === 'withdraw'
+                ? 'Send profits back to one of your currency accounts.'
+                : 'Buy crypto straight from any of your currency accounts.'}
+          </Text>
 
+          {sheetMode === 'buy' ? (
             <View style={styles.currencyRow}>
-              {wallets.map((wallet) => {
-                const selected = wallet.currency === sheetCurrency;
+              {CRYPTO_ASSETS.map((asset) => {
+                const selected = asset === cryptoAsset;
                 return (
                   <TouchableOpacity
-                    key={wallet.id}
+                    key={asset}
                     style={[
                       styles.currencyChip,
                       { backgroundColor: selected ? colors.primary : colors.chip },
                     ]}
-                    onPress={() => setSheetCurrency(wallet.currency)}
-                    activeOpacity={0.8}
+                    onPress={() => setCryptoAsset(asset)}
                   >
                     <Text
                       style={[
@@ -488,62 +484,97 @@ export default function InvestScreen() {
                         { color: selected ? '#FFFFFF' : colors.textSecondary },
                       ]}
                     >
-                      {wallet.currency}
+                      {asset}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
+          ) : null}
 
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text }]}
-              placeholder={`Amount in ${sheetCurrency}`}
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={setAmount}
-            />
-
-            {sheetMode === 'withdraw' ? (
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text }]}
-                placeholder="Transaction PIN"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="number-pad"
-                secureTextEntry
-                maxLength={6}
-                value={pin}
-                onChangeText={setPin}
-              />
-            ) : null}
-
-            <Text style={[styles.balanceHint, { color: colors.textSecondary }]}>
-              {sheetMode === 'withdraw'
-                ? `Investing cash available: US$${fmt(account?.balance)}`
-                : `Available: ${activeWallet?.symbol || ''}${fmt(activeWallet?.balance)}`}
-            </Text>
-
-            <TouchableOpacity
-              style={[styles.submitBtn, { backgroundColor: colors.primary }]}
-              onPress={submitSheet}
-              disabled={submitting}
-              activeOpacity={0.85}
-            >
-              {submitting ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.submitText}>
-                  {sheetMode === 'deposit'
-                    ? 'Move to investing'
-                    : sheetMode === 'withdraw'
-                      ? 'Withdraw to account'
-                      : `Buy ${cryptoAsset}`}
-                </Text>
-              )}
-            </TouchableOpacity>
+          <View style={styles.currencyRow}>
+            {wallets.map((wallet) => {
+              const selected = wallet.currency === sheetCurrency;
+              return (
+                <TouchableOpacity
+                  key={wallet.id}
+                  style={[
+                    styles.currencyChip,
+                    { backgroundColor: selected ? colors.primary : colors.chip },
+                  ]}
+                  onPress={() => setSheetCurrency(wallet.currency)}
+                >
+                  <Text
+                    style={[
+                      styles.currencyChipText,
+                      { color: selected ? '#FFFFFF' : colors.textSecondary },
+                    ]}
+                  >
+                    {wallet.currency}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-        </TouchableOpacity>
-      </Modal>
+
+          <TextInput
+            style={[
+              styles.input,
+              { backgroundColor: colors.cardSecondary, color: colors.text },
+            ]}
+            placeholder={`Amount in ${sheetCurrency}`}
+            placeholderTextColor={colors.textMuted}
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={setAmount}
+          />
+
+          {sheetMode === 'withdraw' ? (
+            <TextInput
+              style={[
+                styles.input,
+                { backgroundColor: colors.cardSecondary, color: colors.text },
+              ]}
+              placeholder="Transaction PIN"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+              value={pin}
+              onChangeText={setPin}
+            />
+          ) : null}
+
+          <Text style={[styles.balanceHint, { color: colors.textSecondary }]}>
+            {sheetMode === 'withdraw'
+              ? `Investing cash available: US$${fmt(account?.balance)}`
+              : `Available: ${activeWallet?.symbol || ''}${fmt(activeWallet?.balance)}`}
+          </Text>
+
+          <TouchableOpacity
+            style={[styles.submitBtn, { backgroundColor: colors.primary }]}
+            onPress={submitSheet}
+            disabled={submitting}
+            activeOpacity={0.85}
+          >
+            {submitting ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.submitText}>
+                {sheetMode === 'deposit'
+                  ? 'Move to investing'
+                  : sheetMode === 'withdraw'
+                    ? 'Withdraw to account'
+                    : `Buy ${cryptoAsset}`}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </ScrollView>
+      </TouchableOpacity>
+    </TouchableOpacity>
+  </KeyboardAvoidingView>
+</Modal>
+
 
       {/* Live markets */}
       <Modal visible={marketVisible} transparent animationType="fade" onRequestClose={() => setMarketVisible(false)}>
@@ -690,26 +721,46 @@ const styles = StyleSheet.create({
   empty: { fontSize: 13, lineHeight: 19, marginHorizontal: 20, marginBottom: 16 },
   overlay: { flex: 1, justifyContent: 'flex-end', padding: 16 },
   overlayCenter: { alignItems: 'center', justifyContent: 'center', padding: 24 },
-  sheet: { borderRadius: 22, padding: 18, gap: 10 },
+sheet: {
+  borderRadius: 26,
+  paddingHorizontal: 24,
+  paddingTop: 28,
+  paddingBottom: 32,
+  gap: 18,
+  maxHeight: '90%',
+},
   sheetTitle: { fontSize: 17, fontWeight: '700', lineHeight: 23 },
   sheetSub: { fontSize: 12, lineHeight: 18 },
-  currencyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  currencyRow: {
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  gap: 10,
+  marginTop: 8,
+},
   currencyChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
   currencyChipText: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
-  input: {
-    height: 48,
-    borderRadius: 13,
-    paddingHorizontal: 14,
-    fontSize: 15,
-    marginTop: 4,
-  },
-  balanceHint: { fontSize: 12, fontWeight: '500', lineHeight: 17 },
-  submitBtn: {
-    height: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  
+input: {
+  height: 54,
+  borderRadius: 15,
+  paddingHorizontal: 16,
+  fontSize: 16,
+  marginTop: 6,
+},
+ balanceHint: {
+  fontSize: 12,
+  fontWeight: '500',
+  lineHeight: 18,
+  marginTop: 2,
+},
+
+submitBtn: {
+  height: 54,
+  borderRadius: 16,
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginTop: 6,
+},
   submitText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', lineHeight: 19 },
   detailCard: { width: '100%', maxHeight: '84%', borderRadius: 22, padding: 20 },
   marketHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
