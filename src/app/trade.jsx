@@ -96,7 +96,7 @@ export default function TradeScreen() {
   const [orderType, setOrderType] = useState('limit');
   const [leverage, setLeverage] = useState(1);
   const [quantity, setQuantity] = useState('');
-  const [priceInput, setPriceInput] = useState('');
+  const [priceInput, setPriceInput] = useState(null);
   const [stopLoss, setStopLoss] = useState('');
   const [takeProfit, setTakeProfit] = useState('');
   const [tpslOn, setTpslOn] = useState(false);
@@ -184,24 +184,17 @@ export default function TradeScreen() {
     };
   }, [chartSymbol]);
 
-  // Reset the price field when switching markets
-  useEffect(() => {
-    setPriceInput('');
-    setQuantity('');
-    setPct(0);
-  }, [chartSymbol]);
-
-  const activeChart = chart?.symbol === chartSymbol ? chart : null;
+    const activeChart = chart?.symbol === chartSymbol ? chart : null;
   const livePrice = Number(activeChart?.price ?? selected?.last_price ?? 0);
+  const displayedPrice =
+    priceInput ??
+    (orderType !== 'market' && livePrice > 0
+      ? livePrice.toFixed(livePrice >= 1 ? 2 : 4)
+      : '');
   const changePct = Number(activeChart?.changePct ?? 0);
   const changeUp = changePct >= 0;
 
-  // Prefill limit/stop price with the live price
-  useEffect(() => {
-    if (orderType !== 'market' && !priceInput && livePrice > 0) {
-      setPriceInput(livePrice.toFixed(livePrice >= 1 ? 2 : 4));
-    }
-  }, [orderType, livePrice, priceInput]);
+ 
 
   const book = useMemo(() => buildBook(livePrice), [livePrice]);
   const tick = tickSize(livePrice || 1);
@@ -222,8 +215,8 @@ export default function TradeScreen() {
     setRefreshing(false);
   };
 
-  const stepPrice = (dir) => {
-    const current = Number(priceInput) || livePrice;
+ const stepPrice = (dir) => {
+  const current = Number(displayedPrice) || livePrice;
     const next = Math.max(current + dir * tick, tick);
     setPriceInput(next.toFixed(tick < 0.01 ? 4 : tick < 0.1 ? 2 : 1));
   };
@@ -459,10 +452,10 @@ export default function TradeScreen() {
                 <TouchableOpacity onPress={() => stepPrice(-1)} hitSlop={8}>
                   <Minus size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
-                <TextInput
-                  style={[styles.stepInput, { color: colors.text }]}
-                  value={priceInput}
-                  onChangeText={setPriceInput}
+               <TextInput
+  style={[styles.stepInput, { color: colors.text }]}
+  value={displayedPrice}
+  onChangeText={setPriceInput}
                   keyboardType="decimal-pad"
                   placeholder={orderType === 'stop' ? 'Stop price' : 'Price (USD)'}
                   placeholderTextColor={colors.textMuted}
@@ -820,10 +813,13 @@ export default function TradeScreen() {
                     key={market.market_uid || market.symbol}
                     style={[styles.marketItem, { borderBottomColor: colors.border }]}
                     onPress={() => {
-                      setSelectedSymbol(market.symbol);
-                      setMarketPicker(false);
-                      setSearch('');
-                    }}
+  setSelectedSymbol(market.symbol);
+  setPriceInput(null);
+  setQuantity('');
+  setPct(0);
+  setMarketPicker(false);
+  setSearch('');
+}}
                   >
                     <View>
                       <Text style={[styles.marketSymbol, { color: active ? colors.primary : colors.text }]}>
