@@ -11,6 +11,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/wallet_functions.php';
 require_once __DIR__ . '/notification_functions.php';
+require_once __DIR__ . '/rewards_functions.php';
 
 define('CRYPTO_UNITS_PER_COIN', 100000000);
 
@@ -320,6 +321,9 @@ function crypto_buy(int $userId, string $asset, string $fromCurrency, float $fia
         $stmtCreditLedger->bind_param("iiss", $txId, $units, $asset, $descCredit);
         $stmtCreditLedger->execute();
         $stmtCreditLedger->close();
+
+        // RevPoints: 12% of the purchase value, at 100 points = USD 1.
+        credit_revpoints_for_purchase($userId, $fiatMinor, $fromCurrency, 'crypto_buy', $txUid);
 
         $conn->commit();
 

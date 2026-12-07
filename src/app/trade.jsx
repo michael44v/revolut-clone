@@ -1,103 +1,133 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  RefreshControl,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TrendingUp, TrendingDown } from 'lucide-react-native';
+import { TrendingUp, TrendingDown, Activity, Wallet } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { tradingService } from '../services/tradingService';
-import { walletService } from '../services/walletService';
+import { investService } from '../services/investService';
 import PriceChart from '../components/PriceChart';
 import TopBar from '../components/TopBar';
 
-function formatPrice(value) {
+const LEVERAGE_OPTIONS = [1, 2, 5, 10];
+const ORDER_TYPES = [
+  { id: 'market', label: 'Market' },
+  { id: 'limit', label: 'Limit' },
+  { id: 'stop', label: 'Stop' },
+];
+
+function priceLabel(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return '—';
-  const digits = number >= 1 ? 2 : 4;
-  return `$${number.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  if (number >= 1000) {
+    return number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  return number.toFixed(number >= 1 ? 2 : 4);
+}
+
+function money(value) {
+  return (Number(value) || 0).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 export default function TradeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+
   const [markets, setMarkets] = useState([]);
   const [positions, setPositions] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [account, setAccount] = useState(null);
+  const [selectedSymbol, setSelectedSymbol] = useState(null);
   const [side, setSide] = useState('buy');
   const [orderType, setOrderType] = useState('market');
-  const [leverage, setLeverage] = useState('1');
+  const [leverage, setLeverage] = useState(1);
   const [quantity, setQuantity] = useState('');
   const [stopLoss, setStopLoss] = useState('');
   const [takeProfit, setTakeProfit] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [placing, setPlacing] = useState(false);
   const [chart, setChart] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [placing, setPlacing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [editingUid, setEditingUid] = useState(null);
   const [editSl, setEditSl] = useState('');
   const [editTp, setEditTp] = useState('');
   const [savingEdit, setSavingEdit] = useState('');
-  const [usdBalance, setUsdBalance] = useState(0);
-  const [totalBalance, setTotalBalance] = useState(0);
   const [search, setSearch] = useState('');
 
-  async function load() {
-    const [m, p, w] = await Promise.all([
-      tradingService.getMarkets(),
-      tradingService.getPositions('open'),
-      walletService.getWallets(),
-    ]);
-    if (m.success) {
-      setMarkets(m.data.markets || []);
-      if (!selected && (m.data.markets || []).length) setSelected(m.data.markets[0]);
-    }
-    if (p.success) setPositions(p.data.positions || []);
-    if (w.success) {
-      const wallets = w.data.wallets || [];
-      const usd = wallets.find((wallet) => wallet.currency === 'USD');
-      setUsdBalance(Number(usd?.balance || 0));
-      // The API converts every wallet into USD; adding raw balances would treat
-      // GBP/EUR/CAD as dollars and misstate the margin that is really available.
-      const usdEquivalent = Number(w.data.totalUsdEquivalent);
-      setTotalBalance(
-        Number.isFinite(usdEquivalent) && usdEquivalent > 0
-          ? usdEquivalent
-          : wallets.reduce((sum, wallet) => sum + Number(wallet.balance || 0), 0)
-      );
+  const selected = useMemo(
+    () => markets.find((m) => m.symbol === selectedSymbol) || markets[0] || null,
+    [markets, selectedSymbol]
+  );
+
+  const loadPositions = useCallback(async () => {
+    const res = await tradingService.getPositions('open');
+    if (res?.success) setPositions(res.data?.positions || []);
+  }, []);
+
+  const loadAccount = useCallback(async () => {
+    const res = await investService.getAccount();
+    if (res?.data?.account) setAccount(res.data.account);
+  }, []);
+
+  const loadMarkets = useCallback(async () => {
+    const res = await tradingService.getMarkets();
+    if (res?.success) {
+      const list = res.data?.markets || [];
+      setMarkets(list);
+      setSelectedSymbol((prev) => prev || list[0]?.symbol || null);
     }
     setLoading(false);
-  }
-
-  const orderPrice = Number(selected?.last_price || 0);
-  const orderLeverage = Number(leverage) || 1;
-  const requiredMargin = Number(quantity) > 0 && orderPrice > 0
-    ? (Number(quantity) * orderPrice) / orderLeverage
-    : 0;
-
-  useEffect(() => {
-    let isMounted = true;
-    async function run() { if (isMounted) await load(); }
-    run();
-    return () => { isMounted = false; };
   }, []);
 
   useEffect(() => {
-    if (!selected?.symbol) return undefined;
-    const symbol = selected.symbol;
+    let isMounted = true;
+    (async () => {
+      if (!isMounted) return;
+      await Promise.all([loadMarkets(), loadPositions(), loadAccount()]);
+    })();
+
+    const positionsTimer = setInterval(() => {
+      if (isMounted) loadPositions();
+    }, 4000);
+    const accountTimer = setInterval(() => {
+      if (isMounted) loadAccount();
+    }, 6000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(positionsTimer);
+      clearInterval(accountTimer);
+    };
+  }, [loadMarkets, loadPositions, loadAccount]);
+
+  const chartSymbol = selected?.symbol;
+
+  useEffect(() => {
+    if (!chartSymbol) return undefined;
     let active = true;
 
     async function tick() {
-      const res = await tradingService.getChart(symbol);
-      if (!active) return;
-      if (res?.success && res.data) {
-        setChart(res.data);
-        setMarkets((prev) =>
-          prev.map((market) =>
-            market.symbol === symbol ? { ...market, last_price: res.data.price } : market
-          )
-        );
-        setSelected((prev) =>
-          prev && prev.symbol === symbol ? { ...prev, last_price: res.data.price } : prev
-        );
-      }
+      const res = await tradingService.getChart(chartSymbol);
+      if (!active || !res?.success || !res.data) return;
+      const data = res.data;
+      setChart(data);
+      setMarkets((prev) =>
+        prev.map((market) =>
+          market.symbol === chartSymbol ? { ...market, last_price: data.price } : market
+        )
+      );
     }
 
     tick();
@@ -106,85 +136,113 @@ export default function TradeScreen() {
       active = false;
       clearInterval(interval);
     };
-  }, [selected?.symbol]);
+  }, [chartSymbol]);
+
+  const activeChart = chart?.symbol === chartSymbol ? chart : null;
+  const livePrice = Number(activeChart?.price ?? selected?.last_price ?? 0);
+  const changePct = Number(activeChart?.changePct ?? 0);
+  const changeUp = changePct >= 0;
+
+  const qty = Number(quantity) || 0;
+  const marginRequired = qty > 0 && livePrice > 0 ? (qty * livePrice) / (leverage || 1) : 0;
+  const notional = qty * livePrice;
+  const investingBalance = Number(account?.balance) || 0;
+  const shortOfFunds = marginRequired > investingBalance + 0.005;
+
+  const openPnl = positions.reduce(
+    (sum, p) => sum + (Number(p.unrealized_pnl_usd) || 0),
+    0
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([loadMarkets(), loadPositions(), loadAccount()]);
+    setRefreshing(false);
+  };
 
   async function placeOrder() {
     if (!selected) return;
-    const qty = Number(quantity);
     if (!qty || qty <= 0) {
-      Alert.alert('Invalid quantity');
+      Alert.alert('Enter a quantity', 'The order size must be greater than zero.');
       return;
     }
-    if (requiredMargin > totalBalance + 0.005) {
+    if (shortOfFunds) {
       Alert.alert(
-        'Not enough margin',
-        `This order needs about $${requiredMargin.toFixed(2)} margin but only $${totalBalance.toFixed(2)} is available. Lower the quantity or leverage.`
+        'Not enough investing balance',
+        `This order needs about $${money(marginRequired)} margin but only $${money(
+          investingBalance
+        )} is in your investing account. Move funds in from the Invest tab first.`
       );
       return;
     }
+
     setPlacing(true);
     const res = await tradingService.placeOrder({
       symbol: selected.symbol,
       side,
       orderType,
-      leverage: Number(leverage) || 1,
+      leverage: leverage || 1,
       quantity: qty,
       stopLoss: stopLoss ? Number(stopLoss) : undefined,
       takeProfit: takeProfit ? Number(takeProfit) : undefined,
-      price: selected.last_price ? Number(selected.last_price) : undefined,
+      price: livePrice || undefined,
     });
     setPlacing(false);
+
     if (res?.success) {
-      Alert.alert('Order placed', res.message);
       setQuantity('');
-      load();
+      setStopLoss('');
+      setTakeProfit('');
+      await Promise.all([loadPositions(), loadAccount()]);
+      Alert.alert('Order placed', `${side === 'buy' ? 'Long' : 'Short'} ${selected.symbol} filled.`);
     } else {
       Alert.alert('Order failed', res?.message || 'Unknown error');
     }
   }
 
-  async function closePos(p) {
-    const res = await tradingService.closePosition(p.position_uid, p.current_price);
+  async function closePosition(position) {
+    const res = await tradingService.closePosition(position.position_uid, position.current_price);
     if (res?.success) {
       const pnl = res.data?.pnlUsd ?? Number(res.data?.pnlMinor || 0) / 100;
-      Alert.alert('Closed', `PnL: $${Number(pnl).toFixed(2)}`);
-      load();
+      await Promise.all([loadPositions(), loadAccount()]);
+      Alert.alert('Position closed', `Realised P&L: $${money(pnl)}`);
     } else {
-      Alert.alert('Close failed', res?.message);
+      Alert.alert('Close failed', res?.message || 'Please try again.');
     }
   }
 
-  function startEditPosition(p) {
-    setEditingUid(p.position_uid);
-    setEditSl(p.stop_loss != null ? String(p.stop_loss) : '');
-    setEditTp(p.take_profit != null ? String(p.take_profit) : '');
+  function startEdit(position) {
+    setEditingUid(position.position_uid);
+    setEditSl(position.stop_loss != null ? String(position.stop_loss) : '');
+    setEditTp(position.take_profit != null ? String(position.take_profit) : '');
   }
 
-  async function savePositionEdit(p) {
-    const stopLoss = editSl.trim() === '' ? null : Number(editSl);
-    const takeProfit = editTp.trim() === '' ? null : Number(editTp);
-    if (stopLoss != null && (!Number.isFinite(stopLoss) || stopLoss <= 0)) {
+  async function saveEdit(position) {
+    const sl = editSl.trim() === '' ? null : Number(editSl);
+    const tp = editTp.trim() === '' ? null : Number(editTp);
+    if (sl != null && (!Number.isFinite(sl) || sl <= 0)) {
       Alert.alert('Invalid stop loss', 'Enter a price greater than zero, or leave it empty.');
       return;
     }
-    if (takeProfit != null && (!Number.isFinite(takeProfit) || takeProfit <= 0)) {
+    if (tp != null && (!Number.isFinite(tp) || tp <= 0)) {
       Alert.alert('Invalid take profit', 'Enter a price greater than zero, or leave it empty.');
       return;
     }
-    setSavingEdit(p.position_uid);
-    const res = await tradingService.updatePosition(p.position_uid, stopLoss, takeProfit);
+
+    setSavingEdit(position.position_uid);
+    const res = await tradingService.updatePosition(position.position_uid, sl, tp);
     setSavingEdit('');
     if (res?.success) {
       setEditingUid(null);
-      load();
+      await loadPositions();
     } else {
-      Alert.alert('Update failed', res?.message || 'Could not update stop loss / take profit.');
+      Alert.alert('Update failed', res?.message || 'Could not update the position.');
     }
   }
 
-  const marketTerm = search.trim().toLowerCase();
-  const visibleMarkets = marketTerm
-    ? markets.filter((m) => `${m.symbol || ''} ${m.name || ''}`.toLowerCase().includes(marketTerm))
+  const term = search.trim().toLowerCase();
+  const visibleMarkets = term
+    ? markets.filter((m) => `${m.symbol} ${m.name}`.toLowerCase().includes(term))
     : markets;
 
   return (
@@ -195,185 +253,530 @@ export default function TradeScreen() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search markets"
-        actionIcon={TrendingUp}
+        actionIcon={Activity}
         actionLabel="Trade history"
         onActionPress={() => router.push('/history')}
       />
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* Market selector */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.marketRow}>
-          {visibleMarkets.map((m) => (
-            <TouchableOpacity
-              key={m.market_uid}
-              onPress={() => setSelected(m)}
-              style={[styles.marketChip, { backgroundColor: selected?.market_uid === m.market_uid ? colors.primary : colors.card, borderColor: colors.border }]}
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+        }
+      >
+        {/* Account strip */}
+        <View style={[styles.strip, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.stripItem}>
+            <Text style={[styles.stripLabel, { color: colors.textSecondary }]}>Investing cash</Text>
+            <Text style={[styles.stripValue, { color: colors.text }]}>${money(investingBalance)}</Text>
+          </View>
+          <View style={styles.stripDivider} />
+          <View style={styles.stripItem}>
+            <Text style={[styles.stripLabel, { color: colors.textSecondary }]}>Equity</Text>
+            <Text style={[styles.stripValue, { color: colors.text }]}>
+              ${money(account?.equity)}
+            </Text>
+          </View>
+          <View style={styles.stripDivider} />
+          <View style={styles.stripItem}>
+            <Text style={[styles.stripLabel, { color: colors.textSecondary }]}>Open P&L</Text>
+            <Text
+              style={[
+                styles.stripValue,
+                { color: openPnl >= 0 ? colors.success : colors.danger },
+              ]}
             >
-              <Text style={{ color: selected?.market_uid === m.market_uid ? '#fff' : colors.text, fontWeight: '600' }}>{m.symbol}</Text>
-              <Text style={{ color: selected?.market_uid === m.market_uid ? '#fff' : colors.textSecondary, fontSize: 11 }}>{m.last_price || '—'}</Text>
-            </TouchableOpacity>
-          ))}
+              {openPnl >= 0 ? '+' : '-'}${money(Math.abs(openPnl))}
+            </Text>
+          </View>
+          <View style={styles.stripDivider} />
+          <View style={styles.stripItem}>
+            <Text style={[styles.stripLabel, { color: colors.textSecondary }]}>ROI</Text>
+            <Text
+              style={[
+                styles.stripValue,
+                {
+                  color:
+                    (Number(account?.roiPercent) || 0) >= 0 ? colors.success : colors.danger,
+                },
+              ]}
+            >
+              {(Number(account?.roiPercent) || 0) >= 0 ? '+' : ''}
+              {(Number(account?.roiPercent) || 0).toFixed(2)}%
+            </Text>
+          </View>
+        </View>
+
+        {/* Market selector */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.marketRow}
+        >
+          {visibleMarkets.map((market) => {
+            const active = selected?.symbol === market.symbol;
+            return (
+              <TouchableOpacity
+                key={market.market_uid || market.symbol}
+                onPress={() => setSelectedSymbol(market.symbol)}
+                activeOpacity={0.85}
+                style={[
+                  styles.marketChip,
+                  {
+                    backgroundColor: active ? colors.primary : colors.card,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.marketSymbol,
+                    { color: active ? '#FFFFFF' : colors.text },
+                  ]}
+                >
+                  {market.symbol}
+                </Text>
+                <Text
+                  style={[
+                    styles.marketPrice,
+                    { color: active ? 'rgba(255,255,255,0.85)' : colors.textSecondary },
+                  ]}
+                >
+                  ${priceLabel(market.last_price)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
 
-        {selected && (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>{selected.name} ({selected.symbol})</Text>
-            <Text style={{ color: colors.textSecondary, marginBottom: 12 }}>Type: {selected.asset_type} · Max lev: {selected.leverage_cap}x</Text>
-
-            {(() => {
-              const activeChart = chart?.symbol === selected.symbol ? chart : null;
-              const livePrice = activeChart?.price ?? selected.last_price;
-              const change = Number(activeChart?.changePct ?? 0);
-              const up = change >= 0;
-              return (
-                <View style={[styles.chartCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-                  <View style={styles.chartTop}>
-                    <View style={{ gap: 2 }}>
-                      <Text style={[styles.chartPrice, { color: colors.text }]}>{formatPrice(livePrice)}</Text>
-                      <Text style={{ color: up ? colors.success : colors.danger, fontSize: 12, fontWeight: '700' }}>
-                        {up ? '+' : ''}{change.toFixed(2)}% · past hour
-                      </Text>
-                    </View>
-                    <View style={[styles.liveBadge, { backgroundColor: colors.successLight }]}>
-                      <View style={[styles.liveDot, { backgroundColor: colors.success }]} />
-                      <Text style={[styles.liveText, { color: colors.success }]}>LIVE</Text>
-                    </View>
-                  </View>
-
-                  {activeChart ? (
-                    <PriceChart
-                      points={activeChart.points || []}
-                      color={up ? colors.success : colors.danger}
-                      gridColor={colors.border}
-                      height={160}
-                    />
+        {/* Chart */}
+        <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.panelHeader}>
+            <View style={{ gap: 3, flex: 1 }}>
+              <Text style={[styles.panelTitle, { color: colors.text }]}>
+                {selected?.name || 'Market'} {selected?.symbol ? `· ${selected.symbol}` : ''}
+              </Text>
+              <View style={styles.priceRow}>
+                <Text style={[styles.price, { color: colors.text }]}>${priceLabel(livePrice)}</Text>
+                <View
+                  style={[
+                    styles.changePill,
+                    { backgroundColor: changeUp ? colors.successLight : colors.dangerLight },
+                  ]}
+                >
+                  {changeUp ? (
+                    <TrendingUp size={12} color={colors.success} />
                   ) : (
-                    <View style={styles.chartLoading}>
-                      <ActivityIndicator color={colors.primary} />
-                      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Loading live chart…</Text>
-                    </View>
+                    <TrendingDown size={12} color={colors.danger} />
                   )}
-
-                  <View style={styles.chartStats}>
-                    <Text style={[styles.chartStat, { color: colors.textSecondary }]}>H {formatPrice(activeChart?.high ?? livePrice)}</Text>
-                    <Text style={[styles.chartStat, { color: colors.textSecondary }]}>L {formatPrice(activeChart?.low ?? livePrice)}</Text>
-                    <Text style={[styles.chartStat, { color: colors.textMuted }]}>
-                      {activeChart?.updatedAt
-                        ? `Updated ${new Date(activeChart.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
-                        : 'Connecting…'}
-                    </Text>
-                  </View>
+                  <Text
+                    style={[
+                      styles.changeText,
+                      { color: changeUp ? colors.success : colors.danger },
+                    ]}
+                  >
+                    {changeUp ? '+' : ''}
+                    {changePct.toFixed(2)}%
+                  </Text>
                 </View>
-              );
-            })()}
-
-            <View style={styles.row}>
-              <TouchableOpacity onPress={() => setSide('buy')} style={[styles.sideBtn, { backgroundColor: side === 'buy' ? colors.success : colors.chip }]}>
-                <Text style={{ color: side === 'buy' ? '#fff' : colors.text, fontWeight: '600' }}>Buy (Long)</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setSide('sell')} style={[styles.sideBtn, { backgroundColor: side === 'sell' ? colors.danger : colors.chip }]}>
-                <Text style={{ color: side === 'sell' ? '#fff' : colors.text, fontWeight: '600' }}>Sell (Short)</Text>
-              </TouchableOpacity>
+              </View>
             </View>
-
-            <View style={styles.row}>
-              {['market', 'limit', 'stop'].map((t) => (
-                <TouchableOpacity key={t} onPress={() => setOrderType(t)} style={[styles.typePill, { backgroundColor: orderType === t ? colors.primary : colors.chip }]}>
-                  <Text style={{ color: orderType === t ? '#fff' : colors.text, fontWeight: '600', fontSize: 12 }}>{t}</Text>
-                </TouchableOpacity>
-              ))}
+            <View style={[styles.liveBadge, { backgroundColor: colors.successLight }]}>
+              <View style={[styles.liveDot, { backgroundColor: colors.success }]} />
+              <Text style={[styles.liveText, { color: colors.success }]}>LIVE</Text>
             </View>
-
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Leverage</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} value={leverage} onChangeText={setLeverage} keyboardType="numeric" />
-
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Quantity</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} value={quantity} onChangeText={setQuantity} keyboardType="numeric" placeholder="0.00" placeholderTextColor={colors.textMuted} />
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              USD margin: ${usdBalance.toFixed(2)} · all wallets ≈ ${totalBalance.toFixed(2)}
-              {requiredMargin > 0 ? ` · this order needs $${requiredMargin.toFixed(2)}` : ''}
-              {requiredMargin > usdBalance + 0.005 && requiredMargin <= totalBalance + 0.005
-                ? ' · we will convert from your other wallets'
-                : ''}
-            </Text>
-
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Stop Loss (optional)</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} value={stopLoss} onChangeText={setStopLoss} keyboardType="numeric" />
-
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Take Profit (optional)</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]} value={takeProfit} onChangeText={setTakeProfit} keyboardType="numeric" />
-
-            <TouchableOpacity onPress={placeOrder} disabled={placing} style={[styles.submit, { backgroundColor: colors.primary }]}>
-              {placing ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{side === 'buy' ? 'Buy' : 'Sell'} {selected.symbol}</Text>}
-            </TouchableOpacity>
           </View>
-        )}
 
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Open Positions</Text>
-        {loading && <ActivityIndicator />}
-        {positions.map((p) => (
-          <View key={p.position_uid} style={[styles.posCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.posHeader}>
-              <Text style={[styles.posSymbol, { color: colors.text }]}>{p.symbol} · {p.side.toUpperCase()} · {p.leverage}x</Text>
-              <Text style={[styles.posPnl, { color: (p.unrealized_pnl_usd || 0) >= 0 ? colors.success : colors.danger }]}>
-                {Number(p.unrealized_pnl_usd || 0).toFixed(4)} USD
+          {activeChart ? (
+            <PriceChart
+              points={activeChart.points || []}
+              color={changeUp ? colors.success : colors.danger}
+              gridColor={colors.border}
+              height={190}
+            />
+          ) : (
+            <View style={styles.chartLoading}>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                Loading live chart…
               </Text>
             </View>
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Size: {p.size} · Entry: {p.entry_price} · Liq: {p.liquidation_price}</Text>
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-              Margin: {p.margin_currency === 'BTC' ? `${p.margin_minor} sat` : `$${(Number(p.margin_minor) / 100).toFixed(2)}`}
-              {'  ·  '}SL: {p.stop_loss ?? '—'}  ·  TP: {p.take_profit ?? '—'}
-            </Text>
+          )}
 
-            {editingUid === p.position_uid ? (
-              <View style={{ gap: 6, marginTop: 4 }}>
-                <Text style={[styles.label, { color: colors.textSecondary, marginTop: 0 }]}>Stop loss</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border, marginTop: 0 }]}
-                  value={editSl}
-                  onChangeText={setEditSl}
-                  keyboardType="decimal-pad"
-                  placeholder="No stop loss"
-                  placeholderTextColor={colors.textMuted}
-                />
-                <Text style={[styles.label, { color: colors.textSecondary, marginTop: 4 }]}>Take profit</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border, marginTop: 0 }]}
-                  value={editTp}
-                  onChangeText={setEditTp}
-                  keyboardType="decimal-pad"
-                  placeholder="No take profit"
-                  placeholderTextColor={colors.textMuted}
-                />
-                <View style={styles.row}>
-                  <TouchableOpacity
-                    onPress={() => savePositionEdit(p)}
-                    disabled={savingEdit === p.position_uid}
-                    style={[styles.smallBtn, { backgroundColor: colors.primary }]}
-                  >
-                    <Text style={styles.smallBtnText}>
-                      {savingEdit === p.position_uid ? 'Saving…' : 'Save changes'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setEditingUid(null)}
-                    style={[styles.smallBtn, { backgroundColor: colors.cardSecondary }]}
-                  >
-                    <Text style={[styles.smallBtnText, { color: colors.text }]}>Cancel</Text>
-                  </TouchableOpacity>
+          <View style={styles.chartStats}>
+            <Text style={[styles.chartStat, { color: colors.textSecondary }]}>
+              H ${priceLabel(activeChart?.high ?? livePrice)}
+            </Text>
+            <Text style={[styles.chartStat, { color: colors.textSecondary }]}>
+              L ${priceLabel(activeChart?.low ?? livePrice)}
+            </Text>
+            <Text style={[styles.chartStat, { color: colors.textMuted }]}>
+              Max {selected?.leverage_cap || 1}x · {selected?.asset_type || 'market'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Order ticket */}
+        <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.panelHeading, { color: colors.text }]}>Order ticket</Text>
+
+          <View style={styles.row}>
+            <TouchableOpacity
+              onPress={() => setSide('buy')}
+              activeOpacity={0.85}
+              style={[
+                styles.sideBtn,
+                { backgroundColor: side === 'buy' ? colors.success : colors.cardSecondary },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.sideText,
+                  { color: side === 'buy' ? '#FFFFFF' : colors.textSecondary },
+                ]}
+              >
+                Buy / Long
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setSide('sell')}
+              activeOpacity={0.85}
+              style={[
+                styles.sideBtn,
+                { backgroundColor: side === 'sell' ? colors.danger : colors.cardSecondary },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.sideText,
+                  { color: side === 'sell' ? '#FFFFFF' : colors.textSecondary },
+                ]}
+              >
+                Sell / Short
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.row}>
+            {ORDER_TYPES.map((type) => (
+              <TouchableOpacity
+                key={type.id}
+                onPress={() => setOrderType(type.id)}
+                activeOpacity={0.85}
+                style={[
+                  styles.typePill,
+                  { backgroundColor: orderType === type.id ? colors.primary : colors.cardSecondary },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    { color: orderType === type.id ? '#FFFFFF' : colors.textSecondary },
+                  ]}
+                >
+                  {type.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={[styles.label, { color: colors.textSecondary }]}>Leverage</Text>
+          <View style={styles.row}>
+            {LEVERAGE_OPTIONS.map((option) => (
+              <TouchableOpacity
+                key={option}
+                onPress={() => setLeverage(option)}
+                activeOpacity={0.85}
+                style={[
+                  styles.leveragePill,
+                  { backgroundColor: leverage === option ? colors.primary : colors.cardSecondary },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    { color: leverage === option ? '#FFFFFF' : colors.textSecondary },
+                  ]}
+                >
+                  {option}x
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={[styles.label, { color: colors.textSecondary }]}>Quantity</Text>
+          <TextInput
+            style={[
+              styles.input,
+              { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border },
+            ]}
+            value={quantity}
+            onChangeText={setQuantity}
+            keyboardType="decimal-pad"
+            placeholder="0.00"
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <View style={styles.summary}>
+            <View style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Notional</Text>
+              <Text style={[styles.summaryValue, { color: colors.text }]}>${money(notional)}</Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Margin required</Text>
+              <Text
+                style={[
+                  styles.summaryValue,
+                  { color: shortOfFunds ? colors.danger : colors.text },
+                ]}
+              >
+                ${money(marginRequired)}
+              </Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
+                Investing cash
+              </Text>
+              <Text style={[styles.summaryValue, { color: colors.text }]}>
+                ${money(investingBalance)}
+              </Text>
+            </View>
+          </View>
+
+          {shortOfFunds ? (
+            <TouchableOpacity
+              style={[styles.fundBtn, { backgroundColor: colors.primaryLight }]}
+              onPress={() => router.push('/(tabs)/invest')}
+              activeOpacity={0.85}
+            >
+              <Wallet size={14} color={colors.primary} />
+              <Text style={[styles.fundText, { color: colors.primary }]}>
+                Move funds into your investing account
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.label, { color: colors.textSecondary, marginTop: 0 }]}>
+                Stop loss
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.cardSecondary,
+                    color: colors.text,
+                    borderColor: colors.border,
+                  },
+                ]}
+                value={stopLoss}
+                onChangeText={setStopLoss}
+                keyboardType="decimal-pad"
+                placeholder="Optional"
+                placeholderTextColor={colors.textMuted}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.label, { color: colors.textSecondary, marginTop: 0 }]}>
+                Take profit
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.cardSecondary,
+                    color: colors.text,
+                    borderColor: colors.border,
+                  },
+                ]}
+                value={takeProfit}
+                onChangeText={setTakeProfit}
+                keyboardType="decimal-pad"
+                placeholder="Optional"
+                placeholderTextColor={colors.textMuted}
+              />
+            </View>
+          </View>
+
+          <TouchableOpacity
+            onPress={placeOrder}
+            disabled={placing}
+            activeOpacity={0.85}
+            style={[
+              styles.submit,
+              { backgroundColor: side === 'buy' ? colors.success : colors.danger },
+            ]}
+          >
+            {placing ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.submitText}>
+                {side === 'buy' ? 'Buy' : 'Sell'} {selected?.symbol || ''} · {leverage}x
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {/* Open positions */}
+        <View style={styles.positionsHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Open positions</Text>
+          <Text
+            style={[
+              styles.positionsPnl,
+              { color: openPnl >= 0 ? colors.success : colors.danger },
+            ]}
+          >
+            {openPnl >= 0 ? '+' : '-'}${money(Math.abs(openPnl))}
+          </Text>
+        </View>
+
+        {loading ? <ActivityIndicator color={colors.primary} /> : null}
+
+        {!loading && positions.length === 0 ? (
+          <View style={[styles.emptyPositions, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Activity size={20} color={colors.textSecondary} />
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>No open positions</Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              Place your first order above and your live P&L will appear here.
+            </Text>
+          </View>
+        ) : null}
+
+        {positions.map((position) => {
+          const pnl = Number(position.unrealized_pnl_usd) || 0;
+          const pnlPct = Number(position.pnl_pct) || 0;
+          const win = pnl >= 0;
+          return (
+            <View
+              key={position.position_uid}
+              style={[styles.positionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            >
+              <View style={styles.positionTop}>
+                <View style={{ gap: 3 }}>
+                  <Text style={[styles.positionSymbol, { color: colors.text }]}>
+                    {position.symbol}
+                  </Text>
+                  <Text style={[styles.positionMeta, { color: colors.textSecondary }]}>
+                    {(position.side || '').toUpperCase()} · {position.leverage}x ·{' '}
+                    {Number(position.size)} @ ${priceLabel(position.entry_price)}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                  <Text style={[styles.positionPnl, { color: win ? colors.success : colors.danger }]}>
+                    {win ? '+' : '-'}${money(Math.abs(pnl))}
+                  </Text>
+                  <Text style={[styles.positionMeta, { color: win ? colors.success : colors.danger }]}>
+                    {win ? '+' : ''}
+                    {pnlPct.toFixed(2)}%
+                  </Text>
                 </View>
               </View>
-            ) : (
-              <View style={styles.row}>
-                <TouchableOpacity onPress={() => startEditPosition(p)} style={[styles.smallBtn, { backgroundColor: colors.primary }]}>
-                  <Text style={styles.smallBtnText}>Edit SL / TP</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => closePos(p)} style={[styles.smallBtn, { backgroundColor: colors.danger }]}>
-                  <Text style={styles.smallBtnText}>Close</Text>
-                </TouchableOpacity>
+
+              <View style={styles.positionStats}>
+                <View style={styles.positionStat}>
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Mark</Text>
+                  <Text style={[styles.statValue, { color: colors.text }]}>
+                    ${priceLabel(position.current_price)}
+                  </Text>
+                </View>
+                <View style={styles.positionStat}>
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Margin</Text>
+                  <Text style={[styles.statValue, { color: colors.text }]}>
+                    ${money(position.margin_usd ?? Number(position.margin_minor) / 100)}
+                  </Text>
+                </View>
+                <View style={styles.positionStat}>
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Liq.</Text>
+                  <Text style={[styles.statValue, { color: colors.text }]}>
+                    ${priceLabel(position.liquidation_price)}
+                  </Text>
+                </View>
+                <View style={styles.positionStat}>
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>SL / TP</Text>
+                  <Text style={[styles.statValue, { color: colors.text }]}>
+                    {position.stop_loss ? priceLabel(position.stop_loss) : '—'} /{' '}
+                    {position.take_profit ? priceLabel(position.take_profit) : '—'}
+                  </Text>
+                </View>
               </View>
-            )}
-          </View>
-        ))}
+
+              {editingUid === position.position_uid ? (
+                <View style={{ gap: 8, marginTop: 4 }}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.cardSecondary,
+                        color: colors.text,
+                        borderColor: colors.border,
+                        marginTop: 0,
+                      },
+                    ]}
+                    value={editSl}
+                    onChangeText={setEditSl}
+                    keyboardType="decimal-pad"
+                    placeholder="Stop loss price"
+                    placeholderTextColor={colors.textMuted}
+                  />
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.cardSecondary,
+                        color: colors.text,
+                        borderColor: colors.border,
+                        marginTop: 0,
+                      },
+                    ]}
+                    value={editTp}
+                    onChangeText={setEditTp}
+                    keyboardType="decimal-pad"
+                    placeholder="Take profit price"
+                    placeholderTextColor={colors.textMuted}
+                  />
+                  <View style={styles.row}>
+                    <TouchableOpacity
+                      onPress={() => saveEdit(position)}
+                      disabled={savingEdit === position.position_uid}
+                      activeOpacity={0.85}
+                      style={[styles.smallBtn, { backgroundColor: colors.primary }]}
+                    >
+                      <Text style={styles.smallBtnText}>
+                        {savingEdit === position.position_uid ? 'Saving…' : 'Save changes'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setEditingUid(null)}
+                      activeOpacity={0.85}
+                      style={[styles.smallBtn, { backgroundColor: colors.cardSecondary }]}
+                    >
+                      <Text style={[styles.smallBtnText, { color: colors.text }]}>Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.row}>
+                  <TouchableOpacity
+                    onPress={() => startEdit(position)}
+                    activeOpacity={0.85}
+                    style={[styles.smallBtn, { backgroundColor: colors.cardSecondary }]}
+                  >
+                    <Text style={[styles.smallBtnText, { color: colors.text }]}>Edit SL / TP</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => closePosition(position)}
+                    activeOpacity={0.85}
+                    style={[styles.smallBtn, { backgroundColor: colors.danger }]}
+                  >
+                    <Text style={styles.smallBtnText}>Close position</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          );
+        })}
       </ScrollView>
     </SafeAreaView>
   );
@@ -381,36 +784,137 @@ export default function TradeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 20, paddingVertical: 12 },
-  backBtn: { marginLeft: -6, padding: 2 },
-  title: { fontSize: 24, fontWeight: '700' },
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },
-  marketRow: { flexDirection: 'row', marginBottom: 8 },
-  marketChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, marginRight: 8, alignItems: 'center' },
-  card: { padding: 16, borderRadius: 18, borderWidth: 1, gap: 8 },
-  chartCard: { borderRadius: 14, borderWidth: 1, padding: 12, marginBottom: 10 },
-  chartTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
-  chartPrice: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
-  liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10 },
+  content: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 36, gap: 14 },
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+  },
+  stripItem: { flex: 1, alignItems: 'center', gap: 3 },
+  stripDivider: { width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(148,163,184,0.3)' },
+  stripLabel: { fontSize: 9.5, fontWeight: '600', letterSpacing: 0.4, lineHeight: 14 },
+  stripValue: { fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  marketRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
+  marketChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  marketSymbol: { fontSize: 12.5, fontWeight: '700', lineHeight: 18 },
+  marketPrice: { fontSize: 10.5, fontWeight: '600', lineHeight: 15 },
+  panel: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 10 },
+  panelHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  panelTitle: { fontSize: 15, fontWeight: '700', lineHeight: 21 },
+  panelHeading: { fontSize: 15.5, fontWeight: '700', lineHeight: 21 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  price: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, lineHeight: 32 },
+  changePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  changeText: { fontSize: 11, fontWeight: '700', lineHeight: 15 },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
   liveDot: { width: 6, height: 6, borderRadius: 3 },
-  liveText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  chartLoading: { height: 160, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  chartStats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  chartStat: { fontSize: 10, fontWeight: '600' },
-  cardTitle: { fontSize: 16, fontWeight: '700', marginBottom: 4 },
-  row: { flexDirection: 'row', gap: 8, marginVertical: 4, flexWrap: 'wrap' },
-  sideBtn: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
-  typePill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
-  label: { fontSize: 12, fontWeight: '600', marginTop: 8 },
-  hint: { fontSize: 11, marginTop: 4 },
-  input: { height: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14, marginTop: 4 },
-  submit: { height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  submitText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  sectionTitle: { fontSize: 17, fontWeight: '700', marginTop: 8 },
-  posCard: { padding: 14, borderRadius: 16, borderWidth: 1, gap: 6 },
-  posHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  posSymbol: { fontSize: 14, fontWeight: '700' },
-  posPnl: { fontSize: 14, fontWeight: '700' },
-  smallBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, marginTop: 6 },
-  smallBtnText: { color: '#fff', fontWeight: '600', fontSize: 12 },
+  liveText: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6, lineHeight: 13 },
+  chartLoading: { height: 190, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  chartStats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  chartStat: { fontSize: 10.5, fontWeight: '600', lineHeight: 15 },
+  row: { flexDirection: 'row', gap: 8, marginTop: 2, flexWrap: 'wrap' },
+  sideBtn: { flex: 1, paddingVertical: 12, borderRadius: 13, alignItems: 'center' },
+  sideText: { fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  typePill: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
+  typeText: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
+  leveragePill: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  label: { fontSize: 11.5, fontWeight: '600', marginTop: 8, lineHeight: 16 },
+  input: {
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    marginTop: 4,
+  },
+  summary: {
+    marginTop: 6,
+    gap: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(148,163,184,0.25)',
+  },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  summaryLabel: { fontSize: 12, lineHeight: 17 },
+  summaryValue: { fontSize: 12.5, fontWeight: '700', lineHeight: 17 },
+  fundBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+    marginTop: 4,
+  },
+  fundText: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
+  submit: {
+    height: 50,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  submitText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  positionsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  sectionTitle: { fontSize: 16.5, fontWeight: '700', lineHeight: 22 },
+  positionsPnl: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  positionCard: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 10 },
+  positionTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  positionSymbol: { fontSize: 15, fontWeight: '700', lineHeight: 21 },
+  positionMeta: { fontSize: 11, lineHeight: 16 },
+  positionPnl: { fontSize: 15, fontWeight: '800', lineHeight: 21 },
+  positionStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  positionStat: { minWidth: '22%', gap: 2 },
+  statLabel: { fontSize: 9.5, fontWeight: '600', letterSpacing: 0.3, lineHeight: 14 },
+  statValue: { fontSize: 12, fontWeight: '600', lineHeight: 17 },
+  smallBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 11,
+    alignItems: 'center',
+  },
+  smallBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12, lineHeight: 16 },
+  emptyPositions: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTitle: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  emptyText: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
 });

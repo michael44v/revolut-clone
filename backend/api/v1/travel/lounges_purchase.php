@@ -4,6 +4,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
+require_once __DIR__ . '/../../../includes/rewards_functions.php';
 
 $user = require_authenticated_user();
 $conn = get_db_connection();
@@ -33,4 +34,6 @@ $stmt->bind_param("isssiss", $user['id'], $spendCategory, $spendCountry, $curren
 $stmt->execute();
 $stmt->close();
 
-json_success('Lounge pass purchased', ['passUid' => $passUid, 'passCode' => $code, 'qrPayload' => $qr]);
+$pointsEarned = credit_revpoints_for_purchase((int) $user['id'], $priceMinor, $currency, 'lounge_pass', $passUid);
+
+json_success('Lounge pass purchased', ['passUid' => $passUid, 'passCode' => $code, 'qrPayload' => $qr, 'pointsEarned' => $pointsEarned]);

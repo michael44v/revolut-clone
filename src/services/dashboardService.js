@@ -137,6 +137,10 @@ export const cardService = {
     };
   },
 
+  async deleteCard(cardId) {
+    return await apiRequest('/cards/delete', { method: 'POST', body: { cardId } });
+  },
+
   async toggleFreeze(cardId) {
     try {
       const res = await apiRequest('/cards/update_status', {

@@ -4,6 +4,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
+require_once __DIR__ . '/../../../includes/rewards_functions.php';
 
 $user = require_authenticated_user();
 $conn = get_db_connection();
@@ -37,4 +38,6 @@ $stmt->bind_param("isssiis", $user['id'], $cat, $country, $currency, $totalMinor
 $stmt->execute();
 $stmt->close();
 
-json_success('Booking confirmed', ['bookingUid' => $bookingUid, 'status' => $status]);
+$pointsEarned = credit_revpoints_for_purchase((int) $user['id'], $totalMinor, $currency, 'hotel_booking', $bookingUid);
+
+json_success('Booking confirmed', ['bookingUid' => $bookingUid, 'status' => $status, 'pointsEarned' => $pointsEarned]);

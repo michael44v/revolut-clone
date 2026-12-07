@@ -4,6 +4,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
+require_once __DIR__ . '/../../../includes/rewards_functions.php';
 
 $user = require_authenticated_user();
 $conn = get_db_connection();
@@ -33,4 +34,6 @@ $stmt->bind_param("isssiss", $user['id'], $spendCategory, $region, $currency, $p
 $stmt->execute();
 $stmt->close();
 
-json_success('eSIM purchased', ['esimUid' => $esimUid, 'activationCode' => $code, 'qrPayload' => $qr]);
+$pointsEarned = credit_revpoints_for_purchase((int) $user['id'], $priceMinor, $currency, 'esim', $esimUid);
+
+json_success('eSIM purchased', ['esimUid' => $esimUid, 'activationCode' => $code, 'qrPayload' => $qr, 'pointsEarned' => $pointsEarned]);

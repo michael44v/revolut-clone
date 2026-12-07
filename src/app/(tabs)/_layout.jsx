@@ -2,15 +2,16 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, TrendingUp, CreditCard, Coins, Gift } from 'lucide-react-native';
+import { TrendingUp, CreditCard } from 'lucide-react-native';
+import { RevolutMark, BitcoinMark, RevPointsMark } from '../../components/TabIcons';
 import { useTheme } from '../../context/ThemeContext';
 
 const TAB_META = {
-  index: { label: 'Home', icon: Home },
+  index: { label: 'Home', icon: RevolutMark },
   invest: { label: 'Invest', icon: TrendingUp },
   payments: { label: 'Payments', icon: CreditCard },
-  crypto: { label: 'Crypto', icon: Coins },
-  rewards: { label: 'RevPoints', icon: Gift },
+  crypto: { label: 'Crypto', icon: BitcoinMark },
+  rewards: { label: 'RevPoints', icon: RevPointsMark },
 };
 
 const VISIBLE_TABS = Object.keys(TAB_META);

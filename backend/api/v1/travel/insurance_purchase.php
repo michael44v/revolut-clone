@@ -4,6 +4,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
+require_once __DIR__ . '/../../../includes/rewards_functions.php';
 
 $user = require_authenticated_user();
 
@@ -32,4 +33,6 @@ $stmt->bind_param("isssiss", $user['id'], $spendCategory, $spendCountry, $curren
 $stmt->execute();
 $stmt->close();
 
-json_success('Policy purchased', ['policyUid' => $policyUid, 'status' => $status]);
+$pointsEarned = credit_revpoints_for_purchase((int) $user['id'], $premiumMinor, $currency, 'insurance_policy', $policyUid);
+
+json_success('Policy purchased', ['policyUid' => $policyUid, 'status' => $status, 'pointsEarned' => $pointsEarned]);

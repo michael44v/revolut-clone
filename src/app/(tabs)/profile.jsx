@@ -46,6 +46,31 @@ export default function ProfileScreen() {
   const [pinCode, setPinCode] = useState('');
   const [pinLoading, setPinLoading] = useState(false);
   const [hasPin, setHasPin] = useState(false);
+  const [nameDraft, setNameDraft] = useState(null);
+  const [savingName, setSavingName] = useState(false);
+  const nameValue = nameDraft === null ? user?.name || '' : nameDraft;
+
+  const handleSaveName = async () => {
+    const nextName = nameValue.trim();
+    if (!nextName) {
+      Alert.alert('Name required', 'Enter the name you want on your account.');
+      return;
+    }
+    setSavingName(true);
+    const res = await apiRequest('/users/update_profile', {
+      method: 'POST',
+      body: { name: nextName },
+    });
+    setSavingName(false);
+
+    if (res?.success) {
+      updateUser({ name: nextName });
+      setNameDraft(nextName);
+      Alert.alert('Saved', 'Your name has been updated.');
+    } else {
+      Alert.alert('Could not update name', res?.message || 'Please try again.');
+    }
+  };
 
   useEffect(() => {
     async function checkBio() {
@@ -240,6 +265,40 @@ export default function ProfileScreen() {
               <Text style={[styles.planBadgeText, { color: colors.text }]}>
                 {user?.tier || (isDemoUser ? 'Metal Premium' : 'Standard')} Plan
               </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Personal details */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>PERSONAL DETAILS</Text>
+          <View style={[styles.sectionGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={{ padding: 16 }}>
+              <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 10, lineHeight: 18 }}>
+                This name appears on your cards, transfers and profile.
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.cardSecondary, color: colors.text, borderColor: colors.border }]}
+                value={nameValue}
+                onChangeText={setNameDraft}
+                placeholder="Your full name"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="words"
+              />
+              <TouchableOpacity
+                style={[
+                  styles.actionBtn,
+                  {
+                    backgroundColor: colors.primary,
+                    marginTop: 10,
+                    opacity: savingName || !nameValue.trim() ? 0.6 : 1,
+                  },
+                ]}
+                disabled={savingName || !nameValue.trim()}
+                onPress={handleSaveName}
+              >
+                <Text style={styles.actionBtnText}>{savingName ? 'Saving…' : 'Save name'}</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>

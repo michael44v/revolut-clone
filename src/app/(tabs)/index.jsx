@@ -370,6 +370,7 @@ export default function HomeScreen() {
               cards={cards}
               loading={cardsLoading}
               onAddCard={() => router.push('/(tabs)/cards')}
+              onCardPress={() => router.push('/(tabs)/cards')}
             />
           </>
         )}

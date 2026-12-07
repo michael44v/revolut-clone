@@ -91,11 +91,26 @@ export default function RevPointsScreen() {
   };
 
   const redeem = async () => {
+    const available = Number(rewards?.points_balance) || 0;
+    if (available <= 0) {
+      Alert.alert('Nothing to redeem', 'You have not collected any RevPoints yet.');
+      return;
+    }
+
     setRedeeming(true);
-    const res = await rewardsService.redeem(100);
+    const res = await rewardsService.redeem(available);
     setRedeeming(false);
-    Alert.alert(res?.success ? 'Redeemed' : 'Failed', res?.message || 'Please try again.');
-    if (res?.success) await load();
+
+    if (res?.success) {
+      const amount = Number(res.data?.amount ?? available / 100);
+      Alert.alert(
+        'Points redeemed',
+        `${available.toLocaleString()} points were paid into your USD account as $${amount.toFixed(2)}.`
+      );
+      await load();
+    } else {
+      Alert.alert('Redemption failed', res?.message || 'Please try again.');
+    }
   };
 
   const term = search.trim().toLowerCase();
@@ -144,18 +159,28 @@ export default function RevPointsScreen() {
           <Text style={[styles.pointsValue, { color: colors.text }]}>
             {points.toLocaleString()} pts
           </Text>
+          <Text style={[styles.pointsHint, { color: colors.textSecondary }]}>
+            Worth $ {(points / 100).toFixed(2)} · Earn 12% of every purchase, 100 points = $1.00
+          </Text>
           <View style={styles.pointsFooter}>
             <Text style={[styles.pointsCashback, { color: colors.textSecondary }]}>
-              Cashback {rewards?.cashback_currency || 'USD'} {cashback.toFixed(2)}
+              Paid out to your USD account
             </Text>
             <TouchableOpacity
-              style={[styles.redeemBtn, { backgroundColor: colors.primaryLight }]}
+              style={[
+                styles.redeemBtn,
+                { backgroundColor: points > 0 ? colors.primary : colors.chip },
+              ]}
               onPress={redeem}
-              disabled={redeeming}
+              disabled={redeeming || points <= 0}
               activeOpacity={0.8}
             >
-              <Text style={[styles.redeemText, { color: colors.primary }]}>
-                {redeeming ? 'Redeeming…' : 'Redeem 100'}
+              <Text
+                style={[styles.redeemText, { color: points > 0 ? '#FFFFFF' : colors.textSecondary }]}
+              >
+                {redeeming
+                  ? 'Redeeming…'
+                  : `Redeem ${points.toLocaleString()} pts → $${(points / 100).toFixed(2)}`}
               </Text>
             </TouchableOpacity>
           </View>
@@ -251,7 +276,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
   },
-  pointsCashback: { fontSize: 12, fontWeight: '600' },
+  pointsCashback: { fontSize: 12, fontWeight: '600', lineHeight: 17 },
+  pointsHint: { fontSize: 11.5, lineHeight: 17, marginTop: 6 },
   redeemBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
   redeemText: { fontSize: 12, fontWeight: '700' },
   section: { paddingHorizontal: 20, marginBottom: 20, gap: 10 },

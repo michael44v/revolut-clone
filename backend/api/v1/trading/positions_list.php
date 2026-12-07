@@ -41,9 +41,18 @@ while ($row = $res->fetch_assoc()) {
     } else {
         $pnlUsd = ($entry - $cur) * $size;
     }
-    // convert to BTC minor? store pnl in BTC minor approximated using BTC price
     $row['unrealized_pnl_usd'] = round($pnlUsd, 8);
+    $row['unrealized_pnl_minor'] = (int) round($pnlUsd * 100);
     $row['current_price'] = $cur;
+
+    // Return on the margin posted for this position, so the trade screen can
+    // show live P&L as both dollars and a percentage.
+    $marginCurrency = $row['margin_currency'] ?? 'USD';
+    $marginMinor = (int) $row['margin_minor'];
+    $marginUsd = $marginCurrency === 'USD' ? $marginMinor / 100 : 0.0;
+    $row['margin_usd'] = round($marginUsd, 2);
+    $row['pnl_pct'] = $marginUsd > 0 ? round(($pnlUsd / $marginUsd) * 100, 2) : 0.0;
+
     $positions[] = $row;
 }
 $stmt->close();

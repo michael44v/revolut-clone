@@ -146,14 +146,6 @@ export default function ProfileSidebar({ visible, onClose }) {
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-              onPress={() => go('/(tabs)/profile')}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.primaryBtnText}>Open profile</Text>
-            </TouchableOpacity>
-
             <View style={styles.menu}>
               {ITEMS.map((item, index) => {
                 const Icon = item.icon;
@@ -272,17 +264,6 @@ const styles = StyleSheet.create({
   },
   planText: {
     fontSize: 10,
-    fontWeight: '700',
-  },
-  primaryBtn: {
-    height: 44,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
     fontWeight: '700',
   },
   menu: {

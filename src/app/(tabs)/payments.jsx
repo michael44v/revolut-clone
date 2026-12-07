@@ -272,7 +272,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
           onSearchChange={setSearch}
           searchPlaceholder="Search payments or contacts"
           actionIcon={CreditCard}
-          actionLabel="Add card"
+          actionLabel="Manage cards"
           onActionPress={() => router.push('/(tabs)/cards')}
         />
       ) : null}

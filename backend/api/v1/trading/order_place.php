@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
 require_once __DIR__ . '/../../../includes/transaction_functions.php';
+require_once __DIR__ . '/../../../includes/investment_functions.php';
 
 $user = require_authenticated_user();
 $conn = get_db_connection();
@@ -52,90 +53,31 @@ if ($price <= 0) {
     if ($price <= 0) json_error('Market price unavailable', 503);
 }
 
-// Margin is charged in USD. If the user keeps their money in another fiat
-// currency, top the USD wallet up automatically so a funded account can trade.
+// Margin is charged in USD from the investigating account only: the user
+// decides how much to move into that pot, so trading never drains a wallet.
 $marginMinor = (int) round((($quantity * $price) / $leverage) * 100);
 if ($marginMinor <= 0) json_error('Order margin is too small', 400);
 
-$stmt = $conn->prepare("SELECT id, balance_minor FROM wallets WHERE user_id = ? AND currency = 'USD' LIMIT 1");
-$stmt->bind_param("i", $user['id']);
-$stmt->execute();
-$usdWallet = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-
-if (!$usdWallet) {
-    $walletUid = 'wlt_usd_' . $user['id'];
-    $walletName = 'US Dollar';
-    $walletSymbol = '$';
-    $walletFlag = 'US';
-    $walletPrimary = 0;
-    $ins = $conn->prepare("INSERT INTO wallets (wallet_uid, user_id, currency, name, symbol, flag, balance_minor, is_primary) VALUES (?,?, 'USD', ?,?,?, 0, ?)");
-    $ins->bind_param("sissi", $walletUid, $user['id'], $walletName, $walletSymbol, $walletFlag, $walletPrimary);
-    $ins->execute();
-    $usdWallet = ['id' => $conn->insert_id, 'balance_minor' => 0];
-    $ins->close();
-}
-
-$usdBalance = (int) $usdWallet['balance_minor'];
-if ($usdBalance < $marginMinor) {
-    $shortfall = $marginMinor - $usdBalance;
-    $rates = get_all_rates_to_usd();
-    $usdPerUnit = (float) ($rates['USD'] ?? 1.0);
-
-    $fundSources = ['GBP', 'EUR', 'CAD', 'BTC'];
-    foreach ($fundSources as $sourceCurrency) {
-        if ($shortfall <= 0) break;
-        $sourceRate = (float) ($rates[$sourceCurrency] ?? 0);
-        if ($sourceRate <= 0) continue;
-
-        $q = $conn->prepare("SELECT id, balance_minor FROM wallets WHERE user_id = ? AND currency = ? LIMIT 1");
-        $q->bind_param("is", $user['id'], $sourceCurrency);
-        $q->execute();
-        $sourceWallet = $q->get_result()->fetch_assoc();
-        $q->close();
-        if (!$sourceWallet || (int) $sourceWallet['balance_minor'] <= 0) continue;
-
-        $neededSourceMinor = (int) ceil($shortfall / $sourceRate);
-        $takeMinor = min($neededSourceMinor, (int) $sourceWallet['balance_minor']);
-        if ($takeMinor <= 0) continue;
-
-        try {
-            currency_exchange((int) $user['id'], $sourceCurrency, 'USD', $takeMinor);
-        } catch (Exception $e) {
-            continue;
-        }
-        $shortfall -= (int) round($takeMinor * $sourceRate);
-    }
-
-    $stmt = $conn->prepare("SELECT balance_minor FROM wallets WHERE user_id = ? AND currency = 'USD' LIMIT 1");
-    $stmt->bind_param("i", $user['id']);
-    $stmt->execute();
-    $usdBalance = (int) ($stmt->get_result()->fetch_assoc()['balance_minor'] ?? 0);
-    $stmt->close();
-
-    if ($usdBalance < $marginMinor) {
-        json_error(sprintf(
-            'Insufficient margin: need $%s, available $%s. Add funds or lower the order size.',
-            number_format($marginMinor / 100, 2),
-            number_format($usdBalance / 100, 2)
-        ), 400);
-    }
+$account = get_investment_account((int) $user['id']);
+if ($account['balanceMinor'] < $marginMinor) {
+    json_error(sprintf(
+        'Insufficient investing balance: need $%s, available $%s. Move funds into your investing account first.',
+        number_format($marginMinor / 100, 2),
+        number_format($account['balanceMinor'] / 100, 2)
+    ), 400);
 }
 
 $conn->begin_transaction();
-$stage = 'load wallet';
+$stage = 'load investing account';
 try {
-    // Margin and PnL settle in the user's USD account for every market, so
-    // trading does not require holding BTC (or the traded asset) first.
-    $stmt = $conn->prepare("SELECT id, balance_minor FROM wallets WHERE user_id = ? AND currency = 'USD' LIMIT 1 FOR UPDATE");
-    $stmt->bind_param("i", $user['id']);
+    $stmt = $conn->prepare("SELECT balance_minor FROM investment_accounts WHERE id = ? FOR UPDATE");
+    $stmt->bind_param("i", $account['id']);
     $stmt->execute();
-    $wallet = $stmt->get_result()->fetch_assoc();
+    $lockedBalance = (int) ($stmt->get_result()->fetch_assoc()['balance_minor'] ?? 0);
     $stmt->close();
-    if (!$wallet) json_error('USD wallet not found. Add a USD account to start trading.', 400);
 
-    if ($marginMinor > (int)$wallet['balance_minor']) {
-        throw new Exception('Insufficient USD margin balance');
+    if ($marginMinor > $lockedBalance) {
+        throw new Exception('Insufficient investing balance');
     }
 
     $orderUid = 'ord_' . bin2hex(random_bytes(8));
@@ -151,8 +93,9 @@ try {
 
     $positionUid = null;
     if ($orderType === 'market') {
-        $stmt = $conn->prepare("UPDATE wallets SET balance_minor = balance_minor - ? WHERE id = ?");
-        $stmt->bind_param("ii", $marginMinor, $wallet['id']);
+        $stage = 'debit investing account';
+        $stmt = $conn->prepare("UPDATE investment_accounts SET balance_minor = balance_minor - ? WHERE id = ?");
+        $stmt->bind_param("ii", $marginMinor, $account['id']);
         $stmt->execute();
         $stmt->close();
 
@@ -182,12 +125,16 @@ try {
     }
 
     $conn->commit();
+
+    $snapshot = investment_snapshot((int) $user['id']);
+
     json_success('Order placed', [
         'orderUid' => $orderUid,
         'status' => $status,
         'positionUid' => $positionUid,
         'marginMinor' => $marginMinor,
         'entryPrice' => $price,
+        'investingAccount' => $snapshot,
     ]);
 } catch (Exception $e) {
     $conn->rollback();

@@ -1,35 +1,100 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  Modal,
+  RefreshControl,
+} from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Lock, Unlock, Plus, ShieldCheck, Eye, EyeOff, Globe, CreditCard } from 'lucide-react-native';
+import {
+  Lock,
+  Unlock,
+  Plus,
+  ShieldCheck,
+  Eye,
+  EyeOff,
+  Globe,
+  CreditCard,
+  Trash2,
+  X,
+  Copy,
+} from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { cardService } from '../../services/dashboardService';
-import { financialStore } from '../../services/financialStore';
 import TopBar from '../../components/TopBar';
+
+const FALLBACK_GRADIENT = ['#635BFF', '#3F2CD1'];
+
+function cardGradient(card) {
+  return Array.isArray(card?.colorGradient) && card.colorGradient.length === 2
+    ? card.colorGradient
+    : FALLBACK_GRADIENT;
+}
 
 export default function CardsScreen({ embedded = false } = {}) {
   const router = useRouter();
   const { colors } = useTheme();
   const { user, refreshUser } = useAuth();
-  const [cards, setCards] = useState([]);
-  const [showNumbers, setShowNumbers] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [search, setSearch] = useState('');
 
-  const handleGetCard = async () => {
+  const [cards, setCards] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [busyCardId, setBusyCardId] = useState(null);
+  const [search, setSearch] = useState('');
+  const [detailsCard, setDetailsCard] = useState(null);
+  const [showNumbers, setShowNumbers] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await cardService.getCards();
+      if (res?.success) {
+        setCards(Array.isArray(res.data) ? res.data : []);
+      } else {
+        setCards([]);
+      }
+    } catch (error) {
+      console.warn('Failed to load cards:', error?.message);
+      setCards([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      if (isMounted) await load();
+    })();
+    refreshUser?.();
+    return () => {
+      isMounted = false;
+    };
+  }, [load, refreshUser]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const createCard = async () => {
     if (creating) return;
 
-    // Verification can be approved from the admin panel while the app is open,
-    // so re-read the live profile before deciding the user is ineligible.
     let kycStatus = user?.kycStatus;
     if (kycStatus !== 'verified') {
       const profile = await refreshUser?.();
       kycStatus = profile?.kycStatus || kycStatus;
     }
-
     if (kycStatus !== 'verified') {
       router.push('/kyc');
       return;
@@ -41,97 +106,82 @@ export default function CardsScreen({ embedded = false } = {}) {
 
     if (res?.success && res?.data) {
       const card = res.data;
-      setCards((prev) => [...(Array.isArray(prev) ? prev : []), card]);
-      setShowNumbers(false);
+      setCards((prev) => [...prev, card]);
       Alert.alert(
-        'Virtual card created',
-        `${card.brand} card ending ${String(card.cardNumberMasked || '').slice(-4)} is ready to use.`
+        'Card created',
+        `${card.brand || 'Visa'} card ending ${String(card.cardNumberMasked || '').slice(-4)} is ready to use.`
       );
       return;
     }
 
     if (res?.data?.needsKyc) {
-      Alert.alert(
-        'Verification required',
-        res.message || 'Verify your identity before creating a virtual card.',
-        [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Verify identity', onPress: () => router.push('/kyc') },
-        ]
-      );
+      Alert.alert('Verification required', res.message || 'Verify your identity first.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Verify identity', onPress: () => router.push('/kyc') },
+      ]);
       return;
     }
 
     Alert.alert('Could not create card', res?.message || 'Please try again.');
   };
 
-  useEffect(() => {
-    refreshUser?.();
-  }, [refreshUser]);
+  const toggleFreeze = async (card) => {
+    setBusyCardId(card.id);
+    const res = await cardService.toggleFreeze(card.id);
+    setBusyCardId(null);
 
-  useEffect(() => {
-  let isMounted = true;
-
-  async function load() {
-    try {
-      const res = await cardService.getCards();
-
-      if (!isMounted) return;
-
-      if (res?.success) {
-        const cardList = Array.isArray(res.data)
-          ? res.data
-          : Array.isArray(res.data?.cards)
-            ? res.data.cards
-            : [];
-
-        setCards(cardList);
-      } else {
-        setCards([]);
-        console.warn('Failed to load cards:', res?.message);
-      }
-    } catch (error) {
-      console.error('Card loading error:', error);
-
-      if (isMounted) {
-        setCards([]);
-      }
+    if (res?.success) {
+      setCards((prev) =>
+        prev.map((c) => (c.id === card.id ? { ...c, isFrozen: !c.isFrozen } : c))
+      );
+      setDetailsCard((prev) =>
+        prev && prev.id === card.id ? { ...prev, isFrozen: !prev.isFrozen } : prev
+      );
+    } else {
+      Alert.alert('Could not update card', res?.message || 'Please try again.');
     }
-  }
-
-  load();
-
-  const unsubscribe = financialStore.subscribe(() => {
-    if (isMounted) load();
-  });
-
-  return () => {
-    isMounted = false;
-    unsubscribe?.();
   };
-}, []);
 
-const toggleFreeze = async (cardId) => {
-  const res = await cardService.toggleFreeze(cardId);
-
-  if (res?.success) {
-    setCards((prev) =>
-      (Array.isArray(prev) ? prev : []).map((c) =>
-        c.id === cardId
-          ? { ...c, isFrozen: !c.isFrozen }
-          : c
-      )
+  const confirmDelete = (card) => {
+    Alert.alert(
+      'Delete this card?',
+      `${card.brand || 'Visa'} •••• ${String(card.cardNumberMasked || '').slice(-4)} will be removed permanently.`,
+      [
+        { text: 'Keep card', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setBusyCardId(card.id);
+            const res = await cardService.deleteCard(card.id);
+            setBusyCardId(null);
+            if (res?.success) {
+              setCards((prev) => prev.filter((c) => c.id !== card.id));
+              setDetailsCard((prev) => (prev?.id === card.id ? null : prev));
+            } else {
+              Alert.alert('Could not delete card', res?.message || 'Please try again.');
+            }
+          },
+        },
+      ]
     );
-  }
-};
+  };
 
-  const Container = embedded ? View : SafeAreaView;
+  const copyCardNumber = async (card) => {
+    const value = String(card.fullCardNumber || '').replace(/\s+/g, '');
+    if (!value) return;
+    await Clipboard.setStringAsync(value);
+    Alert.alert('Copied', 'Card number copied to the clipboard.');
+  };
+
   const term = search.trim().toLowerCase();
-  const visibleCards = (Array.isArray(cards) ? cards : []).filter(
+  const visibleCards = cards.filter(
     (c) =>
       !term ||
       `${c.brand || ''} ${c.type || ''} ${c.cardholderName || ''}`.toLowerCase().includes(term)
   );
+
+  const Container = embedded ? View : SafeAreaView;
 
   return (
     <Container
@@ -144,225 +194,323 @@ const toggleFreeze = async (cardId) => {
           showBack
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search cards"
+          searchPlaceholder="Search your cards"
           actionIcon={Plus}
-          actionLabel="Get a new card"
-          onActionPress={handleGetCard}
+          actionLabel="Create a new card"
+          onActionPress={createCard}
         />
       ) : (
         <View style={styles.header}>
           <TouchableOpacity
             style={[styles.newCardBtn, { backgroundColor: colors.primaryLight }]}
-            onPress={handleGetCard}
+            onPress={createCard}
             disabled={creating}
             activeOpacity={0.8}
           >
-            {creating ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : null}
+            {creating ? <ActivityIndicator size="small" color={colors.primary} /> : null}
             <Text style={[styles.newCardText, { color: colors.primary }]}>
-              {creating ? 'Creating…' : 'Get Card'}
+              {creating ? 'Creating…' : 'Get card'}
             </Text>
           </TouchableOpacity>
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {visibleCards.map((c) => (
-          <View key={c.id} style={styles.cardSection}>
-            <LinearGradient
-              colors={c.isFrozen ? ['#3F4452', '#1E212A'] : c.colorGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.cardGraphic}
-            >
-              <View style={styles.cardGraphicTop}>
-                <View style={styles.typeBadge}>
-                  <CreditCard size={12} color="#FFFFFF" />
-                  <Text style={styles.cardType}>{c.type.toUpperCase()}</Text>
-                </View>
-                <Text style={styles.cardBrand}>{c.brand}</Text>
-              </View>
-
-              <Text style={styles.cardNumber}>
-                {showNumbers ? (c.fullCardNumber || '4892  3819  2019  4892') : c.cardNumberMasked}
-              </Text>
-
-              <View style={styles.cardGraphicBottom}>
-                <View>
-                  <Text style={styles.cardHolderLabel}>CARDHOLDER</Text>
-                  <Text style={styles.cardHolderName}>{c.cardholderName}</Text>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.cardHolderLabel}>EXPIRES / CVV</Text>
-                  <Text style={styles.cardExpiry}>
-                    {c.expiry} • {showNumbers ? (c.cvv || '842') : '•••'}
-                  </Text>
-                </View>
-              </View>
-            </LinearGradient>
-
-            {/* Spend limit tracking */}
-            <View style={[styles.spendTracker, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.spendTrackerTop}>
-                <Text style={[styles.spendLabel, { color: colors.textSecondary }]}>Monthly Limit Used</Text>
-                <Text style={[styles.spendVal, { color: colors.text }]}>
-                  ${c.currentSpend?.toFixed(2) || '0.00'} / ${c.monthlyLimit?.toLocaleString() || '5,000'}
-                </Text>
-              </View>
-              <View style={styles.spendBarTrack}>
-                <View
-                  style={[
-                    styles.spendBarFill,
-                    {
-                      width: `${Math.min(
-                        Math.round(((c.currentSpend || 0) / (c.monthlyLimit || 5000)) * 100),
-                        100
-                      )}%`,
-                      backgroundColor: c.accentColor || colors.primary,
-                    },
-                  ]}
-                />
-              </View>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+        }
+      >
+        {loading ? (
+          <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+        ) : visibleCards.length === 0 ? (
+          <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.emptyIcon, { backgroundColor: colors.cardSecondary }]}>
+              <CreditCard size={22} color={colors.textSecondary} />
             </View>
-
-            <View style={[styles.controlsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              {term ? 'No cards match your search' : 'You have no cards yet'}
+            </Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              {term
+                ? 'Try a different brand, type or cardholder name.'
+                : 'Create your first virtual card to start spending from your balance.'}
+            </Text>
+            {!term ? (
               <TouchableOpacity
-                style={styles.controlItem}
-                onPress={() => toggleFreeze(c.id)}
-                activeOpacity={0.7}
+                style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+                onPress={createCard}
+                disabled={creating}
+                activeOpacity={0.85}
               >
-                <View style={[styles.controlIcon, { backgroundColor: colors.cardSecondary }]}>
-                  {c.isFrozen ? (
-                    <Unlock size={18} color={colors.success} />
-                  ) : (
-                    <Lock size={18} color={colors.danger} />
-                  )}
-                </View>
-                <Text style={[styles.controlLabel, { color: colors.text }]}>
-                  {c.isFrozen ? 'Unfreeze' : 'Freeze'}
-                </Text>
+                <Text style={styles.primaryBtnText}>{creating ? 'Creating…' : 'Create a card'}</Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.controlItem}
-                onPress={() => setShowNumbers(!showNumbers)}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.controlIcon, { backgroundColor: colors.cardSecondary }]}>
-                  {showNumbers ? (
-                    <EyeOff size={18} color={colors.primary} />
-                  ) : (
-                    <Eye size={18} color={colors.primary} />
-                  )}
-                </View>
-                <Text style={[styles.controlLabel, { color: colors.text }]}>
-                  {showNumbers ? 'Hide Details' : 'Show Details'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.controlItem}
-                onPress={() =>
-                  Alert.alert(
-                    'Online Spending Protection',
-                    'Dynamic 3D-Secure simulation is active. Disposable card numbers rotate immediately after payment completion.'
-                  )
-                }
-                activeOpacity={0.7}
-              >
-                <View style={[styles.controlIcon, { backgroundColor: colors.cardSecondary }]}>
-                  <Globe size={18} color={colors.primary} />
-                </View>
-                <Text style={[styles.controlLabel, { color: colors.text }]}>Security</Text>
-              </TouchableOpacity>
-            </View>
+            ) : null}
           </View>
-        ))}
+        ) : (
+          visibleCards.map((card) => {
+            const frozen = Boolean(card.isFrozen);
+            const spend = Number(card.currentSpend) || 0;
+            const limit = Number(card.monthlyLimit) || 5000;
+            const usedPct = Math.min(Math.round((spend / limit) * 100), 100);
+            const busy = busyCardId === card.id;
 
-        <View style={[styles.safetyNotice, { backgroundColor: colors.cardSecondary }]}>
+            return (
+              <View key={card.id} style={styles.cardBlock}>
+                <LinearGradient
+                  colors={frozen ? ['#4B5060', '#22252E'] : cardGradient(card)}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.cardGraphic}
+                >
+                  <View style={styles.cardGraphicTop}>
+                    <View style={styles.typeBadge}>
+                      <CreditCard size={13} color="#FFFFFF" />
+                      <Text style={styles.cardType}>{(card.type || 'Virtual').toUpperCase()}</Text>
+                    </View>
+                    <View style={styles.statusBadge}>
+                      <Text style={styles.statusText}>{frozen ? 'FROZEN' : 'ACTIVE'}</Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.cardNumber}>
+                    {showNumbers
+                      ? String(card.fullCardNumber || card.cardNumberMasked || '').trim()
+                      : card.cardNumberMasked || '•••• •••• •••• ••••'}
+                  </Text>
+
+                  <View style={styles.cardGraphicBottom}>
+                    <View>
+                      <Text style={styles.cardMetaLabel}>CARDHOLDER</Text>
+                      <Text style={styles.cardMetaValue}>{card.cardholderName || 'Cardholder'}</Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={styles.cardMetaLabel}>EXPIRES / CVV</Text>
+                      <Text style={styles.cardMetaValue}>
+                        {card.expiry || '--/--'} · {showNumbers ? card.cvv || '•••' : '•••'}
+                      </Text>
+                    </View>
+                  </View>
+                </LinearGradient>
+
+                <View style={[styles.spendTracker, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={styles.spendTop}>
+                    <Text style={[styles.spendLabel, { color: colors.textSecondary }]}>
+                      Monthly limit used
+                    </Text>
+                    <Text style={[styles.spendValue, { color: colors.text }]}>
+                      ${spend.toFixed(2)} / ${limit.toLocaleString()}
+                    </Text>
+                  </View>
+                  <View style={styles.spendTrack}>
+                    <View
+                      style={[
+                        styles.spendFill,
+                        { width: `${usedPct}%`, backgroundColor: card.accentColor || colors.primary },
+                      ]}
+                    />
+                  </View>
+                </View>
+
+                <View style={[styles.controls, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <TouchableOpacity style={styles.control} onPress={() => toggleFreeze(card)} activeOpacity={0.7}>
+                    <View style={[styles.controlIcon, { backgroundColor: colors.cardSecondary }]}>
+                      {busy ? (
+                        <ActivityIndicator size="small" color={colors.primary} />
+                      ) : frozen ? (
+                        <Unlock size={18} color={colors.success} />
+                      ) : (
+                        <Lock size={18} color={colors.danger} />
+                      )}
+                    </View>
+                    <Text style={[styles.controlLabel, { color: colors.text }]}>
+                      {frozen ? 'Unfreeze' : 'Freeze'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.control}
+                    onPress={() => {
+                      setDetailsCard(card);
+                      setShowNumbers(false);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <View style={[styles.controlIcon, { backgroundColor: colors.cardSecondary }]}>
+                      <Eye size={18} color={colors.primary} />
+                    </View>
+                    <Text style={[styles.controlLabel, { color: colors.text }]}>Details</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.control}
+                    onPress={() => setShowNumbers((prev) => !prev)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={[styles.controlIcon, { backgroundColor: colors.cardSecondary }]}>
+                      {showNumbers ? (
+                        <EyeOff size={18} color={colors.primary} />
+                      ) : (
+                        <Globe size={18} color={colors.primary} />
+                      )}
+                    </View>
+                    <Text style={[styles.controlLabel, { color: colors.text }]}>
+                      {showNumbers ? 'Hide' : 'Show'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={styles.control} onPress={() => confirmDelete(card)} activeOpacity={0.7}>
+                    <View style={[styles.controlIcon, { backgroundColor: colors.cardSecondary }]}>
+                      <Trash2 size={18} color={colors.danger} />
+                    </View>
+                    <Text style={[styles.controlLabel, { color: colors.text }]}>Delete</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
+        )}
+
+        <TouchableOpacity
+          style={[styles.addCardRow, { borderColor: colors.border }]}
+          onPress={createCard}
+          disabled={creating}
+          activeOpacity={0.8}
+        >
+          <Plus size={18} color={colors.primary} />
+          <Text style={[styles.addCardText, { color: colors.primary }]}>
+            {creating ? 'Creating a card…' : 'Create another virtual card'}
+          </Text>
+        </TouchableOpacity>
+
+        <View style={[styles.notice, { backgroundColor: colors.cardSecondary }]}>
           <ShieldCheck size={20} color={colors.success} />
-          <Text style={[styles.safetyText, { color: colors.textSecondary }]}>
-            All card numbers and CVVs are fictional simulation data. Instant freeze immediately blocks all simulated merchant debits.
+          <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
+            Freezing a card blocks every simulated merchant debit instantly. Card numbers and CVVs
+            here are demo data, never real card details.
           </Text>
         </View>
       </ScrollView>
 
+      {/* Card details sheet */}
+      <Modal visible={!!detailsCard} transparent animationType="fade" onRequestClose={() => setDetailsCard(null)}>
+        <View style={[styles.modalOverlay, { backgroundColor: colors.modalOverlay }]}>
+          <View style={[styles.detailSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.detailHeader}>
+              <Text style={[styles.detailTitle, { color: colors.text }]}>
+                {detailsCard?.brand || 'Visa'} · {(detailsCard?.type || 'Virtual')}
+              </Text>
+              <TouchableOpacity onPress={() => setDetailsCard(null)} hitSlop={10} accessibilityLabel="Close">
+                <X size={20} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.detailRow, { borderBottomColor: colors.borderSubtle }]}>
+              <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Card number</Text>
+              <TouchableOpacity style={styles.detailValueRow} onPress={() => copyCardNumber(detailsCard)}>
+                <Text style={[styles.detailValue, { color: colors.text }]} numberOfLines={1}>
+                  {showNumbers
+                    ? detailsCard?.fullCardNumber || detailsCard?.cardNumberMasked
+                    : detailsCard?.cardNumberMasked}
+                </Text>
+                <Copy size={14} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.detailRow, { borderBottomColor: colors.borderSubtle }]}>
+              <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Expiry / CVV</Text>
+              <Text style={[styles.detailValue, { color: colors.text }]}>
+                {detailsCard?.expiry || '--/--'} · {showNumbers ? detailsCard?.cvv || '•••' : '•••'}
+              </Text>
+            </View>
+
+            <View style={[styles.detailRow, { borderBottomColor: colors.borderSubtle }]}>
+              <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Cardholder</Text>
+              <Text style={[styles.detailValue, { color: colors.text }]}>
+                {detailsCard?.cardholderName || 'Cardholder'}
+              </Text>
+            </View>
+
+            <View style={[styles.detailRow, { borderBottomColor: colors.borderSubtle }]}>
+              <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Status</Text>
+              <Text style={[styles.detailValue, { color: detailsCard?.isFrozen ? colors.danger : colors.success }]}>
+                {detailsCard?.isFrozen ? 'Frozen' : 'Active'}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={[styles.secondaryBtn, { backgroundColor: colors.cardSecondary }]}
+              onPress={() => setShowNumbers((prev) => !prev)}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+                {showNumbers ? 'Hide card details' : 'Reveal card details'}
+              </Text>
+            </TouchableOpacity>
+
+            <View style={styles.detailActions}>
+              <TouchableOpacity
+                style={[styles.secondaryBtn, { backgroundColor: colors.primaryLight, flex: 1 }]}
+                onPress={() => toggleFreeze(detailsCard)}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
+                  {detailsCard?.isFrozen ? 'Unfreeze card' : 'Freeze card'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.secondaryBtn, { backgroundColor: colors.dangerLight, flex: 1 }]}
+                onPress={() => confirmDelete(detailsCard)}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.secondaryBtnText, { color: colors.danger }]}>Delete card</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Container>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  detailOverlay: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  detailCard: {
-    width: '100%',
-    borderRadius: 24,
-    padding: 24,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  detailTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 12,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-  },
   newCardBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 14,
   },
-  newCardText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  newCardText: { fontSize: 13, fontWeight: '700', lineHeight: 18 },
   content: {
     paddingHorizontal: 20,
-    paddingBottom: 32,
-    gap: 20,
+    paddingTop: 12,
+    paddingBottom: 40,
+    gap: 26,
   },
-  cardSection: {
-    gap: 12,
+  cardBlock: {
+    gap: 14,
   },
   cardGraphic: {
-    height: 195,
-    borderRadius: 22,
-    padding: 22,
+    height: 202,
+    borderRadius: 24,
+    padding: 24,
     justifyContent: 'space-between',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    elevation: 6,
   },
   cardGraphicTop: {
     flexDirection: 'row',
@@ -373,113 +521,186 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
   },
   cardType: {
     color: '#FFFFFF',
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
+    lineHeight: 14,
   },
-  cardBrand: {
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  statusText: {
     color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
-    fontStyle: 'italic',
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 1,
+    lineHeight: 14,
   },
   cardNumber: {
     color: '#FFFFFF',
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: '600',
-    letterSpacing: 2,
+    letterSpacing: 2.2,
+    lineHeight: 28,
   },
   cardGraphicBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-end',
   },
-  cardHolderLabel: {
-    color: 'rgba(255,255,255,0.6)',
-    fontSize: 9,
+  cardMetaLabel: {
+    color: 'rgba(255,255,255,0.65)',
+    fontSize: 9.5,
     fontWeight: '600',
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
+    lineHeight: 14,
   },
-  cardHolderName: {
+  cardMetaValue: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '600',
-    marginTop: 2,
-  },
-  cardExpiry: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 2,
+    marginTop: 4,
+    lineHeight: 19,
   },
   spendTracker: {
-    padding: 14,
-    borderRadius: 16,
+    padding: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    gap: 8,
+    gap: 10,
   },
-  spendTrackerTop: {
+  spendTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  spendLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  spendVal: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  spendBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#E5E7EB',
+  spendLabel: { fontSize: 12.5, fontWeight: '500', lineHeight: 18 },
+  spendValue: { fontSize: 12.5, fontWeight: '600', lineHeight: 18 },
+  spendTrack: {
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: 'rgba(148,163,184,0.28)',
     overflow: 'hidden',
   },
-  spendBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  controlsCard: {
+  spendFill: { height: '100%', borderRadius: 4 },
+  controls: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 14,
-    borderRadius: 18,
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderRadius: 20,
     borderWidth: 1,
   },
-  controlItem: {
+  control: {
+    flex: 1,
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   controlIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
   controlLabel: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 11.5,
+    fontWeight: '600',
+    lineHeight: 16,
+    textAlign: 'center',
   },
-  safetyNotice: {
+  addCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  addCardText: { fontSize: 13.5, fontWeight: '700', lineHeight: 19 },
+  emptyCard: {
+    alignItems: 'center',
+    gap: 12,
+    padding: 26,
+    borderRadius: 22,
+    borderWidth: 1,
+  },
+  emptyIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', lineHeight: 22, textAlign: 'center' },
+  emptyText: { fontSize: 12.5, lineHeight: 19, textAlign: 'center' },
+  primaryBtn: {
+    height: 46,
+    paddingHorizontal: 22,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  notice: {
     flexDirection: 'row',
     gap: 12,
     alignItems: 'center',
-    padding: 16,
-    borderRadius: 16,
-    marginTop: 4,
+    padding: 18,
+    borderRadius: 18,
   },
-  safetyText: {
+  noticeText: { flex: 1, fontSize: 12, lineHeight: 19 },
+  modalOverlay: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 22,
   },
+  detailSheet: {
+    width: '100%',
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 22,
+    gap: 4,
+  },
+  detailHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  detailTitle: { fontSize: 17, fontWeight: '700', lineHeight: 24 },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  detailLabel: { fontSize: 12.5, fontWeight: '500', lineHeight: 18 },
+  detailValueRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  detailValue: { fontSize: 13.5, fontWeight: '600', lineHeight: 19, textAlign: 'right' },
+  secondaryBtn: {
+    height: 46,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    marginTop: 10,
+  },
+  secondaryBtnText: { fontSize: 13, fontWeight: '700', lineHeight: 19 },
+  detailActions: { flexDirection: 'row', gap: 10 },
 });

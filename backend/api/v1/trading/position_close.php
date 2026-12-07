@@ -5,6 +5,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
+require_once __DIR__ . '/../../../includes/investment_functions.php';
 
 $user = require_authenticated_user();
 $conn = get_db_connection();
@@ -57,8 +58,10 @@ try {
     // A loss is capped at the posted margin (liquidation).
     $returnMinor = max(0, (int) round(($marginUsd + $pnlUsd) * 100));
 
-    $stmt = $conn->prepare("UPDATE wallets SET balance_minor = balance_minor + ? WHERE user_id = ? AND currency = 'USD'");
-    $stmt->bind_param("ii", $returnMinor, $user['id']);
+    // Margin and P&L settle back into the investing account the trade was funded from.
+    $account = get_investment_account((int) $user['id']);
+    $stmt = $conn->prepare("UPDATE investment_accounts SET balance_minor = balance_minor + ? WHERE id = ?");
+    $stmt->bind_param("ii", $returnMinor, $account['id']);
     $stmt->execute();
     $stmt->close();
 
@@ -84,6 +87,7 @@ try {
         'pnlMinor' => $pnlMinor,
         'pnlUsd' => round($pnlUsd, 2),
         'returnMinor' => $returnMinor,
+        'investingAccount' => investment_snapshot((int) $user['id']),
     ]);
 } catch (Exception $e) {
     $conn->rollback();
