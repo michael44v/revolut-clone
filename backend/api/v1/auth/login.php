@@ -16,19 +16,37 @@ require_once __DIR__ . '/../../../includes/auth.php';
 enforce_rate_limit('login', 15, 60);
 
 $input = get_json_input();
-$email = sanitize_email($input['email'] ?? '');
+$identifier = trim((string) ($input['identifier'] ?? $input['email'] ?? $input['phone'] ?? ''));
 $password = $input['password'] ?? '';
 
-if (!$email || !$password) {
-    json_error('Email and password are required', 400);
+if ($identifier === '' || $password === '') {
+    json_error('Enter your email or phone number and password', 400);
 }
 
 $conn = get_db_connection();
-$stmt = $conn->prepare("SELECT id, user_uid, name, email, password_hash, avatar_url, revtag, kyc_status, tier, is_demo, is_admin, created_at FROM users WHERE email = ? LIMIT 1");
-$stmt->bind_param("s", $email);
+
+// One sign-in field accepts either credential: anything containing an "@" is
+// treated as an email address, everything else as a phone number.
+if (str_contains($identifier, '@')) {
+    $email = sanitize_email($identifier);
+    if (!validate_email($email)) {
+        json_error('Invalid email or password credentials', 401);
+    }
+    $stmt = $conn->prepare("SELECT id, user_uid, name, email, phone, password_hash, avatar_url, revtag, kyc_status, tier, is_demo, is_admin, created_at FROM users WHERE email = ? LIMIT 1");
+    $stmt->bind_param("s", $email);
+} else {
+    $phone = normalize_phone_number($identifier);
+    if (!validate_phone_number($phone)) {
+        json_error('Invalid phone number or password credentials', 401);
+    }
+    $digits = ltrim($phone, '+');
+    // Match numbers saved as "+1555...", "555..." or with spaces in older rows.
+    $stmt = $conn->prepare("SELECT id, user_uid, name, email, phone, password_hash, avatar_url, revtag, kyc_status, tier, is_demo, is_admin, created_at FROM users WHERE phone = ? OR phone = ? OR REPLACE(phone, ' ', '') = ? LIMIT 1");
+    $stmt->bind_param("sss", $phone, $digits, $phone);
+}
+
 $stmt->execute();
-$res = $stmt->get_result();
-$user = $res->fetch_assoc();
+$user = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 if (!$user) {
@@ -72,6 +90,7 @@ $userData = [
     'id' => $user['user_uid'],
     'name' => $user['name'],
     'email' => $user['email'],
+    'phone' => $user['phone'],
     'avatar' => $user['avatar_url'],
     'tag' => $user['revtag'],
     'kycStatus' => $user['kyc_status'],

@@ -23,8 +23,13 @@ export function normalizeAvatarUrl(url) {
  */
 
 export const authService = {
-  async login(email, password, totpCode = '') {
-    const body = { email, password };
+  async login(identifier, password, totpCode = '') {
+    // The sign-in field takes an email or a phone number; the backend decides
+    // from the identifier itself.
+    const trimmed = String(identifier || '').trim();
+    const body = { identifier: trimmed, password };
+    if (trimmed.includes('@')) body.email = trimmed;
+    else body.phone = trimmed;
     if (totpCode) body.totpCode = totpCode;
     const res = await apiRequest('/auth/login', {
       method: 'POST',
