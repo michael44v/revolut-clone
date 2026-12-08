@@ -10,6 +10,7 @@ import {
   Alert,
   RefreshControl,
   Modal,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -39,6 +40,61 @@ const ORDER_TYPES = [
 ];
 const PERCENTS = [0, 0.25, 0.5, 0.75, 1];
 const BOOK_DEPTH = 7;
+const QUOTE_SUFFIXES = ['USDT', 'USDC', 'BUSD', 'USD', 'EUR', 'GBP'];
+
+// "BTCUSDT", "BTC/USD", "BTC-USD" -> "BTC"
+function baseAsset(symbol) {
+  const s = String(symbol || '').toUpperCase().split(/[/\-_:]/)[0];
+  for (const q of QUOTE_SUFFIXES) {
+    if (s.length > q.length && s.endsWith(q)) return s.slice(0, -q.length);
+  }
+  return s;
+}
+
+function logoSources(market) {
+  const base = baseAsset(market?.symbol).toLowerCase();
+  const own = market?.logo_url || market?.logo || market?.icon;
+  return [
+    own,
+    `https://assets.coincap.io/assets/icons/${base}@2x.png`,
+    `https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/${base}.png`,
+  ].filter(Boolean);
+}
+
+// Tries each logo source in turn, falls back to a lettered circle
+function CoinLogo({ market, size = 24, colors }) {
+  const sources = useMemo(() => logoSources(market), [market?.symbol, market?.logo_url, market?.logo, market?.icon]);
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => setIdx(0), [market?.symbol]);
+
+  if (idx >= sources.length) {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: colors.primaryLight,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ color: colors.primary, fontSize: size * 0.42, fontWeight: '700' }}>
+          {baseAsset(market?.symbol).slice(0, 1) || '?'}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <Image
+      source={{ uri: sources[idx] }}
+      style={{ width: size, height: size, borderRadius: size / 2 }}
+      onError={() => setIdx((i) => i + 1)}
+    />
+  );
+}
 
 function priceLabel(value) {
   const number = Number(value);
@@ -93,7 +149,7 @@ export default function TradeScreen() {
   const [account, setAccount] = useState(null);
   const [selectedSymbol, setSelectedSymbol] = useState(null);
   const [side, setSide] = useState('buy');
-  const [orderType, setOrderType] = useState('limit');
+  const [orderType, setOrderType] = useState('market');
   const [leverage, setLeverage] = useState(1);
   const [quantity, setQuantity] = useState('');
   const [priceInput, setPriceInput] = useState(null);
@@ -118,6 +174,14 @@ export default function TradeScreen() {
     () => markets.find((m) => m.symbol === selectedSymbol) || markets[0] || null,
     [markets, selectedSymbol]
   );
+
+  const marketBySymbol = useMemo(() => {
+    const map = {};
+    markets.forEach((m) => {
+      map[m.symbol] = m;
+    });
+    return map;
+  }, [markets]);
 
   const loadPositions = useCallback(async () => {
     const res = await tradingService.getPositions('open');
@@ -184,17 +248,13 @@ export default function TradeScreen() {
     };
   }, [chartSymbol]);
 
-    const activeChart = chart?.symbol === chartSymbol ? chart : null;
+  const activeChart = chart?.symbol === chartSymbol ? chart : null;
   const livePrice = Number(activeChart?.price ?? selected?.last_price ?? 0);
   const displayedPrice =
     priceInput ??
-    (orderType !== 'market' && livePrice > 0
-      ? livePrice.toFixed(livePrice >= 1 ? 2 : 4)
-      : '');
+    (orderType !== 'market' && livePrice > 0 ? livePrice.toFixed(livePrice >= 1 ? 2 : 4) : '');
   const changePct = Number(activeChart?.changePct ?? 0);
   const changeUp = changePct >= 0;
-
- 
 
   const book = useMemo(() => buildBook(livePrice), [livePrice]);
   const tick = tickSize(livePrice || 1);
@@ -215,8 +275,8 @@ export default function TradeScreen() {
     setRefreshing(false);
   };
 
- const stepPrice = (dir) => {
-  const current = Number(displayedPrice) || livePrice;
+  const stepPrice = (dir) => {
+    const current = Number(displayedPrice) || livePrice;
     const next = Math.max(current + dir * tick, tick);
     setPriceInput(next.toFixed(tick < 0.01 ? 4 : tick < 0.1 ? 2 : 1));
   };
@@ -268,7 +328,12 @@ export default function TradeScreen() {
       setTakeProfit('');
       setPct(0);
       await Promise.all([loadPositions(), loadAccount()]);
-      Alert.alert('Order placed', `${side === 'buy' ? 'Long' : 'Short'} ${selected.symbol} filled.`);
+      Alert.alert(
+        orderType === 'market' ? 'Order filled' : 'Order placed',
+        orderType === 'market'
+          ? `${side === 'buy' ? 'Long' : 'Short'} ${selected.symbol} filled.`
+          : `${orderType === 'limit' ? 'Limit' : 'Stop'} order at $${priceLabel(execPrice)} placed. It will appear in Positions once filled.`
+      );
     } else {
       Alert.alert('Order failed', res?.message || 'Unknown error');
     }
@@ -332,14 +397,15 @@ export default function TradeScreen() {
           <ArrowLeft size={22} color={colors.text} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.symbolBtn} onPress={() => setMarketPicker(true)} activeOpacity={0.7}>
-          <ArrowLeftRight size={18} color={colors.text} />
-          <View>
+          {selected ? <CoinLogo market={selected} size={30} colors={colors} /> : null}
+          <View style={{ flex: 1 }}>
             <View style={styles.symbolRow}>
               <Text style={[styles.symbol, { color: colors.text }]}>{selected?.symbol || '—'}</Text>
               <Text style={[styles.headerChange, { color: changeUp ? buyColor : sellColor }]}>
                 {changeUp ? '+' : ''}
                 {changePct.toFixed(2)}%
               </Text>
+              <ChevronDown size={16} color={colors.textSecondary} />
             </View>
             <Text style={[styles.symbolSub, { color: colors.textSecondary }]}>
               {selected?.asset_type ? `${selected.asset_type} · ` : ''}Max {selected?.leverage_cap || 1}x
@@ -452,10 +518,10 @@ export default function TradeScreen() {
                 <TouchableOpacity onPress={() => stepPrice(-1)} hitSlop={8}>
                   <Minus size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
-               <TextInput
-  style={[styles.stepInput, { color: colors.text }]}
-  value={displayedPrice}
-  onChangeText={setPriceInput}
+                <TextInput
+                  style={[styles.stepInput, { color: colors.text }]}
+                  value={displayedPrice}
+                  onChangeText={setPriceInput}
                   keyboardType="decimal-pad"
                   placeholder={orderType === 'stop' ? 'Stop price' : 'Price (USD)'}
                   placeholderTextColor={colors.textMuted}
@@ -479,7 +545,7 @@ export default function TradeScreen() {
                   setPct(0);
                 }}
                 keyboardType="decimal-pad"
-                placeholder={`Amount (${selected?.symbol || 'units'})`}
+                placeholder={`Amount (${selected ? baseAsset(selected.symbol) : 'units'})`}
                 placeholderTextColor={colors.textMuted}
               />
               <TouchableOpacity onPress={() => stepQty(1)} hitSlop={8}>
@@ -591,7 +657,7 @@ export default function TradeScreen() {
             <View style={styles.bookHead}>
               <Text style={[styles.bookHeadText, { color: colors.textSecondary }]}>Price{'\n'}(USD)</Text>
               <Text style={[styles.bookHeadText, { color: colors.textSecondary, textAlign: 'right' }]}>
-                Amount{'\n'}({selected?.symbol || '—'})
+                Amount{'\n'}({selected ? baseAsset(selected.symbol) : '—'})
               </Text>
             </View>
 
@@ -653,14 +719,17 @@ export default function TradeScreen() {
             const pnl = Number(position.unrealized_pnl_usd) || 0;
             const pnlPct = Number(position.pnl_pct) || 0;
             const win = pnl >= 0;
-            const isLong = (position.side || '').toLowerCase() === 'buy' || (position.side || '').toLowerCase() === 'long';
+            const sideStr = (position.side || '').toLowerCase();
+            const isLong = sideStr === 'buy' || sideStr === 'long';
+            const posMarket = marketBySymbol[position.symbol] || { symbol: position.symbol };
             return (
               <View key={position.position_uid} style={[styles.positionCard, { borderBottomColor: colors.border }]}>
                 <View style={styles.positionTop}>
-                  <View style={[styles.sideTag, { backgroundColor: isLong ? buyColor : sellColor }]}>
-                    <Text style={styles.sideTagText}>{isLong ? 'L' : 'S'}</Text>
-                  </View>
+                  <CoinLogo market={posMarket} size={22} colors={colors} />
                   <Text style={[styles.positionSymbol, { color: colors.text }]}>{position.symbol}</Text>
+                  <View style={[styles.sideTag, { backgroundColor: isLong ? buyColor : sellColor }]}>
+                    <Text style={styles.sideTagText}>{isLong ? 'Long' : 'Short'}</Text>
+                  </View>
                   <Text style={[styles.levTag, { color: colors.textSecondary, borderColor: colors.border }]}>
                     {position.leverage}x
                   </Text>
@@ -697,7 +766,10 @@ export default function TradeScreen() {
                       }`,
                     ],
                   ].map(([label, value], idx) => (
-                    <View key={label} style={[styles.statCell, { alignItems: idx % 3 === 2 ? 'flex-end' : idx % 3 === 1 ? 'center' : 'flex-start' }]}>
+                    <View
+                      key={label}
+                      style={[styles.statCell, { alignItems: idx % 3 === 2 ? 'flex-end' : idx % 3 === 1 ? 'center' : 'flex-start' }]}
+                    >
                       <Text style={[styles.tinyLabel, { color: colors.textSecondary }]}>{label}</Text>
                       <Text style={[styles.tinyValue, { color: colors.text }]}>{value}</Text>
                     </View>
@@ -725,11 +797,7 @@ export default function TradeScreen() {
                       />
                     </View>
                     <View style={styles.btnRow}>
-                      <TouchableOpacity
-                        onPress={() => setEditingUid(null)}
-                        style={[styles.posBtn, field]}
-                        activeOpacity={0.85}
-                      >
+                      <TouchableOpacity onPress={() => setEditingUid(null)} style={[styles.posBtn, field]} activeOpacity={0.85}>
                         <Text style={[styles.posBtnText, { color: colors.text }]}>Cancel</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -813,29 +881,29 @@ export default function TradeScreen() {
                     key={market.market_uid || market.symbol}
                     style={[styles.marketItem, { borderBottomColor: colors.border }]}
                     onPress={() => {
-  setSelectedSymbol(market.symbol);
-  setPriceInput(null);
-  setQuantity('');
-  setPct(0);
-  setMarketPicker(false);
-  setSearch('');
-}}
+                      setSelectedSymbol(market.symbol);
+                      setPriceInput(null);
+                      setQuantity('');
+                      setPct(0);
+                      setMarketPicker(false);
+                      setSearch('');
+                    }}
                   >
-                    <View>
-                      <Text style={[styles.marketSymbol, { color: active ? colors.primary : colors.text }]}>
-                        {market.symbol}
-                      </Text>
-                      <Text style={[styles.tinyLabel, { color: colors.textSecondary }]}>{market.name}</Text>
+                    <View style={styles.marketLeft}>
+                      <CoinLogo market={market} size={32} colors={colors} />
+                      <View>
+                        <Text style={[styles.marketSymbol, { color: active ? colors.primary : colors.text }]}>
+                          {market.symbol}
+                        </Text>
+                        <Text style={[styles.tinyLabel, { color: colors.textSecondary }]}>{market.name}</Text>
+                      </View>
                     </View>
                     <Text style={[styles.marketPrice, { color: colors.text }]}>{priceLabel(market.last_price)}</Text>
                   </TouchableOpacity>
                 );
               })}
             </ScrollView>
-            <TouchableOpacity
-              style={[styles.posBtn, field, { flex: 0, marginTop: 12 }]}
-              onPress={() => setMarketPicker(false)}
-            >
+            <TouchableOpacity style={[styles.posBtn, field, { flex: 0, marginTop: 12 }]} onPress={() => setMarketPicker(false)}>
               <Text style={[styles.posBtnText, { color: colors.text }]}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -851,8 +919,8 @@ const styles = StyleSheet.create({
 
   // Header
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
-  symbolBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  symbolRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  symbolBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  symbolRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   symbol: { fontSize: 20, fontWeight: '800' },
   headerChange: { fontSize: 13, fontWeight: '600' },
   symbolSub: { fontSize: 11, marginTop: 1, textTransform: 'capitalize' },
@@ -950,8 +1018,8 @@ const styles = StyleSheet.create({
 
   positionCard: { paddingVertical: 16, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   positionTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sideTag: { width: 18, height: 18, borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
-  sideTagText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  sideTag: { paddingHorizontal: 6, height: 18, borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
+  sideTagText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
   positionSymbol: { fontSize: 15, fontWeight: '700' },
   levTag: { fontSize: 11, borderWidth: 1, borderRadius: 3, paddingHorizontal: 5, paddingVertical: 1 },
   pnlRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -984,6 +1052,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  marketLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   marketSymbol: { fontSize: 15, fontWeight: '700' },
   marketPrice: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });
