@@ -113,6 +113,29 @@ npx expo-doctor
 python3 scripts/verify_e2e.py
 ```
 
+### Remote Browsers with Browserless
+
+`scripts/browserless-example.mjs` (Node, uses the `playwright-core` dev dependency)
+and `scripts/verify_e2e.py` (Python, needs `pip install playwright`) connect to
+[Browserless](https://docs.browserless.io/baas/quick-start) managed browsers over
+CDP when `BROWSERLESS_TOKEN` is set; the Python suite falls back to a local Chromium
+launch when it is not.
+
+```bash
+# Token from https://browserless.io/account/
+export BROWSERLESS_TOKEN=...
+
+# Minimal smoke test against a public page
+node scripts/browserless-example.mjs
+
+# Full verification suite on a managed browser
+python3 scripts/verify_e2e.py
+```
+
+`BROWSERLESS_TOKEN` is declared (empty) in `.env.example`. The scripts read it from
+the environment only — never commit a token. Set `BROWSERLESS_ENDPOINT` to target a
+different Browserless region (default: US West, `wss://production-sfo.browserless.io`).
+
 ---
 
 ## 🔑 Demo Credentials

@@ -1,15 +1,17 @@
 import sys
 from playwright.sync_api import sync_playwright
 
+from browserless import is_configured, open_page
+
 def run_tests():
-    print("--- Starting Playwright Automated Verification ---")
+    target = "Browserless managed browser" if is_configured() else "local Chromium"
+    print(f"--- Starting Playwright Automated Verification ({target}) ---")
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
+        browser, page = open_page(
+            p,
             viewport={"width": 390, "height": 844},
             user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15"
         )
-        page = context.new_page()
 
         # 1. Welcome screen
         print("1. Loading Welcome screen...")
