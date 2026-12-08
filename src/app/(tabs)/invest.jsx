@@ -30,6 +30,7 @@ import { walletService } from '../../services/walletService';
 import { cryptoService } from '../../services/cryptoService';
 import { investService } from '../../services/investService';
 import TopBar from '../../components/TopBar';
+import CryptoLogo from '../../components/CryptoLogo';
 
 const FEATURES = [
   { id: 'trade', label: 'Trade', icon: TrendingUp },
@@ -400,9 +401,7 @@ export default function InvestScreen() {
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             {visibleHoldings.map((holding) => (
               <View key={holding.asset} style={styles.summaryRow}>
-                <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
-                  <Text style={[styles.assetBadgeText, { color: colors.primary }]}>{holding.asset}</Text>
-                </View>
+                <CryptoLogo asset={holding.asset} size={34} />
                 <View style={styles.rowText}>
                   <Text style={[styles.rowTitle, { color: colors.text }]}>
                     {holding.name || holding.asset}
@@ -473,11 +472,12 @@ export default function InvestScreen() {
                   <TouchableOpacity
                     key={asset}
                     style={[
-                      styles.currencyChip,
+                      styles.cryptoChip,
                       { backgroundColor: selected ? colors.primary : colors.chip },
                     ]}
                     onPress={() => setCryptoAsset(asset)}
                   >
+                    <CryptoLogo asset={asset} size={16} />
                     <Text
                       style={[
                         styles.currencyChipText,
@@ -738,6 +738,15 @@ sheet: {
   marginTop: 8,
 },
   currencyChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
+  cryptoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 8,
+    paddingRight: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
   currencyChipText: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
   
 input: {

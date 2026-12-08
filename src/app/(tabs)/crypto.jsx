@@ -29,6 +29,7 @@ import { cryptoService } from '../../services/cryptoService';
 import { financialStore } from '../../services/financialStore';
 import { apiRequest } from '../../services/api';
 import TopBar from '../../components/TopBar';
+import CryptoLogo from '../../components/CryptoLogo';
 import FeatureGrid from '../../components/FeatureGrid';
 import CryptoConvertModal from '../../components/CryptoConvertModal';
 import ActionModal from '../../components/ActionModal';
@@ -222,9 +223,7 @@ export default function CryptoScreen() {
         <View style={[styles.assetCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.assetTop}>
             <View style={styles.assetIdentity}>
-              <View style={[styles.btcBadge, { backgroundColor: colors.primaryLight }]}>
-                <Text style={[styles.btcBadgeText, { color: colors.primary }]}>BTC</Text>
-              </View>
+              <CryptoLogo asset="BTC" size={46} />
               <View>
                 <Text style={[styles.assetName, { color: colors.text }]}>Bitcoin</Text>
                 <Text style={[styles.assetSub, { color: colors.textSecondary }]}>
@@ -283,11 +282,7 @@ export default function CryptoScreen() {
                     },
                   ]}
                 >
-                  <View style={[styles.assetIcon, { backgroundColor: colors.cardSecondary }]}>
-                    <Text style={[styles.assetIconText, { color: colors.primary }]}>
-                      {String(holding.asset).slice(0, 3).toUpperCase()}
-                    </Text>
-                  </View>
+                  <CryptoLogo asset={holding.asset} size={38} />
                   <View style={styles.rowText}>
                     <Text style={[styles.rowTitle, { color: colors.text }]}>{holding.name || holding.asset}</Text>
                     <Text style={[styles.rowSub, { color: colors.textSecondary }]}>

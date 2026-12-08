@@ -15,6 +15,7 @@ import {
 import { X, Coins, Check, ArrowRight } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { contactService } from '../services/contactService';
+import CryptoLogo from './CryptoLogo';
 
 const FIAT_CURRENCIES = ['USD', 'GBP', 'EUR', 'CAD'];
 
@@ -243,6 +244,7 @@ export default function CryptoConvertModal({
                           key={holding.asset}
                           style={[
                             styles.pill,
+                            styles.assetPill,
                             {
                               backgroundColor:
                                 asset === holding.asset ? colors.primary : colors.chip,
@@ -250,6 +252,7 @@ export default function CryptoConvertModal({
                           ]}
                           onPress={() => setAsset(holding.asset)}
                         >
+                          <CryptoLogo asset={holding.asset} size={18} />
                           <Text
                             style={[
                               styles.pillText,
@@ -621,6 +624,13 @@ const styles = StyleSheet.create({
   },
   recentAvatar: { width: 20, height: 20, borderRadius: 10 },
   pill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
+  assetPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 9,
+    paddingRight: 14,
+  },
   pillText: { fontSize: 13, fontWeight: '600' },
   input: { height: 50, borderRadius: 14, paddingHorizontal: 16, fontSize: 16, borderWidth: 1, marginTop: 4 },
   helperText: { fontSize: 11, marginTop: 4 },
