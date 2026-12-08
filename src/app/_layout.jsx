@@ -46,6 +46,7 @@ function RootNavigator() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="auth/google-callback" options={{ headerShown: false, animation: 'fade' }} />
       </Stack>
       {showSplash ? <SplashScreen ready={!isLoading} onFinish={handleSplashFinish} /> : null}
     </>

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 import TermsCheckbox from '../../components/TermsCheckbox';
 import { COUNTRIES, DEFAULT_COUNTRY } from '../../utils/countries';
 
@@ -50,6 +51,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
 
@@ -122,6 +124,8 @@ export default function RegisterScreen() {
     setError('');
     setLoading(true);
     try {
+      // identifier is either the email or the full international phone number;
+      // authService decides which field to send.
       const res = await register(name.trim(), identifier, password);
       if (res.success) {
         router.replace('/(tabs)');
@@ -141,18 +145,20 @@ export default function RegisterScreen() {
       return;
     }
     setError('');
-    setLoading(true);
+    setGoogleLoading(true);
     try {
+      // The backend shares one flow for Google sign-in and sign-up: an unknown
+      // Google email creates the account, a known one signs in.
       const res = await loginWithGoogle();
       if (res?.success) {
         router.replace('/(tabs)');
-      } else if (res?.message) {
+      } else if (!res?.pending && res?.message) {
         setError(res.message);
       }
     } catch (_e) {
       setError('Google sign-up failed. Please try again.');
     } finally {
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
 
@@ -356,15 +362,12 @@ export default function RegisterScreen() {
                       () => switchMode('phone')
                     )}
 
-                {pillBtn(
-                  <>
-                    <Text style={styles.googleG}>G</Text>
-                    <Text style={[styles.altText, { color: colors.text }]}>
-                      Continue with Google
-                    </Text>
-                  </>,
-                  handleGoogle
-                )}
+                {/* Official Google button — creates the account from the Google profile. */}
+                <GoogleSignInButton
+                  label="Sign up with Google"
+                  onPress={handleGoogle}
+                  disabled={loading || googleLoading}
+                />
               </>
             ) : null}
           </View>
@@ -520,7 +523,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   altText: { fontSize: 15, fontWeight: '500' },
-  googleG: { fontSize: 19, fontWeight: '800', color: '#4285F4' },
 
   footer: {
     flexDirection: 'row',

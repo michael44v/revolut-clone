@@ -27,6 +27,7 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 import { biometricsService } from '../../utils/biometrics';
 import * as SecureStore from 'expo-secure-store';
 
@@ -309,6 +310,8 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const [googleLoading, setGoogleLoading] = useState(false);
+
   const [biometricType, setBiometricType] = useState('Biometrics');
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [hasBiometricCreds, setHasBiometricCreds] = useState(false);
@@ -436,18 +439,20 @@ export default function LoginScreen() {
       return;
     }
     setError('');
-    setLoading(true);
+    setGoogleLoading(true);
     try {
+      // On web this navigates the tab to Google; the /auth/google-callback
+      // screen finishes the sign-in when the browser comes back.
       const res = await loginWithGoogle();
       if (res?.success) {
         router.replace('/(tabs)');
-      } else if (res?.message) {
+      } else if (!res?.pending && res?.message) {
         setError(res.message);
       }
     } catch (_e) {
       setError('Google sign-in failed. Please try again.');
     } finally {
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
 
@@ -664,15 +669,8 @@ export default function LoginScreen() {
                       () => switchMode('phone')
                     )}
 
-                {pillBtn(
-                  <>
-                    <Text style={styles.googleG}>G</Text>
-                    <Text style={[styles.altText, { color: colors.text }]}>
-                      Continue with Google
-                    </Text>
-                  </>,
-                  handleGoogle
-                )}
+                {/* Official Google button — starts the OAuth flow on the backend. */}
+                <GoogleSignInButton onPress={handleGoogle} disabled={loading || googleLoading} />
 
                 {biometricAvailable && hasBiometricCreds
                   ? pillBtn(
@@ -834,7 +832,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   altText: { fontSize: 15, fontWeight: '500' },
-  googleG: { fontSize: 19, fontWeight: '800', color: '#4285F4' },
 
   footer: {
     flexDirection: 'row',

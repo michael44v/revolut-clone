@@ -91,10 +91,16 @@ export const authService = {
     };
   },
 
-  async register(name, email, password) {
+  async register(name, identifier, password) {
+    // Sign-up accepts an email or a phone number, the same way sign-in does.
+    const trimmed = String(identifier || '').trim();
+    const body = { name, password };
+    if (trimmed.includes('@')) body.email = trimmed;
+    else body.phone = trimmed;
+
     const res = await apiRequest('/auth/register', {
       method: 'POST',
-      body: { name, email, password },
+      body,
     });
 
     if (res && res.success && res.data) {
@@ -105,6 +111,50 @@ export const authService = {
     return {
       success: false,
       message: res?.message || 'Failed to register account',
+      data: null,
+    };
+  },
+
+  /**
+   * Google Sign-In
+   *   GET  /auth/google/url      -> { url, redirectUri, expiresIn }
+   *   GET  /auth/google/callback -> redirects to the app with ?google_token=
+   *   POST /auth/google/session  -> { user, token, refreshToken }
+   */
+  async getGoogleAuthUrl(redirectUri) {
+    const endpoint = redirectUri
+      ? `/auth/google/url?redirect=${encodeURIComponent(redirectUri)}`
+      : '/auth/google/url';
+    const res = await apiRequest(endpoint, { method: 'GET' });
+    if (res?.success && res.data?.url) {
+      return { success: true, url: res.data.url, redirectUri: res.data.redirectUri };
+    }
+    return {
+      success: false,
+      configured: res?.data?.configured !== false,
+      message: res?.message || 'Google sign-in is unavailable right now',
+    };
+  },
+
+  async googleStatus() {
+    const res = await apiRequest('/auth/google/status', { method: 'GET' });
+    return { configured: Boolean(res?.data?.configured) };
+  },
+
+  async loginWithGoogleToken(handoffToken) {
+    const res = await apiRequest('/auth/google/session', {
+      method: 'POST',
+      body: { token: handoffToken },
+    });
+
+    if (res && res.success && res.data) {
+      await financialStore.init(res.data.user.id);
+      return res;
+    }
+
+    return {
+      success: false,
+      message: res?.message || 'Google sign-in failed. Please try again.',
       data: null,
     };
   },

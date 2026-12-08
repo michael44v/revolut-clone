@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { storage } from '../utils/storage';
 import { authService, normalizeAvatarUrl } from '../services/authService';
+import { signInWithGoogle as runGoogleFlow, completeGoogleRedirect } from '../services/googleAuth';
 import { apiRequest } from '../services/api';
 
 const AUTH_TOKEN_KEY = 'app_auth_jwt_token';
@@ -12,6 +13,8 @@ const AuthContext = createContext({
   isDemoUser: false,
   isLoading: true,
   login: async () => {},
+  loginWithGoogle: async () => {},
+  completeGoogleSignIn: async () => {},
   loginAsDemo: async () => {},
   register: async () => {},
   logout: async () => {},
@@ -59,6 +62,42 @@ export const AuthProvider = ({ children }) => {
     }
     const requires2fa = Boolean(response?.data?.requires2fa);
     return { success: false, message: response?.message || 'Login failed', requires2fa };
+  };
+
+  const applySession = async (response, demo = false) => {
+    const { user: userData, token } = response.data;
+    if (userData) userData.avatar = normalizeAvatarUrl(userData.avatar);
+    setUser(userData);
+    setIsDemoUser(demo);
+    await storage.setItem(AUTH_TOKEN_KEY, token);
+    await storage.setItem(AUTH_USER_KEY, JSON.stringify(userData));
+    return { success: true, isNewUser: Boolean(response.data.isNewUser) };
+  };
+
+  // Opens the Google consent screen (web redirect or native browser session).
+  const loginWithGoogle = async () => {
+    try {
+      const result = await runGoogleFlow();
+      if (result?.success) return await applySession(result);
+      return {
+        success: false,
+        pending: Boolean(result?.pending),
+        message: result?.message || 'Google sign-in failed',
+      };
+    } catch (_e) {
+      return { success: false, message: 'Google sign-in failed. Please try again.' };
+    }
+  };
+
+  // Used by /auth/google-callback after the browser returns from Google.
+  const completeGoogleSignIn = async (params) => {
+    try {
+      const result = await completeGoogleRedirect(params || {});
+      if (result?.success) return await applySession(result);
+      return { success: false, message: result?.message || 'Google sign-in failed' };
+    } catch (_e) {
+      return { success: false, message: 'Google sign-in failed. Please try again.' };
+    }
   };
 
   const loginAsDemo = async () => {
@@ -150,6 +189,8 @@ export const AuthProvider = ({ children }) => {
         isDemoUser,
         isLoading,
         login,
+        loginWithGoogle,
+        completeGoogleSignIn,
         loginAsDemo,
         register,
         logout,
