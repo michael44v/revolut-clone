@@ -9,7 +9,9 @@ function get_db_connection(): mysqli {
     static $conn = null;
 
     if ($conn instanceof mysqli) {
-        if ($conn->ping()) {
+        // ping() was deprecated in PHP 8.4 (the reconnect it was used for was
+        // removed in 8.2), and calling it printed a notice into JSON responses.
+        if (PHP_VERSION_ID >= 80200 || $conn->ping()) {
             return $conn;
         }
     }

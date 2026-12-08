@@ -117,34 +117,12 @@ export const authService = {
 
   /**
    * Google Sign-In
-   *   GET  /auth/google/url      -> { url, redirectUri, expiresIn }
-   *   GET  /auth/google/callback -> redirects to the app with ?google_token=
-   *   POST /auth/google/session  -> { user, token, refreshToken }
+   *   POST /auth/google -> verifies the Google ID token and opens a session
    */
-  async getGoogleAuthUrl(redirectUri) {
-    const endpoint = redirectUri
-      ? `/auth/google/url?redirect=${encodeURIComponent(redirectUri)}`
-      : '/auth/google/url';
-    const res = await apiRequest(endpoint, { method: 'GET' });
-    if (res?.success && res.data?.url) {
-      return { success: true, url: res.data.url, redirectUri: res.data.redirectUri };
-    }
-    return {
-      success: false,
-      configured: res?.data?.configured !== false,
-      message: res?.message || 'Google sign-in is unavailable right now',
-    };
-  },
-
-  async googleStatus() {
-    const res = await apiRequest('/auth/google/status', { method: 'GET' });
-    return { configured: Boolean(res?.data?.configured) };
-  },
-
-  async loginWithGoogleToken(handoffToken) {
-    const res = await apiRequest('/auth/google/session', {
+  async loginWithGoogleIdToken(idToken) {
+    const res = await apiRequest('/auth/google', {
       method: 'POST',
-      body: { token: handoffToken },
+      body: { idToken },
     });
 
     if (res && res.success && res.data) {

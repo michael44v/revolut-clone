@@ -152,7 +152,7 @@ export default function RegisterScreen() {
       const res = await loginWithGoogle();
       if (res?.success) {
         router.replace('/(tabs)');
-      } else if (!res?.pending && res?.message) {
+      } else if (res?.message) {
         setError(res.message);
       }
     } catch (_e) {

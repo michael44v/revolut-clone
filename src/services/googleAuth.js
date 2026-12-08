@@ -1,90 +1,83 @@
 import { Platform } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
 import { authService } from './authService';
 
 /**
- * Runs the Google OAuth round trip for the current platform.
+ * Google Sign-In (native, no client secret).
  *
- *   · web    – redirects the tab to Google, comes back to /auth/google-callback
- *   · native – opens an in-app browser session and waits for the deep link
+ * The app talks to Google with the native SDK, receives a signed ID token and
+ * hands that token to the backend, which verifies it against Google's public
+ * keys and opens the usual Revolut session. No client secret and no redirect
+ * URL are involved on either side.
  *
- * Both paths receive a single-use `google_token` which is exchanged here for
- * the real session. Returns `{ success, message?, user, token, refreshToken }`.
+ * The Web OAuth client ID (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) is the audience
+ * Google puts in the ID token, so it is the value the backend checks.
  */
 
-export const GOOGLE_CALLBACK_PATH = 'auth/google-callback';
+const WEB_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim();
 
-export function googleWebRedirectUri() {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return '';
-  // Linking.createURL() returns the app scheme ("revolut://…") on web too, which
-  // cannot be prefixed with the origin. Build the browser URL from the current
-  // location instead, keeping any sub-path the app is served from.
-  const { origin, pathname } = window.location;
-  const base = pathname.replace(/\/(?:login|register|welcome|onboarding|auth\/google-callback)\/?$/, '');
-  return `${origin}${base}/${GOOGLE_CALLBACK_PATH}`;
-}
+let configured = false;
 
-function parseParams(url) {
-  const query = String(url || '').split('?')[1] || '';
-  const params = {};
-  query.split('&').forEach((pair) => {
-    if (!pair) return;
-    const [rawKey, rawValue = ''] = pair.split('=');
-    params[decodeURIComponent(rawKey)] = decodeURIComponent(rawValue.replace(/\+/g, ' '));
-  });
-  return params;
-}
-
-async function exchange(handoffToken) {
-  return authService.loginWithGoogleToken(handoffToken);
+export function googleWebClientId() {
+  return WEB_CLIENT_ID;
 }
 
 /**
- * Called by the /auth/google-callback screen with the params the backend
- * appended to the deep link.
+ * The package ships native code only, so it is imported lazily: a web build
+ * never evaluates it.
  */
-export async function completeGoogleRedirect({ google_token, google_error }) {
-  if (google_error) {
-    return { success: false, message: google_error };
-  }
-  if (!google_token) {
-    return { success: false, message: 'Google sign-in did not return a token.' };
-  }
-  return exchange(google_token);
+async function loadGoogleSignin() {
+  return import('@react-native-google-signin/google-signin');
 }
 
 export async function signInWithGoogle() {
-  const redirectUri = googleWebRedirectUri();
-  const urlRes = await authService.getGoogleAuthUrl(redirectUri || undefined);
-
-  if (!urlRes.success) {
-    return { success: false, message: urlRes.message };
-  }
-
   if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined') {
-      window.location.assign(urlRes.url);
+    return { success: false, message: 'Google sign-in is available in the iOS and Android app.' };
+  }
+  if (!WEB_CLIENT_ID) {
+    return { success: false, message: 'Google sign-in is not configured for this build.' };
+  }
+
+  let googleSignin;
+  try {
+    googleSignin = await loadGoogleSignin();
+  } catch (_e) {
+    return { success: false, message: 'Google sign-in is unavailable in this build.' };
+  }
+
+  const { GoogleSignin, isSuccessResponse } = googleSignin;
+
+  try {
+    if (!configured) {
+      GoogleSignin.configure({
+        webClientId: WEB_CLIENT_ID,
+        scopes: ['profile', 'email'],
+        offlineAccess: false,
+      });
+      configured = true;
     }
-    return { success: false, pending: true, message: '' };
+
+    if (Platform.OS === 'android') {
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    }
+
+    const response = await GoogleSignin.signIn();
+    if (!isSuccessResponse(response)) {
+      return { success: false, message: 'Google sign-in was cancelled.' };
+    }
+
+    const idToken = response.data?.idToken;
+    if (!idToken) {
+      return { success: false, message: 'Google did not return an ID token for this account.' };
+    }
+
+    return await authService.loginWithGoogleIdToken(idToken);
+  } catch (error) {
+    if (error?.code === 'SIGN_IN_CANCELLED' || error?.code === '12501') {
+      return { success: false, message: 'Google sign-in was cancelled.' };
+    }
+    if (error?.code === 'PLAY_SERVICES_NOT_AVAILABLE') {
+      return { success: false, message: 'Google Play Services is not available on this device.' };
+    }
+    return { success: false, message: error?.message || 'Google sign-in failed. Please try again.' };
   }
-
-  const callback = parseParams(googleWebRedirectUri() || '');
-  const appRedirect = callback.redirect || Linking.createURL(GOOGLE_CALLBACK_PATH);
-  // The backend always redirects to the app deep link for the native flow.
-  const nativeUrlRes = await authService.getGoogleAuthUrl(appRedirect);
-  const authUrl = nativeUrlRes.success ? nativeUrlRes.url : urlRes.url;
-
-  const result = await WebBrowser.openAuthSessionAsync(authUrl, appRedirect, {
-    showInRecents: true,
-  });
-
-  if (result.type === 'cancel' || result.type === 'dismiss') {
-    return { success: false, message: 'Google sign-in was cancelled.' };
-  }
-  if (result.type !== 'success' || !result.url) {
-    return { success: false, message: 'Google sign-in did not complete.' };
-  }
-
-  return completeGoogleRedirect(parseParams(result.url));
 }

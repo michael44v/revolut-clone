@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { storage } from '../utils/storage';
 import { authService, normalizeAvatarUrl } from '../services/authService';
-import { signInWithGoogle as runGoogleFlow, completeGoogleRedirect } from '../services/googleAuth';
+import { signInWithGoogle as runGoogleFlow } from '../services/googleAuth';
 import { apiRequest } from '../services/api';
 
 const AUTH_TOKEN_KEY = 'app_auth_jwt_token';
@@ -14,7 +14,6 @@ const AuthContext = createContext({
   isLoading: true,
   login: async () => {},
   loginWithGoogle: async () => {},
-  completeGoogleSignIn: async () => {},
   loginAsDemo: async () => {},
   register: async () => {},
   logout: async () => {},
@@ -74,7 +73,8 @@ export const AuthProvider = ({ children }) => {
     return { success: true, isNewUser: Boolean(response.data.isNewUser) };
   };
 
-  // Opens the Google consent screen (web redirect or native browser session).
+  // Opens the native Google account chooser; the returned ID token is
+  // exchanged for a Revolut session by the backend.
   const loginWithGoogle = async () => {
     try {
       const result = await runGoogleFlow();
@@ -84,17 +84,6 @@ export const AuthProvider = ({ children }) => {
         pending: Boolean(result?.pending),
         message: result?.message || 'Google sign-in failed',
       };
-    } catch (_e) {
-      return { success: false, message: 'Google sign-in failed. Please try again.' };
-    }
-  };
-
-  // Used by /auth/google-callback after the browser returns from Google.
-  const completeGoogleSignIn = async (params) => {
-    try {
-      const result = await completeGoogleRedirect(params || {});
-      if (result?.success) return await applySession(result);
-      return { success: false, message: result?.message || 'Google sign-in failed' };
     } catch (_e) {
       return { success: false, message: 'Google sign-in failed. Please try again.' };
     }
@@ -190,7 +179,6 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         login,
         loginWithGoogle,
-        completeGoogleSignIn,
         loginAsDemo,
         register,
         logout,

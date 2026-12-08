@@ -441,12 +441,12 @@ export default function LoginScreen() {
     setError('');
     setGoogleLoading(true);
     try {
-      // On web this navigates the tab to Google; the /auth/google-callback
-      // screen finishes the sign-in when the browser comes back.
+      // Native Google Sign-In: the signed ID token is exchanged for a session
+      // by the backend.
       const res = await loginWithGoogle();
       if (res?.success) {
         router.replace('/(tabs)');
-      } else if (!res?.pending && res?.message) {
+      } else if (res?.message) {
         setError(res.message);
       }
     } catch (_e) {
