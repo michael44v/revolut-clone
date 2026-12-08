@@ -1,10 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Image,
   useWindowDimensions,
   Animated,
   Easing,
@@ -35,8 +34,7 @@ const BUBBLES = [
 ];
 
 function Bubble({ size, x, y, dx, dy, duration, delay, screenW, screenH }) {
-  const t = useRef(new Animated.Value(0)).current;
-
+ const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const anim = Animated.sequence([
       Animated.delay(delay),
@@ -89,10 +87,12 @@ export default function WelcomeScreen() {
   const { loginAsDemo, isLoading } = useAuth();
 
   // One opacity + one zoom value per image
-  const opacityAnims = useRef(IMAGES.map(() => new Animated.Value(0))).current;
-  const scaleAnims = useRef(IMAGES.map(() => new Animated.Value(1))).current;
-  const [activeIndex, setActiveIndex] = useState(0);
-
+ const [opacityAnims] = useState(() =>
+  IMAGES.map(() => new Animated.Value(0))
+);
+const [scaleAnims] = useState(() =>
+  IMAGES.map(() => new Animated.Value(1))
+);
   useEffect(() => {
     let cancelled = false;
     const timers = [];
@@ -111,7 +111,7 @@ export default function WelcomeScreen() {
     const advance = () => {
       if (cancelled) return;
       const next = (index + 1) % IMAGES.length;
-      setActiveIndex(next);
+      
 
       // Slow zoom while the next image is on screen
       scaleAnims[next].setValue(1);
