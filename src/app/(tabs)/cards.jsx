@@ -25,10 +25,12 @@ import {
   Trash2,
   X,
   Copy,
+  Check,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { storage } from '../../utils/storage';
 import { cardService } from '../../services/dashboardService';
 import TopBar from '../../components/TopBar';
 
@@ -53,6 +55,9 @@ export default function CardsScreen({ embedded = false } = {}) {
   const [search, setSearch] = useState('');
   const [detailsCard, setDetailsCard] = useState(null);
   const [showNumbers, setShowNumbers] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsVisible, setTermsVisible] = useState(false);
+  const [termsChecked, setTermsChecked] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -87,7 +92,23 @@ export default function CardsScreen({ embedded = false } = {}) {
     setRefreshing(false);
   };
 
-  const createCard = async () => {
+  useEffect(() => {
+    (async () => {
+      const v = await storage.getItem('cards_terms_accepted');
+      if (v === '1') setTermsAccepted(true);
+    })();
+  }, []);
+
+  const createCard = () => {
+    if (!termsAccepted) {
+      setTermsChecked(false);
+      setTermsVisible(true);
+      return;
+    }
+    performCreateCard();
+  };
+
+  const performCreateCard = async () => {
     if (creating) return;
 
     let kycStatus = user?.kycStatus;
@@ -470,6 +491,60 @@ export default function CardsScreen({ embedded = false } = {}) {
           </View>
         </View>
       </Modal>
+
+      {/* Terms & Conditions modal before card creation */}
+      <Modal visible={termsVisible} transparent animationType="fade" onRequestClose={() => setTermsVisible(false)}>
+        <View style={[styles.modalOverlay, { backgroundColor: colors.modalOverlay }]}>
+          <View style={[styles.detailSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.detailHeader}>
+              <Text style={[styles.detailTitle, { color: colors.text }]}>Terms & Conditions</Text>
+              <TouchableOpacity onPress={() => setTermsVisible(false)} hitSlop={10} accessibilityLabel="Close">
+                <X size={20} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator>
+              <Text style={[styles.sectionBody, { color: colors.textSecondary }]}>
+                By creating a card you agree to the Revolut Prepaid Visa and Revolut Prepaid
+                Mastercard Cardholder Agreement. You confirm that you have read and accept the
+                terms, including fees, limits, and liability provisions. Cards are provided for
+                demo use only; no real money is held or transferred.
+              </Text>
+            </ScrollView>
+            <TouchableOpacity
+              style={styles.termsRow}
+              onPress={() => setTermsChecked((v) => !v)}
+              activeOpacity={0.8}
+            >
+              <View
+                style={[
+                  styles.termsBox,
+                  { borderColor: termsChecked ? colors.primary : colors.border, backgroundColor: termsChecked ? colors.primary : 'transparent' },
+                ]}
+              >
+                {termsChecked ? <Check size={12} color="#FFFFFF" strokeWidth={3.5} /> : null}
+              </View>
+              <Text style={[styles.termsText, { color: colors.textSecondary }]}>
+                I have read and accept the Terms & Conditions
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.secondaryBtn, { backgroundColor: termsChecked ? colors.primary : colors.cardSecondary }]}
+              disabled={!termsChecked}
+              onPress={async () => {
+                setTermsAccepted(true);
+                await storage.setItem('cards_terms_accepted', '1');
+                setTermsVisible(false);
+                performCreateCard();
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.secondaryBtnText, { color: termsChecked ? '#FFFFFF' : colors.textSecondary }]}>
+                Accept and create card
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </Container>
   );
 }
@@ -703,4 +778,24 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: { fontSize: 13, fontWeight: '700', lineHeight: 19 },
   detailActions: { flexDirection: 'row', gap: 10 },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  termsBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  termsText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+  },
 });

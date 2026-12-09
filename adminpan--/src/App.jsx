@@ -3,14 +3,14 @@ import { api, getToken, setToken } from './api';
 import './App.css';
 
 const TABS = [
-  'Dashboard',
-  'Users',
-  'Tables',
-  'Metrics',
-  'KYC Review',
-  'Crypto Deposits',
-  'Transactions',
-  'Logs',
+  { key: 'Dashboard', icon: '📊' },
+  { key: 'Users', icon: '👥' },
+  { key: 'Tables', icon: '🗂️' },
+  { key: 'Metrics', icon: '📈' },
+  { key: 'KYC Review', icon: '🪪' },
+  { key: 'Crypto Deposits', icon: '₿' },
+  { key: 'Transactions', icon: '💳' },
+  { key: 'Logs', icon: '📜' },
 ];
 
 function Login({ onLogin }) {
@@ -43,6 +43,7 @@ function Login({ onLogin }) {
   return (
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
+        <div className="login-logo">🛡️</div>
         <h1>Admin Panel</h1>
         <p className="muted">Sign in with an admin account</p>
         <label>Email</label>
@@ -58,13 +59,38 @@ function Login({ onLogin }) {
   );
 }
 
-function StatCard({ label, value }) {
+function StatCard({ label, value, icon, accent }) {
   return (
-    <div className="stat-card">
-      <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
+    <div className={`stat-card ${accent ? 'accent' : ''}`}>
+      <div className="stat-icon">{icon}</div>
+      <div>
+        <div className="stat-label">{label}</div>
+        <div className="stat-value">{value}</div>
+      </div>
     </div>
   );
+}
+
+function Skeleton({ width = '100%', height = 16, style }) {
+  return <div className="skeleton" style={{ width, height, ...style }} />;
+}
+
+function readableValue(col, val) {
+  const c = String(col || '').toLowerCase();
+  if (val === null || val === undefined) return '—';
+  if (c.includes('is_admin')) return val == 1 || val === true ? 'Admin' : 'User';
+  if (c.includes('is_demo')) return val == 1 || val === true ? 'Demo' : 'Real';
+  if (c === 'status' && (val === 0 || val === 1 || val === '0' || val === '1')) {
+    return val == 1 ? 'Active' : 'Inactive';
+  }
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  if (val === 0 || val === 1 || val === '0' || val === '1') {
+    // Only convert for flag-like columns
+    if (c.startsWith('is_') || c.endsWith('_flag') || c.includes('active') || c.includes('enabled')) {
+      return val == 1 ? 'Yes' : 'No';
+    }
+  }
+  return String(val);
 }
 
 export default function App() {
@@ -77,6 +103,9 @@ export default function App() {
   const [logStatus, setLogStatus] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [deposits, setDeposits] = useState([]);
+  const [notifications, setNotifications] = useState(0);
 
   useEffect(() => {
     if (getToken()) {
@@ -135,19 +164,38 @@ export default function App() {
     }
   }
 
+  async function loadDeposits() {
+    try {
+      const data = await api('admin/deposits?status=pending');
+      setDeposits(data.deposits || []);
+    } catch {
+      setDeposits([]);
+    }
+  }
+
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
     if (!user) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (tab === 'Users' || tab === 'KYC Review') loadUsers();
     if (tab === 'Transactions') loadTransactions();
     if (tab === 'Logs') loadLogs();
+    if (tab === 'Crypto Deposits') loadDeposits();
     if (tab === 'Dashboard') {
       loadUsers();
       loadTransactions();
       loadLogs();
+      loadDeposits();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
   }, [tab, user]);
+
+  // notification count
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    const pendingKyc = users.filter((u) => u.kyc_status !== 'verified' || !u.kyc_document_url).length;
+    setNotifications(pendingKyc + (deposits.length || 0));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+  }, [users, deposits]);
 
   async function decideKyc(userId, status, tier) {
     try {
@@ -161,12 +209,27 @@ export default function App() {
     }
   }
 
+  async function deleteUser(userId, name) {
+    if (!window.confirm(`Delete user "${name}"? This cannot be undone.`)) return;
+    setError('');
+    try {
+      await api('admin/table/delete', {
+        method: 'POST',
+        body: { table: 'users', id: userId },
+      });
+      await loadUsers();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   function logout() {
     setToken(null);
     setUser(null);
     setUsers([]);
     setTransactions([]);
     setLogs([]);
+    setDeposits([]);
   }
 
   if (!user && !getToken()) {
@@ -181,23 +244,55 @@ export default function App() {
     (u) => u.kyc_status !== 'verified' || !u.kyc_document_url
   );
 
+  function navigate(t) {
+    setTab(t);
+    setSidebarOpen(false);
+  }
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">Admin Panel</div>
-        <div className="user-chip">{user?.name || user?.email}</div>
-        {TABS.map((t) => (
-          <button
-            key={t}
-            className={tab === t ? 'nav-btn active' : 'nav-btn'}
-            onClick={() => setTab(t)}
-          >
-            {t}
-          </button>
-        ))}
+      <button
+        className="hamburger"
+        onClick={() => setSidebarOpen((s) => !s)}
+        aria-label="Toggle menu"
+      >
+        {sidebarOpen ? '✕' : '☰'}
+      </button>
+      {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="brand">
+          <span className="brand-icon">🛡️</span> Admin
+        </div>
+        <div className="user-chip">
+          <span className="avatar">{(user?.name || user?.email || 'A').charAt(0).toUpperCase()}</span>
+          {user?.name || user?.email}
+        </div>
+        <div className="nav-section">
+          {TABS.map((t) => {
+            let badge = 0;
+            if (t.key === 'KYC Review') badge = pendingKyc.length;
+            if (t.key === 'Crypto Deposits') badge = deposits.length;
+            return (
+              <button
+                key={t.key}
+                className={tab === t.key ? 'nav-btn active' : 'nav-btn'}
+                onClick={() => navigate(t.key)}
+              >
+                <span className="nav-icon">{t.icon}</span>
+                <span className="nav-label">{t.key}</span>
+                {badge > 0 && <span className="nav-badge">{badge}</span>}
+              </button>
+            );
+          })}
+        </div>
         <button className="nav-btn logout" onClick={logout}>
-          Log out
+          <span className="nav-icon">🚪</span> Log out
         </button>
+        {notifications > 0 && (
+          <div className="notif-pill">
+            🔔 {notifications} pending action{notifications > 1 ? 's' : ''}
+          </div>
+        )}
       </aside>
 
       <main className="content">
@@ -208,19 +303,20 @@ export default function App() {
         {error && <div className="error">{error}</div>}
 
         {tab === 'Dashboard' && (
-          <div>
+          <div className="fade-in">
             <div className="stats-grid">
-              <StatCard label="Users" value={users.length} />
-              <StatCard label="Transactions" value={transactions.length} />
-              <StatCard label="Pending KYC" value={pendingKyc.length} />
-              <StatCard label="Log entries" value={logs.length} />
+              <StatCard label="Users" value={users.length} icon="👥" accent />
+              <StatCard label="Transactions" value={transactions.length} icon="💳" />
+              <StatCard label="Pending KYC" value={pendingKyc.length} icon="🪪" accent />
+              <StatCard label="Log entries" value={logs.length} icon="📜" />
+              <StatCard label="Pending deposits" value={deposits.length} icon="₿" />
             </div>
             <h3>Recent transactions</h3>
-            <TransactionTable rows={transactions.slice(0, 8)} />
+            <TransactionTable rows={transactions.slice(0, 8)} onReverse={loadTransactions} />
           </div>
         )}
 
-        {tab === 'Users' && <UserTable users={users} onRefresh={loadUsers} />}
+        {tab === 'Users' && <UserTable users={users} onRefresh={loadUsers} onDelete={deleteUser} />}
 
         {tab === 'Crypto Deposits' && <DepositTable />}
 
@@ -229,20 +325,18 @@ export default function App() {
         {tab === 'Metrics' && <MetricsView />}
 
         {tab === 'KYC Review' && (
-          <div>
-            <p className="muted">
-              Review submitted ID documents and approve or reject KYC.
-            </p>
+          <div className="fade-in">
+            <p className="muted">Review submitted ID documents and approve or reject KYC.</p>
             <KycTable users={users} onDecide={decideKyc} />
           </div>
         )}
 
         {tab === 'Transactions' && (
-          <TransactionTable rows={transactions} onReverse={loadTransactions} />
+          <TransactionTable rows={transactions} onReverse={loadTransactions} editable />
         )}
 
         {tab === 'Logs' && (
-          <div>
+          <div className="fade-in">
             <div className="filters">
               <input
                 placeholder="Search route / message / UA"
@@ -267,7 +361,7 @@ export default function App() {
   );
 }
 
-function UserTable({ users, onRefresh }) {
+function UserTable({ users, onRefresh, onDelete }) {
   const [fundsUser, setFundsUser] = useState(null);
   const [editUser, setEditUser] = useState(null);
   const [form, setForm] = useState({});
@@ -372,7 +466,7 @@ function UserTable({ users, onRefresh }) {
   }
 
   return (
-    <div>
+    <div className="fade-in">
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
       <div className="table-wrap">
@@ -384,6 +478,7 @@ function UserTable({ users, onRefresh }) {
               <th>Tag</th>
               <th>KYC</th>
               <th>Tier</th>
+              <th>Role</th>
               <th>Wallets</th>
               <th>Status</th>
               <th>Created</th>
@@ -401,6 +496,11 @@ function UserTable({ users, onRefresh }) {
                 </td>
                 <td>{u.tier}</td>
                 <td>
+                  <span className={`badge ${u.is_admin ? 'verified' : 'pending'}`}>
+                    {u.is_admin ? 'Admin' : 'User'}
+                  </span>
+                </td>
+                <td>
                   {(u.wallets || [])
                     .map((w) => `${w.currency}: ${(w.balance_minor / 100).toFixed(2)}`)
                     .join(', ') || '—'}
@@ -412,13 +512,16 @@ function UserTable({ users, onRefresh }) {
                 </td>
                 <td>{u.created_at}</td>
                 <td className="actions">
-                  <button onClick={() => openFunds(u)}>Funds</button>
-                  <button onClick={() => openEdit(u)}>Edit</button>
+                  <button onClick={() => openFunds(u)}>💰 Funds</button>
+                  <button onClick={() => openEdit(u)}>✏️ Edit</button>
                   <button
                     className={u.status === 'suspended' ? '' : 'danger'}
                     onClick={() => toggleSuspend(u)}
                   >
-                    {u.status === 'suspended' ? 'Activate' : 'Suspend'}
+                    {u.status === 'suspended' ? '✅ Activate' : '⛔ Suspend'}
+                  </button>
+                  <button className="danger" onClick={() => onDelete(u.id, u.name)}>
+                    🗑️ Delete
                   </button>
                 </td>
               </tr>
@@ -430,7 +533,7 @@ function UserTable({ users, onRefresh }) {
       {fundsUser && (
         <div className="modal-backdrop">
           <form className="modal" onSubmit={submitFunds}>
-            <h3>Add / deduct funds</h3>
+            <h3>💰 Add / deduct funds</h3>
             <p className="muted">
               {fundsUser.name} · {fundsUser.email}
             </p>
@@ -482,42 +585,42 @@ function UserTable({ users, onRefresh }) {
 
       {editUser && (
         <div className="modal-backdrop">
-        <form className="modal" onSubmit={submitEdit}>
-          <h3>Edit user</h3>
-          <label>Name</label>
-          <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
-          <label>Email</label>
-          <input type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
-          <label>Phone</label>
-          <input value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
-          <label>Tag</label>
-          <input value={form.revtag} onChange={(e) => setForm((p) => ({ ...p, revtag: e.target.value }))} />
-          <label>Tier</label>
-          <input value={form.tier} onChange={(e) => setForm((p) => ({ ...p, tier: e.target.value }))} />
-          <label>KYC status</label>
-          <select value={form.kyc_status} onChange={(e) => setForm((p) => ({ ...p, kyc_status: e.target.value }))}>
-            {['unverified', 'pending', 'verified', 'rejected'].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          <label>New password (leave blank to keep)</label>
-          <input
-            type="password"
-            value={form.password}
-            onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
-            placeholder="min 6 characters"
-          />
-          <div className="actions" style={{ marginTop: 12 }}>
-            <button type="submit" disabled={busy}>
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-            <button type="button" className="danger" onClick={() => setEditUser(null)}>
-              Cancel
-            </button>
-          </div>
-        </form>
+          <form className="modal" onSubmit={submitEdit}>
+            <h3>✏️ Edit user</h3>
+            <label>Name</label>
+            <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+            <label>Email</label>
+            <input type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
+            <label>Phone</label>
+            <input value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
+            <label>Tag</label>
+            <input value={form.revtag} onChange={(e) => setForm((p) => ({ ...p, revtag: e.target.value }))} />
+            <label>Tier</label>
+            <input value={form.tier} onChange={(e) => setForm((p) => ({ ...p, tier: e.target.value }))} />
+            <label>KYC status</label>
+            <select value={form.kyc_status} onChange={(e) => setForm((p) => ({ ...p, kyc_status: e.target.value }))}>
+              {['unverified', 'pending', 'verified', 'rejected'].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <label>New password (leave blank to keep)</label>
+            <input
+              type="password"
+              value={form.password}
+              onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+              placeholder="min 6 characters"
+            />
+            <div className="actions" style={{ marginTop: 12 }}>
+              <button type="submit" disabled={busy}>
+                {busy ? 'Saving…' : 'Save'}
+              </button>
+              <button type="button" className="danger" onClick={() => setEditUser(null)}>
+                Cancel
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
@@ -580,7 +683,7 @@ function DepositTable() {
   }
 
   return (
-    <div>
+    <div className="fade-in">
       <p className="muted">
         Users send crypto to the fixed addresses below. Approving a request credits the amount to
         the user&apos;s USD wallet.
@@ -596,7 +699,7 @@ function DepositTable() {
       </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
-      {loading && <p className="muted">Loading…</p>}
+      {loading && <Skeleton height={120} />}
       <div className="table-wrap">
         <table>
           <thead>
@@ -632,14 +735,14 @@ function DepositTable() {
                   {row.status === 'pending' ? (
                     <>
                       <button disabled={busyId === row.id} onClick={() => decide(row, 'approve')}>
-                        {busyId === row.id ? 'Saving…' : 'Approve'}
+                        {busyId === row.id ? 'Saving…' : '✅ Approve'}
                       </button>
                       <button
                         className="danger"
                         disabled={busyId === row.id}
                         onClick={() => decide(row, 'reject')}
                       >
-                        Reject
+                        ❌ Reject
                       </button>
                     </>
                   ) : (
@@ -717,10 +820,10 @@ function KycTable({ users, onDecide }) {
               </td>
               <td className="actions">
                 <button onClick={() => onDecide(u.id, 'verified', tiers[u.id] || u.tier || 'Standard')}>
-                  Approve
+                  ✅ Approve
                 </button>
                 <button className="danger" onClick={() => onDecide(u.id, 'rejected', 'Standard')}>
-                  Reject
+                  ❌ Reject
                 </button>
               </td>
             </tr>
@@ -731,10 +834,13 @@ function KycTable({ users, onDecide }) {
   );
 }
 
-function TransactionTable({ rows, onReverse }) {
+function TransactionTable({ rows, onReverse, editable }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [editRow, setEditRow] = useState(null);
+  const [editValues, setEditValues] = useState({});
+  const [saving, setSaving] = useState(false);
 
   async function reverse(row) {
     const note = window.prompt(
@@ -759,8 +865,54 @@ function TransactionTable({ rows, onReverse }) {
     }
   }
 
+  function openEdit(row) {
+    setEditRow(row);
+    setEditValues({ ...row });
+  }
+
+  async function saveEdit() {
+    if (!editRow) return;
+    setSaving(true);
+    setError('');
+    try {
+      await api('admin/table/update', {
+        method: 'POST',
+        body: {
+          table: 'transactions',
+          id: editRow.id,
+          values: editValues,
+        },
+      });
+      setNotice(`Updated transaction ${editRow.transaction_uid || editRow.id}`);
+      setEditRow(null);
+      if (onReverse) await onReverse();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteRow(row) {
+    if (!window.confirm('Delete this transaction?')) return;
+    setSaving(true);
+    setError('');
+    try {
+      await api('admin/table/delete', {
+        method: 'POST',
+        body: { table: 'transactions', id: row.id },
+      });
+      setNotice(`Deleted transaction ${row.transaction_uid || row.id}`);
+      if (onReverse) await onReverse();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div>
+    <div className="fade-in">
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
       <div className="table-wrap">
@@ -775,7 +927,7 @@ function TransactionTable({ rows, onReverse }) {
               <th>Status</th>
               <th>Amount</th>
               <th>Currency</th>
-              {onReverse && <th>Actions</th>}
+              {(onReverse || editable) && <th>Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -789,18 +941,27 @@ function TransactionTable({ rows, onReverse }) {
                 <td>{t.status}</td>
                 <td>{(t.amount_minor / 100).toFixed(2)}</td>
                 <td>{t.currency}</td>
-                {onReverse && (
+                {(onReverse || editable) && (
                   <td className="actions">
-                    {t.status === 'cancelled' ? (
-                      <span className="muted">reversed</span>
-                    ) : (
+                    {editable && (
+                      <>
+                        <button onClick={() => openEdit(t)}>✏️ Edit</button>
+                        <button className="danger" onClick={() => deleteRow(t)}>
+                          🗑️ Delete
+                        </button>
+                      </>
+                    )}
+                    {onReverse && t.status !== 'cancelled' && (
                       <button
                         className="danger"
                         disabled={busyId === (t.id || t.transaction_uid)}
                         onClick={() => reverse(t)}
                       >
-                        {busyId === (t.id || t.transaction_uid) ? 'Reversing…' : 'Reverse'}
+                        {busyId === (t.id || t.transaction_uid) ? 'Reversing…' : '↩️ Reverse'}
                       </button>
+                    )}
+                    {onReverse && t.status === 'cancelled' && (
+                      <span className="muted">reversed</span>
                     )}
                   </td>
                 )}
@@ -809,6 +970,33 @@ function TransactionTable({ rows, onReverse }) {
           </tbody>
         </table>
       </div>
+
+      {editRow && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <h3>✏️ Edit transaction</h3>
+            {Object.keys(editValues).map((c) => (
+              <div key={c}>
+                <label>{c}</label>
+                <input
+                  value={editValues[c] ?? ''}
+                  onChange={(e) =>
+                    setEditValues((prev) => ({ ...prev, [c]: e.target.value }))
+                  }
+                />
+              </div>
+            ))}
+            <div className="actions" style={{ marginTop: 12 }}>
+              <button onClick={saveEdit} disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button className="danger" onClick={() => setEditRow(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -898,10 +1086,11 @@ function TablesExplorer() {
   }, []);
 
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
     if (selected) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       loadTable(selected, 0);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
   }, [selected]);
 
   function openEdit(row) {
@@ -985,7 +1174,7 @@ function TablesExplorer() {
   }
 
   return (
-    <div>
+    <div className="fade-in">
       <div className="filters">
         <select value={selected} onChange={(e) => setSelected(e.target.value)}>
           {tables.map((t) => (
@@ -995,12 +1184,10 @@ function TablesExplorer() {
           ))}
         </select>
         <button onClick={() => loadTable(selected, offset)}>Refresh</button>
-        {data?.primaryKey && (
-          <button onClick={openAdd}>Add row</button>
-        )}
+        {data?.primaryKey && <button onClick={openAdd}>➕ Add row</button>}
       </div>
       {error && <div className="error">{error}</div>}
-      {loading && <p className="muted">Loading…</p>}
+      {loading && <Skeleton height={120} />}
       {data && (
         <div>
           <p className="muted">
@@ -1021,15 +1208,15 @@ function TablesExplorer() {
                   <tr key={i}>
                     {data.columns.map((c) => (
                       <td key={c} className="mono">
-                        {String(r[c] ?? '')}
+                        {readableValue(c, r[c])}
                       </td>
                     ))}
                     <td className="actions">
                       {data.primaryKey && (
                         <>
-                          <button onClick={() => openEdit(r)}>Edit</button>
+                          <button onClick={() => openEdit(r)}>✏️ Edit</button>
                           <button className="danger" onClick={() => deleteRow(r)}>
-                            Delete
+                            🗑️ Delete
                           </button>
                         </>
                       )}
@@ -1059,7 +1246,7 @@ function TablesExplorer() {
       {editRow && (
         <div className="modal-backdrop">
           <div className="modal">
-            <h3>Edit row</h3>
+            <h3>✏️ Edit row</h3>
             {(data?.columns || []).map((c) => (
               <div key={c}>
                 <label>{c}</label>
@@ -1086,7 +1273,7 @@ function TablesExplorer() {
       {addRow && (
         <div className="modal-backdrop">
           <div className="modal">
-            <h3>Add row</h3>
+            <h3>➕ Add row</h3>
             {(data?.columns || []).map((c) => (
               <div key={c}>
                 <label>{c}</label>
@@ -1137,17 +1324,17 @@ function MetricsView() {
   }, []);
 
   return (
-    <div>
-      <button onClick={load} style={{ marginBottom: 12 }}>Refresh</button>
+    <div className="fade-in">
+      <button onClick={load} style={{ marginBottom: 12 }}>🔄 Refresh</button>
       {error && <div className="error">{error}</div>}
-      {loading && <p className="muted">Loading…</p>}
+      {loading && <Skeleton height={80} />}
       {metrics && (
         <div>
           <div className="stats-grid">
-            <StatCard label="Requests (24h)" value={metrics.requests24h} />
-            <StatCard label="Errors (24h)" value={metrics.errors24h} />
+            <StatCard label="Requests (24h)" value={metrics.requests24h} icon="📡" accent />
+            <StatCard label="Errors (24h)" value={metrics.errors24h} icon="⚠️" />
             {Object.entries(metrics.counts || {}).map(([k, v]) => (
-              <StatCard key={k} label={k} value={v} />
+              <StatCard key={k} label={k} value={v} icon="📊" />
             ))}
           </div>
         </div>
