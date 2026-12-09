@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react';
+import {
+  LayoutDashboard, Users, TableProperties, Activity, IdCard, Bitcoin, CreditCard, ScrollText,
+  Shield, Menu, X, LogOut, Bell, Wallet, Pencil, Trash2, Ban, RefreshCw, CircleCheck,
+  CircleX, Plus, Undo2, CircleAlert, RadioTower, Database,
+} from 'lucide-react';
 import { api, getToken, setToken } from './api';
 import './App.css';
 
 const TABS = [
-  { key: 'Dashboard', icon: '📊' },
-  { key: 'Users', icon: '👥' },
-  { key: 'Tables', icon: '🗂️' },
-  { key: 'Metrics', icon: '📈' },
-  { key: 'KYC Review', icon: '🪪' },
-  { key: 'Crypto Deposits', icon: '₿' },
-  { key: 'Transactions', icon: '💳' },
-  { key: 'Logs', icon: '📜' },
+  { key: 'Dashboard', icon: LayoutDashboard },
+  { key: 'Users', icon: Users },
+  { key: 'Tables', icon: TableProperties },
+  { key: 'Metrics', icon: Activity },
+  { key: 'KYC Review', icon: IdCard },
+  { key: 'Crypto Deposits', icon: Bitcoin },
+  { key: 'Transactions', icon: CreditCard },
+  { key: 'Logs', icon: ScrollText },
 ];
 
 function Login({ onLogin }) {
@@ -43,7 +48,7 @@ function Login({ onLogin }) {
   return (
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-logo">🛡️</div>
+        <div className="login-logo"><Shield size={40} /></div>
         <h1>Admin Panel</h1>
         <p className="muted">Sign in with an admin account</p>
         <label>Email</label>
@@ -256,12 +261,12 @@ export default function App() {
         onClick={() => setSidebarOpen((s) => !s)}
         aria-label="Toggle menu"
       >
-        {sidebarOpen ? '✕' : '☰'}
+        {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
       {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="brand">
-          <span className="brand-icon">🛡️</span> Admin
+          <span className="brand-icon"><Shield size={22} /></span> Admin
         </div>
         <div className="user-chip">
           <span className="avatar">{(user?.name || user?.email || 'A').charAt(0).toUpperCase()}</span>
@@ -272,13 +277,14 @@ export default function App() {
             let badge = 0;
             if (t.key === 'KYC Review') badge = pendingKyc.length;
             if (t.key === 'Crypto Deposits') badge = deposits.length;
+            const NavIcon = t.icon;
             return (
               <button
                 key={t.key}
                 className={tab === t.key ? 'nav-btn active' : 'nav-btn'}
                 onClick={() => navigate(t.key)}
               >
-                <span className="nav-icon">{t.icon}</span>
+                <span className="nav-icon"><NavIcon size={18} /></span>
                 <span className="nav-label">{t.key}</span>
                 {badge > 0 && <span className="nav-badge">{badge}</span>}
               </button>
@@ -286,11 +292,11 @@ export default function App() {
           })}
         </div>
         <button className="nav-btn logout" onClick={logout}>
-          <span className="nav-icon">🚪</span> Log out
+          <span className="nav-icon"><LogOut size={18} /></span> Log out
         </button>
         {notifications > 0 && (
           <div className="notif-pill">
-            🔔 {notifications} pending action{notifications > 1 ? 's' : ''}
+            <Bell size={14} /> {notifications} pending action{notifications > 1 ? 's' : ''}
           </div>
         )}
       </aside>
@@ -305,11 +311,11 @@ export default function App() {
         {tab === 'Dashboard' && (
           <div className="fade-in">
             <div className="stats-grid">
-              <StatCard label="Users" value={users.length} icon="👥" accent />
-              <StatCard label="Transactions" value={transactions.length} icon="💳" />
-              <StatCard label="Pending KYC" value={pendingKyc.length} icon="🪪" accent />
-              <StatCard label="Log entries" value={logs.length} icon="📜" />
-              <StatCard label="Pending deposits" value={deposits.length} icon="₿" />
+              <StatCard label="Users" value={users.length} icon={<Users size={24} />} accent />
+              <StatCard label="Transactions" value={transactions.length} icon={<CreditCard size={24} />} />
+              <StatCard label="Pending KYC" value={pendingKyc.length} icon={<IdCard size={24} />} accent />
+              <StatCard label="Log entries" value={logs.length} icon={<ScrollText size={24} />} />
+              <StatCard label="Pending deposits" value={deposits.length} icon={<Bitcoin size={24} />} />
             </div>
             <h3>Recent transactions</h3>
             <TransactionTable rows={transactions.slice(0, 8)} onReverse={loadTransactions} />
@@ -512,16 +518,16 @@ function UserTable({ users, onRefresh, onDelete }) {
                 </td>
                 <td>{u.created_at}</td>
                 <td className="actions">
-                  <button onClick={() => openFunds(u)}>💰 Funds</button>
-                  <button onClick={() => openEdit(u)}>✏️ Edit</button>
+                  <button onClick={() => openFunds(u)}><Wallet size={14} /> Funds</button>
+                  <button onClick={() => openEdit(u)}><Pencil size={14} /> Edit</button>
                   <button
                     className={u.status === 'suspended' ? '' : 'danger'}
                     onClick={() => toggleSuspend(u)}
                   >
-                    {u.status === 'suspended' ? '✅ Activate' : '⛔ Suspend'}
+                    {u.status === 'suspended' ? <><CircleCheck size={14} /> Activate</> : <><Ban size={14} /> Suspend</>}
                   </button>
                   <button className="danger" onClick={() => onDelete(u.id, u.name)}>
-                    🗑️ Delete
+                    <Trash2 size={14} /> Delete
                   </button>
                 </td>
               </tr>
@@ -533,7 +539,7 @@ function UserTable({ users, onRefresh, onDelete }) {
       {fundsUser && (
         <div className="modal-backdrop">
           <form className="modal" onSubmit={submitFunds}>
-            <h3>💰 Add / deduct funds</h3>
+            <h3><Wallet size={18} /> Add / deduct funds</h3>
             <p className="muted">
               {fundsUser.name} · {fundsUser.email}
             </p>
@@ -586,7 +592,7 @@ function UserTable({ users, onRefresh, onDelete }) {
       {editUser && (
         <div className="modal-backdrop">
           <form className="modal" onSubmit={submitEdit}>
-            <h3>✏️ Edit user</h3>
+            <h3><Pencil size={18} /> Edit user</h3>
             <label>Name</label>
             <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
             <label>Email</label>
@@ -735,14 +741,14 @@ function DepositTable() {
                   {row.status === 'pending' ? (
                     <>
                       <button disabled={busyId === row.id} onClick={() => decide(row, 'approve')}>
-                        {busyId === row.id ? 'Saving…' : '✅ Approve'}
+                        {busyId === row.id ? 'Saving…' : <><CircleCheck size={14} /> Approve</>}
                       </button>
                       <button
                         className="danger"
                         disabled={busyId === row.id}
                         onClick={() => decide(row, 'reject')}
                       >
-                        ❌ Reject
+                        <><CircleX size={14} /> Reject</>
                       </button>
                     </>
                   ) : (
@@ -820,10 +826,10 @@ function KycTable({ users, onDecide }) {
               </td>
               <td className="actions">
                 <button onClick={() => onDecide(u.id, 'verified', tiers[u.id] || u.tier || 'Standard')}>
-                  ✅ Approve
+                  <><CircleCheck size={14} /> Approve</>
                 </button>
                 <button className="danger" onClick={() => onDecide(u.id, 'rejected', 'Standard')}>
-                  ❌ Reject
+                  <><CircleX size={14} /> Reject</>
                 </button>
               </td>
             </tr>
@@ -945,9 +951,9 @@ function TransactionTable({ rows, onReverse, editable }) {
                   <td className="actions">
                     {editable && (
                       <>
-                        <button onClick={() => openEdit(t)}>✏️ Edit</button>
+                        <button onClick={() => openEdit(t)}><Pencil size={14} /> Edit</button>
                         <button className="danger" onClick={() => deleteRow(t)}>
-                          🗑️ Delete
+                          <Trash2 size={14} /> Delete
                         </button>
                       </>
                     )}
@@ -957,7 +963,7 @@ function TransactionTable({ rows, onReverse, editable }) {
                         disabled={busyId === (t.id || t.transaction_uid)}
                         onClick={() => reverse(t)}
                       >
-                        {busyId === (t.id || t.transaction_uid) ? 'Reversing…' : '↩️ Reverse'}
+                        {busyId === (t.id || t.transaction_uid) ? 'Reversing…' : <><Undo2 size={14} /> Reverse</>}
                       </button>
                     )}
                     {onReverse && t.status === 'cancelled' && (
@@ -974,7 +980,7 @@ function TransactionTable({ rows, onReverse, editable }) {
       {editRow && (
         <div className="modal-backdrop">
           <div className="modal">
-            <h3>✏️ Edit transaction</h3>
+            <h3><Pencil size={18} /> Edit transaction</h3>
             {Object.keys(editValues).map((c) => (
               <div key={c}>
                 <label>{c}</label>
@@ -1184,7 +1190,7 @@ function TablesExplorer() {
           ))}
         </select>
         <button onClick={() => loadTable(selected, offset)}>Refresh</button>
-        {data?.primaryKey && <button onClick={openAdd}>➕ Add row</button>}
+        {data?.primaryKey && <button onClick={openAdd}><Plus size={14} /> Add row</button>}
       </div>
       {error && <div className="error">{error}</div>}
       {loading && <Skeleton height={120} />}
@@ -1214,9 +1220,9 @@ function TablesExplorer() {
                     <td className="actions">
                       {data.primaryKey && (
                         <>
-                          <button onClick={() => openEdit(r)}>✏️ Edit</button>
+                          <button onClick={() => openEdit(r)}><Pencil size={14} /> Edit</button>
                           <button className="danger" onClick={() => deleteRow(r)}>
-                            🗑️ Delete
+                            <Trash2 size={14} /> Delete
                           </button>
                         </>
                       )}
@@ -1246,7 +1252,7 @@ function TablesExplorer() {
       {editRow && (
         <div className="modal-backdrop">
           <div className="modal">
-            <h3>✏️ Edit row</h3>
+            <h3><Pencil size={18} /> Edit row</h3>
             {(data?.columns || []).map((c) => (
               <div key={c}>
                 <label>{c}</label>
@@ -1273,7 +1279,7 @@ function TablesExplorer() {
       {addRow && (
         <div className="modal-backdrop">
           <div className="modal">
-            <h3>➕ Add row</h3>
+            <h3><Plus size={18} /> Add row</h3>
             {(data?.columns || []).map((c) => (
               <div key={c}>
                 <label>{c}</label>
@@ -1325,16 +1331,16 @@ function MetricsView() {
 
   return (
     <div className="fade-in">
-      <button onClick={load} style={{ marginBottom: 12 }}>🔄 Refresh</button>
+      <button onClick={load} style={{ marginBottom: 12 }} className="btn-with-icon"><RefreshCw size={14} /> Refresh</button>
       {error && <div className="error">{error}</div>}
       {loading && <Skeleton height={80} />}
       {metrics && (
         <div>
           <div className="stats-grid">
-            <StatCard label="Requests (24h)" value={metrics.requests24h} icon="📡" accent />
-            <StatCard label="Errors (24h)" value={metrics.errors24h} icon="⚠️" />
+            <StatCard label="Requests (24h)" value={metrics.requests24h} icon={<RadioTower size={24} />} accent />
+            <StatCard label="Errors (24h)" value={metrics.errors24h} icon={<CircleAlert size={24} />} />
             {Object.entries(metrics.counts || {}).map(([k, v]) => (
-              <StatCard key={k} label={k} value={v} icon="📊" />
+              <StatCard key={k} label={k} value={v} icon={<Database size={24} />} />
             ))}
           </div>
         </div>

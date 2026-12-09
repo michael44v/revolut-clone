@@ -30,7 +30,7 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Ro
   z-index: 40;
 }
 .brand { font-size: 18px; font-weight: 800; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
-.brand-icon { font-size: 22px; }
+.brand-icon { display: inline-flex; align-items: center; }
 .user-chip { font-size: 12px; color: var(--muted); margin-bottom: 12px; padding: 10px; background: var(--bg); border-radius: 10px; display: flex; align-items: center; gap: 8px; }
 .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; }
 .nav-section { display: flex; flex-direction: column; gap: 4px; flex: 1; }
@@ -52,7 +52,7 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Ro
 .nav-btn:hover { background: var(--bg); transform: translateX(2px); }
 .nav-btn.active { background: linear-gradient(90deg, var(--primary), var(--primary-2)); color: #fff; box-shadow: 0 4px 12px rgba(99,91,255,.35); }
 .nav-btn.logout { margin-top: 8px; color: var(--danger); }
-.nav-icon { font-size: 16px; }
+.nav-icon { display: inline-flex; align-items: center; flex-shrink: 0; }
 .nav-label { flex: 1; }
 .nav-badge {
   background: var(--danger);
@@ -65,6 +65,7 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Ro
   text-align: center;
 }
 .notif-pill {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
   margin-top: 8px;
   padding: 8px 12px;
   background: rgba(245,158,11,.15);
@@ -101,7 +102,7 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Ro
 .loading { display: flex; align-items: center; justify-content: center; height: 100vh; }
 .login-wrap { display: flex; align-items: center; justify-content: center; height: 100vh; background: radial-gradient(circle at top, #1c2033, #0b0d14); }
 .login-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 32px; width: 360px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); }
-.login-logo { font-size: 40px; text-align: center; }
+.login-logo { display: flex; justify-content: center; color: var(--primary); }
 .login-card h1 { margin: 0 0 4px; text-align: center; }
 .login-card input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .login-card button { background: linear-gradient(90deg, var(--primary), var(--primary-2)); color: #fff; border: none; border-radius: 8px; padding: 10px 14px; font-weight: 600; cursor: pointer; }
@@ -119,7 +120,7 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Ro
 }
 .stat-card:hover { transform: translateY(-2px); }
 .stat-card.accent { border-color: var(--primary); }
-.stat-icon { font-size: 26px; }
+.stat-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
 .stat-value { font-size: 24px; font-weight: 800; margin-top: 4px; }
 .table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: auto; box-shadow: var(--shadow); }
@@ -142,13 +143,13 @@ tr:hover td { background: rgba(99,91,255,.05); }
 .filters input, .filters select { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; flex: 1 1 160px; min-width: 0; }
 .filters button { background: linear-gradient(90deg, var(--primary), var(--primary-2)); color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.actions button { background: var(--primary); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; transition: transform .1s; }
+.actions button { background: var(--primary); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; transition: transform .1s; display: inline-flex; align-items: center; gap: 6px; }
 .actions button:hover { transform: scale(1.05); }
 .actions button.danger { background: var(--danger); }
 a { color: var(--primary); }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; z-index: 60; backdrop-filter: blur(4px); }
 .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; width: 420px; max-width: 92vw; max-height: 85vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); }
-.modal h3 { margin: 0 0 8px; }
+.modal h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
 .modal input, .modal select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .notice { background: rgba(34,197,94,.15); color: var(--success); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid rgba(34,197,94,.3); }
 
@@ -205,3 +206,5 @@ a { color: var(--primary); }
   .nav-btn { font-size: 13px; }
   .content-header h2 { font-size: 20px; }
 }
+
+.btn-with-icon { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(90deg, var(--primary), var(--primary-2)); color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; }

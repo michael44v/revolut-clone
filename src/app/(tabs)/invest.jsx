@@ -18,7 +18,6 @@ import { useRouter } from 'expo-router';
 import {
   TrendingUp,
   Plus,
-  ArrowDown,
   ArrowUp,
   Coins,
   BarChart3,
