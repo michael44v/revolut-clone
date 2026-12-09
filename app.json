@@ -41,7 +41,8 @@
           "cameraPermission": "Allow $(PRODUCT_NAME) to use the camera for live identity verification."
         }
       ],
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      "expo-status-bar"
     ],
     "experiments": {
       "baseUrl": "/revolut_api/backend/app",
