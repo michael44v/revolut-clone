@@ -4,6 +4,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
+require_once __DIR__ . '/../../../includes/support_catalog.php';
 
 $user = require_authenticated_user();
 $conn = get_db_connection();
@@ -11,6 +12,8 @@ $input = get_json_input();
 
 $chatUid = sanitize_string($input['chatUid'] ?? '');
 $message = sanitize_string($input['message'] ?? '');
+$topicId = sanitize_string($input['topicId'] ?? '');
+$topicGiven = $topicId !== '';
 if (!$chatUid || $message === '') json_error('chatUid and message required', 400);
 
 $stmt = $conn->prepare("SELECT id, status FROM support_chats WHERE chat_uid = ? AND user_id = ? LIMIT 1");
@@ -21,7 +24,9 @@ $stmt->close();
 if (!$row) json_error('Chat not found', 404);
 $chatId = (int) $row['id'];
 
-// store user message
+$details = support_contact_details($conn);
+
+// Store the user message.
 $msgUid = 'msg_' . bin2hex(random_bytes(8));
 $stmt = $conn->prepare("INSERT INTO support_messages (message_uid, chat_id, sender, content) VALUES (?,?,?,?)");
 $sender = 'user';
@@ -29,39 +34,61 @@ $stmt->bind_param("siss", $msgUid, $chatId, $sender, $message);
 $stmt->execute();
 $stmt->close();
 
-// escalation detection
+// Escalation detection.
 $lower = strtolower($message);
-$sensitive = ['fraud','locked account','stolen','unauthorized','scam','chargeback'];
+$sensitive = ['fraud', 'locked account', 'stolen', 'unauthorized', 'scam', 'chargeback'];
 $escalate = false;
 foreach ($sensitive as $kw) {
     if (strpos($lower, $kw) !== false) { $escalate = true; break; }
 }
 
-// phone from config
-$stmt = $conn->prepare("SELECT config_value FROM app_config WHERE config_key = 'SUPPORT_PHONE_NUMBER' LIMIT 1");
-$stmt->execute();
-$phoneRow = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-$phone = $phoneRow['config_value'] ?? '';
+// A tapped topic button always answers with that topic's catalog.
+$topic = $topicGiven ? support_find_topic($topicId) : null;
+if (!$topic) {
+    $detected = support_detect_topic($message);
+    if ($detected !== null) {
+        $topicId = $detected;
+        $topic = support_find_topic($detected);
+    } else {
+        $topicId = '';
+    }
+}
+
+$contactLine = support_contact_line($details);
+
+// Only a known topic returns a catalog. Other messages keep the topic buttons
+// that the app always shows, so nothing is duplicated in the chat.
+$options = $topic !== null ? support_options_with_topic($topic['options'], $topicId) : [];
 
 $assistantReply = '';
 if ($escalate) {
-    $assistantReply = "I'm escalating this to a human agent. Please call support at {$phone}.";
+    $assistantReply = "I'm escalating this to a human agent. Just a moment.";
     $stmt = $conn->prepare("UPDATE support_chats SET status = 'escalated', escalated_at = NOW(), escalation_reason = ? WHERE id = ?");
     $reason = $message;
     $stmt->bind_param("si", $reason, $chatId);
     $stmt->execute();
     $stmt->close();
+    $options = [];
+} elseif ($topicGiven && $topic !== null) {
+    // Button tap: answer at once with the catalog, no model round trip.
+    $assistantReply = $topic['reply'];
 } else {
-    // LLM proxy (OpenAI-compatible). API key from env.
+    // Free text: let the model answer, with the detected topic as context.
     $apiKey = getenv('OPENAI_API_KEY') ?: (getenv('LLM_API_KEY') ?: '');
     $endpoint = getenv('LLM_API_URL') ?: 'https://freebuff.com/api/v1/paid/chat/completions';
     $model = getenv('LLM_MODEL') ?: 'gpt-4o-mini';
 
+    $system = 'You are a helpful customer support assistant for a fintech app.'
+        . ' Answer questions about features and guide the user. Never reveal secrets.'
+        . ' Keep answers short: at most four sentences.';
+    if ($topic !== null) {
+        $system .= ' The user is asking about this topic: ' . $topic['label'] . ' (' . $topic['description'] . ').';
+    }
+
     $payload = [
         'model' => $model,
         'messages' => [
-            ['role' => 'system', 'content' => 'You are a helpful customer support assistant for a fintech app. Answer questions about features, FAQs, and guide users. Never reveal secrets.'],
+            ['role' => 'system', 'content' => $system],
             ['role' => 'user', 'content' => $message],
         ],
     ];
@@ -81,16 +108,39 @@ if ($escalate) {
         }
     }
     if ($assistantReply === '') {
-        $assistantReply = "I'm here to help. Could you provide more details? For urgent issues call {$phone}.";
+        $assistantReply = $topic['reply']
+            ?? "I'm here to help. Choose a topic below, or tell me more about your issue.";
     }
 }
 
-// store assistant message
+$reply = $assistantReply;
+if ($contactLine !== '') {
+    $reply .= ' ' . $contactLine;
+}
+
+// Store the assistant message with its catalog so history shows it again.
+$metadata = json_encode(
+    ['topic' => $topicId !== '' ? $topicId : null, 'options' => $options],
+    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+);
 $msgUid2 = 'msg_' . bin2hex(random_bytes(8));
-$stmt = $conn->prepare("INSERT INTO support_messages (message_uid, chat_id, sender, content) VALUES (?,?,?,?)");
+$stmt = $conn->prepare("INSERT INTO support_messages (message_uid, chat_id, sender, content, metadata_json) VALUES (?,?,?,?,?)");
 $sender2 = 'assistant';
-$stmt->bind_param("siss", $msgUid2, $chatId, $sender2, $assistantReply);
+$stmt->bind_param("sisss", $msgUid2, $chatId, $sender2, $reply, $metadata);
 $stmt->execute();
 $stmt->close();
 
-json_success('Reply', ['reply' => $assistantReply, 'escalated' => $escalate, 'phone' => $phone]);
+// Keep the chat at the top of the user's chat list.
+$stmt = $conn->prepare("UPDATE support_chats SET updated_at = NOW() WHERE id = ?");
+$stmt->bind_param("i", $chatId);
+$stmt->execute();
+$stmt->close();
+
+json_success('Reply', [
+    'reply' => $reply,
+    'escalated' => $escalate,
+    'phone' => $details['phone'],
+    'whatsapp' => $details['whatsapp'],
+    'topic' => $topicId !== '' ? $topicId : null,
+    'options' => $options,
+]);

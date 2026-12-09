@@ -118,7 +118,8 @@ Verifies 12 test suites:
 - `OPENAI_API_KEY` (or `LLM_API_KEY`) – LLM proxy for AI support
 - `LLM_API_URL` – optional override (default Freebuff paid endpoint)
 - `LLM_MODEL` – optional model name
-- `SUPPORT_PHONE_NUMBER` – stored in `app_config` table (single source), default `<TO BE ADDED>`
+- `SUPPORT_PHONE_NUMBER`, `SUPPORT_WHATSAPP_NUMBER` – stored in the `app_config` table (single source), set by `2026_12_25_support_contacts.sql` to `+1 559 741 3428`
+- Support topics and their help catalog live in `includes/support_catalog.php`; add a topic there and it appears in the app automatically
 - Market data keys (optional) – for live prices; worker writes via `/trading/price`
 
 ### Migrations
