@@ -12,12 +12,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 import {
   TrendingUp,
   ArrowDownLeft,
   ArrowUpRight,
   Repeat,
   CandlestickChart,
+  Copy,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -55,6 +57,9 @@ export default function CryptoScreen() {
   const [cryptoVisible, setCryptoVisible] = useState(false);
   const [cryptoMode, setCryptoMode] = useState('convert');
   const [depositVisible, setDepositVisible] = useState(false);
+  const [depositAsset, setDepositAsset] = useState('BTC');
+  const [depositAssets, setDepositAssets] = useState([]);
+  const [copiedAsset, setCopiedAsset] = useState('');
   const [requestVisible, setRequestVisible] = useState(false);
   const [wallets, setWallets] = useState([]);
   const [pinSetupVisible, setPinSetupVisible] = useState(false);
@@ -91,6 +96,10 @@ export default function CryptoScreen() {
     (async () => {
       const res = await walletService.getWallets();
       if (res.success) setWallets(Array.isArray(res.data?.wallets) ? res.data.wallets : []);
+      const info = await cryptoService.getDepositInfo();
+      if (info.success) {
+        setDepositAssets(Array.isArray(info.data.addresses) ? info.data.addresses : []);
+      }
     })();
   }, []);
 
@@ -100,19 +109,13 @@ export default function CryptoScreen() {
     setRefreshing(false);
   };
 
-  const btc = useMemo(
-    () =>
-      holdings.find((h) => String(h.asset).toUpperCase() === 'BTC') || {
-        asset: 'BTC',
-        name: 'Bitcoin',
-        amount: 0,
-        usdValue: 0,
-      },
-    [holdings]
-  );
+  const holdingFor = (asset) =>
+    holdings.find((h) => String(h.asset).toUpperCase() === asset) || { amount: 0, usdValue: 0 };
 
+  // The coins with a deposit address belong to the cards above, so the list
+  // below only shows the other coins the user holds.
   const otherHoldings = useMemo(
-    () => holdings.filter((h) => String(h.asset).toUpperCase() !== 'BTC'),
+    () => holdings.filter((h) => !['BTC', 'ETH', 'USDT'].includes(String(h.asset).toUpperCase())),
     [holdings]
   );
 
@@ -126,13 +129,25 @@ export default function CryptoScreen() {
     setCryptoVisible(true);
   };
 
+  const openDeposit = (asset = 'BTC') => {
+    setDepositAsset(asset);
+    setCopiedAsset('');
+    setDepositVisible(true);
+  };
+
+  const copyAddress = async (item) => {
+    await Clipboard.setStringAsync(item.address);
+    setCopiedAsset(item.asset);
+    setTimeout(() => setCopiedAsset(''), 1500);
+  };
+
   const handleFeature = (id) => {
     if (id === 'trade') {
       router.push('/trade');
       return;
     }
     if (id === 'deposit') {
-      setDepositVisible(true);
+      openDeposit('BTC');
       return;
     }
     if (id === 'send') {
@@ -214,34 +229,79 @@ export default function CryptoScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        <View style={[styles.assetCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.assetTop}>
-            <View style={styles.assetIdentity}>
-              <CryptoLogo asset="BTC" size={46} />
-              <View>
-                <Text style={[styles.assetName, { color: colors.text }]}>Bitcoin</Text>
-                <Text style={[styles.assetSub, { color: colors.textSecondary }]}>
-                  ≈ ${Number(btc.usdValue || 0).toFixed(2)}
-                </Text>
-              </View>
-            </View>
-            <View style={[styles.changeBadge, { backgroundColor: colors.successLight }]}>
-              <TrendingUp size={12} color={colors.success} />
-              <Text style={[styles.changeText, { color: colors.success }]}>BTC</Text>
-            </View>
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Your crypto</Text>
+            <Text style={[styles.totalHint, { color: colors.textSecondary }]}>
+              All crypto ≈ ${totalCryptoUsd.toFixed(2)}
+            </Text>
           </View>
 
-          <Text style={[styles.assetAmount, { color: colors.text }]}>
-            {Number(btc.amount || 0).toFixed(8)} BTC
-          </Text>
-          <Text style={[styles.assetHint, { color: colors.textMuted }]}>
-            {Number(btc.amount) > 0
-              ? 'Your Bitcoin balance'
-              : 'No Bitcoin yet — buy or receive BTC to get started.'}
-          </Text>
-          <Text style={[styles.totalHint, { color: colors.textSecondary }]}>
-            All crypto ≈ ${totalCryptoUsd.toFixed(2)}
-          </Text>
+          {depositAssets.length === 0 ? (
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>
+              Deposit addresses are loading…
+            </Text>
+          ) : (
+            depositAssets.map((item) => {
+              const holding = holdingFor(item.asset);
+              const amount = Number(holding.amount || 0);
+              return (
+                <TouchableOpacity
+                  key={item.asset}
+                  style={[styles.coinCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  onPress={() => openDeposit(item.asset)}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.assetTop}>
+                    <View style={styles.assetIdentity}>
+                      <CryptoLogo asset={item.asset} size={42} />
+                      <View>
+                        <Text style={[styles.assetName, { color: colors.text }]}>{item.name}</Text>
+                        <Text style={[styles.assetSub, { color: colors.textSecondary }]}>
+                          {item.networkLabel}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.coinAmount}>
+                      <Text style={[styles.coinBalance, { color: colors.text }]}>
+                        {amount.toFixed(8)} {item.asset}
+                      </Text>
+                      <Text style={[styles.assetSub, { color: colors.textSecondary }]}>
+                        ≈ ${Number(holding.usdValue || 0).toFixed(2)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.addressRow,
+                      { backgroundColor: colors.cardSecondary, borderColor: colors.border },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.addressText, { color: colors.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {item.address}
+                    </Text>
+                    <TouchableOpacity onPress={() => copyAddress(item)} hitSlop={8}>
+                      <Copy size={15} color={colors.primary} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.coinFooter}>
+                    <Text style={[styles.coinHint, { color: colors.textMuted }]}>
+                      {copiedAsset === item.asset ? 'Address copied' : 'Tap to deposit'}
+                    </Text>
+                    <View style={[styles.changeBadge, { backgroundColor: colors.successLight }]}>
+                      <TrendingUp size={12} color={colors.success} />
+                      <Text style={[styles.changeText, { color: colors.success }]}>Deposit</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
         </View>
 
         <FeatureGrid items={FEATURES} onPress={handleFeature} />
@@ -256,7 +316,7 @@ export default function CryptoScreen() {
         </TouchableOpacity>
 
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Your crypto assets</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Other crypto holdings</Text>
           {loading ? (
             <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start' }} />
           ) : visibleHoldings.length === 0 ? (
@@ -294,7 +354,12 @@ export default function CryptoScreen() {
       </ScrollView>
 
       {/* Deposit crypto: fixed addresses, admin reviews, USD balance credited */}
-      <CryptoDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} />
+      <CryptoDepositModal
+        key={depositAsset}
+        visible={depositVisible}
+        initialAsset={depositAsset}
+        onClose={() => setDepositVisible(false)}
+      />
 
       {/* Request */}
       <ActionModal
@@ -446,4 +511,29 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   copyBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  coinCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
+  coinAmount: { alignItems: 'flex-end' },
+  coinBalance: { fontSize: 13, fontWeight: '700' },
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  addressText: { flex: 1, fontSize: 11, fontWeight: '600' },
+  coinFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  coinHint: { fontSize: 11, fontWeight: '600' },
 });

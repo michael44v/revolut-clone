@@ -28,12 +28,12 @@ const STATUS_COLORS = {
  * amount and the transaction hash, and lists the user's requests while an
  * admin reviews them.
  */
-export default function CryptoDepositModal({ visible, onClose }) {
+export default function CryptoDepositModal({ visible, onClose, initialAsset = 'BTC' }) {
   const { colors } = useTheme();
 
   const [addresses, setAddresses] = useState([]);
   const [deposits, setDeposits] = useState([]);
-  const [asset, setAsset] = useState('BTC');
+  const [asset, setAsset] = useState(initialAsset);
   const [amount, setAmount] = useState('');
   const [txHash, setTxHash] = useState('');
   const [copied, setCopied] = useState(false);
