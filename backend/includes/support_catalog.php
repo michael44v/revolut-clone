@@ -189,6 +189,23 @@ function support_topic_buttons(): array
 }
 
 /**
+ * Support number used when app_config has no real value yet.
+ */
+const SUPPORT_DEFAULT_PHONE = '+1 559 741 3428';
+
+/**
+ * Turn an empty or placeholder config value into the default support number.
+ */
+function support_contact_value(string $value): string
+{
+    $value = trim($value);
+    if ($value === '' || stripos($value, 'to be added') !== false) {
+        return SUPPORT_DEFAULT_PHONE;
+    }
+    return $value;
+}
+
+/**
  * Support phone and WhatsApp number from app_config.
  *
  * @return array{phone: string, whatsapp: string}
@@ -214,9 +231,8 @@ function support_contact_details(mysqli $conn): array
     }
     $stmt->close();
 
-    if ($details['whatsapp'] === '') {
-        $details['whatsapp'] = $details['phone'];
-    }
+    $details['phone'] = support_contact_value($details['phone']);
+    $details['whatsapp'] = support_contact_value($details['whatsapp']);
     return $details;
 }
 
