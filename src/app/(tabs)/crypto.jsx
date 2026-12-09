@@ -12,16 +12,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import * as Clipboard from 'expo-clipboard';
-import QRCode from 'react-native-qrcode-svg';
 import {
   TrendingUp,
   ArrowDownLeft,
   ArrowUpRight,
   Repeat,
   CandlestickChart,
-  Copy,
-  X,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -32,13 +28,14 @@ import TopBar from '../../components/TopBar';
 import CryptoLogo from '../../components/CryptoLogo';
 import FeatureGrid from '../../components/FeatureGrid';
 import CryptoConvertModal from '../../components/CryptoConvertModal';
+import CryptoDepositModal from '../../components/CryptoDepositModal';
 import ActionModal from '../../components/ActionModal';
 import { walletService } from '../../services/walletService';
 import { transactionService } from '../../services/transactionService';
 
 const FEATURES = [
   { id: 'trade', label: 'Trade', icon: TrendingUp },
-  { id: 'receive', label: 'Receive', icon: ArrowDownLeft },
+  { id: 'deposit', label: 'Deposit', icon: ArrowDownLeft },
   { id: 'send', label: 'Send', icon: ArrowUpRight },
   { id: 'request', label: 'Request', icon: Repeat },
 ];
@@ -57,8 +54,7 @@ export default function CryptoScreen() {
 
   const [cryptoVisible, setCryptoVisible] = useState(false);
   const [cryptoMode, setCryptoMode] = useState('convert');
-  const [receiveVisible, setReceiveVisible] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [depositVisible, setDepositVisible] = useState(false);
   const [requestVisible, setRequestVisible] = useState(false);
   const [wallets, setWallets] = useState([]);
   const [pinSetupVisible, setPinSetupVisible] = useState(false);
@@ -135,9 +131,8 @@ export default function CryptoScreen() {
       router.push('/trade');
       return;
     }
-    if (id === 'receive') {
-      setCopied(false);
-      setReceiveVisible(true);
+    if (id === 'deposit') {
+      setDepositVisible(true);
       return;
     }
     if (id === 'send') {
@@ -196,7 +191,6 @@ export default function CryptoScreen() {
     return res;
   };
 
-  const receiveValue = `bitcoin:${user?.tag || 'revtag'}?asset=BTC&label=Revolut%20Clone`;
   const term = search.trim().toLowerCase();
   const visibleHoldings = term
     ? otherHoldings.filter((h) => `${h.asset} ${h.name}`.toLowerCase().includes(term))
@@ -299,37 +293,8 @@ export default function CryptoScreen() {
         </View>
       </ScrollView>
 
-      {/* Receive */}
-      <Modal visible={receiveVisible} transparent animationType="fade">
-        <View style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}>
-          <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Receive BTC</Text>
-              <TouchableOpacity onPress={() => setReceiveVisible(false)} hitSlop={10} accessibilityLabel="Close">
-                <X size={20} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.qrWrap}>
-              <QRCode value={receiveValue} size={168} backgroundColor="#FFFFFF" color="#111318" />
-            </View>
-            <Text style={[styles.receiveTag, { color: colors.text }]}>{user?.tag || 'your revtag'}</Text>
-            <Text style={[styles.receiveHint, { color: colors.textSecondary }]}>
-              Share this receive address to get Bitcoin into your account.
-            </Text>
-            <TouchableOpacity
-              style={[styles.copyBtn, { backgroundColor: colors.primary }]}
-              onPress={async () => {
-                await Clipboard.setStringAsync(receiveValue);
-                setCopied(true);
-              }}
-              activeOpacity={0.85}
-            >
-              <Copy size={15} color="#FFFFFF" />
-              <Text style={styles.copyBtnText}>{copied ? 'Copied' : 'Copy address'}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      {/* Deposit crypto: fixed addresses, admin reviews, USD balance credited */}
+      <CryptoDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} />
 
       {/* Request */}
       <ActionModal

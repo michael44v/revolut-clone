@@ -62,6 +62,60 @@ export const cryptoService = {
     };
   },
 
+  /**
+   * The deposit addresses every user sends to (GET /crypto/deposit/info).
+   */
+  async getDepositInfo() {
+    const res = await apiRequest('/crypto/deposit/info');
+
+    if (res?.success && Array.isArray(res.data?.addresses)) {
+      return res;
+    }
+
+    return {
+      success: false,
+      message: res?.message || 'Deposit addresses unavailable',
+      data: { addresses: [] },
+    };
+  },
+
+  /**
+   * Send a deposit for admin review (POST /crypto/deposit/submit).
+   */
+  async submitDeposit({ asset, amount, txHash }) {
+    const res = await apiRequest('/crypto/deposit/submit', {
+      method: 'POST',
+      body: { asset, amount, txHash },
+    });
+
+    if (res?.success && res.data?.deposit) {
+      return res;
+    }
+
+    return {
+      success: false,
+      message: res?.message || 'Could not send the deposit for review',
+      data: null,
+    };
+  },
+
+  /**
+   * The user's own deposit requests (GET /crypto/deposit/list).
+   */
+  async listDeposits() {
+    const res = await apiRequest('/crypto/deposit/list');
+
+    if (res?.success && Array.isArray(res.data?.deposits)) {
+      return res;
+    }
+
+    return {
+      success: false,
+      message: res?.message || 'Deposit requests unavailable',
+      data: { deposits: [] },
+    };
+  },
+
   async sendCrypto({ asset, amount, destinationType, destination, pin }) {
     const res = await apiRequest('/crypto/send', {
       method: 'POST',

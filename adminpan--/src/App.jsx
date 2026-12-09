@@ -2,7 +2,16 @@ import { useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api';
 import './App.css';
 
-const TABS = ['Dashboard', 'Users', 'Tables', 'Metrics', 'KYC Review', 'Transactions', 'Logs'];
+const TABS = [
+  'Dashboard',
+  'Users',
+  'Tables',
+  'Metrics',
+  'KYC Review',
+  'Crypto Deposits',
+  'Transactions',
+  'Logs',
+];
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState('alex.rivera@example.com');
@@ -212,6 +221,8 @@ export default function App() {
         )}
 
         {tab === 'Users' && <UserTable users={users} onRefresh={loadUsers} />}
+
+        {tab === 'Crypto Deposits' && <DepositTable />}
 
         {tab === 'Tables' && <TablesExplorer />}
 
@@ -509,6 +520,137 @@ function UserTable({ users, onRefresh }) {
         </form>
         </div>
       )}
+    </div>
+  );
+}
+
+function DepositTable() {
+  const [rows, setRows] = useState([]);
+  const [status, setStatus] = useState('pending');
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function load(nextStatus = status) {
+    setLoading(true);
+    setError('');
+    try {
+      const query = nextStatus ? `?status=${encodeURIComponent(nextStatus)}` : '';
+      const data = await api(`admin/deposits${query}`);
+      setRows(data.deposits || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load(status);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
+  async function decide(row, decision) {
+    let note = '';
+    if (decision === 'reject') {
+      note = window.prompt(`Reason for rejecting the ${row.asset} deposit of $${row.amount}?`, 'Transfer not found');
+      if (note === null) return;
+    }
+    setError('');
+    setNotice('');
+    setBusyId(row.id);
+    try {
+      const res = await api('admin/deposit/decide', {
+        method: 'POST',
+        body: { depositId: row.id, decision, note },
+      });
+      setNotice(
+        res.status === 'approved'
+          ? `Approved $${res.amount} for ${row.userName || row.userEmail} — new USD balance ${res.wallet?.balance ?? '—'}`
+          : `Rejected the ${row.asset} deposit of $${res.amount}`
+      );
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div>
+      <p className="muted">
+        Users send crypto to the fixed addresses below. Approving a request credits the amount to
+        the user&apos;s USD wallet.
+      </p>
+      <div className="filters">
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="pending">Pending</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+          <option value="">All</option>
+        </select>
+        <button onClick={() => load()}>Refresh</button>
+      </div>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+      {loading && <p className="muted">Loading…</p>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>User</th>
+              <th>Coin</th>
+              <th>Amount (USD)</th>
+              <th>Transaction hash</th>
+              <th>Address</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>{row.createdAt}</td>
+                <td>
+                  {row.userName || row.userEmail || row.userId}
+                  <div className="muted">{row.userEmail}</div>
+                </td>
+                <td>
+                  {row.asset} · {row.network}
+                </td>
+                <td>{Number(row.amount).toFixed(2)}</td>
+                <td className="mono">{row.txHash}</td>
+                <td className="mono">{row.address}</td>
+                <td>
+                  <span className={`badge ${row.status}`}>{row.status}</span>
+                </td>
+                <td className="actions">
+                  {row.status === 'pending' ? (
+                    <>
+                      <button disabled={busyId === row.id} onClick={() => decide(row, 'approve')}>
+                        {busyId === row.id ? 'Saving…' : 'Approve'}
+                      </button>
+                      <button
+                        className="danger"
+                        disabled={busyId === row.id}
+                        onClick={() => decide(row, 'reject')}
+                      >
+                        Reject
+                      </button>
+                    </>
+                  ) : (
+                    <span className="muted">{row.note || row.status}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

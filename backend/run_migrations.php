@@ -215,7 +215,7 @@ try {
             'trading_orders', 'positions', 'trades', 'trading_fees', 'statements',
             'hotel_bookings', 'esims', 'lounge_passes', 'insurance_policies',
             'travel_spend', 'rewards', 'cashback_transactions', 'reward_redemptions',
-            'support_chats', 'support_messages', 'app_config',
+            'support_chats', 'support_messages', 'app_config', 'crypto_deposits',
         ];
         $missingTables = array_values(array_diff($wantedTables, $existingTables));
 

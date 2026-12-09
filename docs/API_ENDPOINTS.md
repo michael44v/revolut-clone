@@ -147,3 +147,23 @@ After deploying the backend, the app's Cards, Home and Analytics tabs read live
 data. `GET /analytics/dashboard` now returns `computedFromLedger: true`; when an
 older server response lacks it, the client computes the same figures from the real
 transaction ledger instead of showing sample numbers.
+
+## Crypto deposits (fixed addresses, admin approval)
+
+Every user sends to the same addresses, stored in `app_config`
+(`CRYPTO_DEPOSIT_ADDRESS_BTC`, `_ETH`, `_USDT`) and seeded by
+`2026_12_26_crypto_deposits.sql`. A user submits the amount in USD and the
+transaction hash; nothing is credited until an admin approves.
+
+| Method | Route | Who | Body |
+| --- | --- | --- | --- |
+| GET | `/crypto/deposit/info` | user | – (addresses, networks, minimum) |
+| POST | `/crypto/deposit/submit` | user | `{ asset, amount, txHash }` |
+| GET | `/crypto/deposit/list` | user | – (own requests, newest first) |
+| GET | `/admin/deposits?status=pending` | admin | – |
+| POST | `/admin/deposit/decide` | admin | `{ depositId, decision: "approve"\|"reject", note? }` |
+
+Approval credits the user's USD wallet through `admin_adjust_wallet()`, so the
+credit has a normal transaction row, a ledger entry, a notification, and can be
+reversed like any other transaction. A transaction hash can be submitted only
+once; the smallest deposit is `$10.00`.
