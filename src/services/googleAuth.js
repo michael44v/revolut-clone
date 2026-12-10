@@ -18,7 +18,15 @@ import { apiRequest } from './api';
 
 const BUILD_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim();
 
-let cachedClientId = BUILD_CLIENT_ID || null;
+// The Web client ID is a public identifier (it appears in every web page that
+// uses Google sign-in), so it is safe to ship in the app as a fallback. A
+// build-baked value or the server value still wins over this fallback, so one
+// ID stays the single source through env/server config. The fallback only
+// guarantees the button never reports "not set up" because a fetch failed.
+const FALLBACK_CLIENT_ID =
+  '48258980980-ui9t5usuecrj1kd11loe39v7elcbqtmn.apps.googleusercontent.com';
+
+let cachedClientId = BUILD_CLIENT_ID || FALLBACK_CLIENT_ID || null;
 let clientIdPromise = null;
 
 export function googleWebClientId() {
@@ -35,7 +43,8 @@ export async function resolveGoogleClientId(force = false) {
       const id = String(res?.data?.webClientId || '').trim();
       if (id) cachedClientId = id;
     } catch (_e) {
-      // Keep the build value (possibly empty); callers report clearly.
+      // Keep the build or fallback value; callers report clearly only when
+      // every source is empty.
     }
     return cachedClientId || '';
   })();
