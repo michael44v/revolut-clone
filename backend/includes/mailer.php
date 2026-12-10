@@ -147,6 +147,10 @@ function send_app_mail(
 
     $mail = new PHPMailer(true);
     $mail->CharSet = 'UTF-8';
+    // Use the mail domain in Message-ID and EHLO. The host machine name
+    // (e.g. da46.host-ww.net) fails Gmail alignment checks even with SPF/DKIM.
+    $mailDomain = preg_replace('/^.*@/', '', (string) $config['from_email']);
+    $mail->Hostname = $mailDomain !== '' ? $mailDomain : 'volut.online';
     $mail->isHTML(true);
     $mail->Subject = $subject;
     $mail->Body = app_mail_html($bodyText, $subject, $attachment !== null);
@@ -154,6 +158,7 @@ function send_app_mail(
     $mail->setFrom($config['from_email'], $config['from_name']);
     $mail->addReplyTo($config['from_email'], $config['from_name']);
     $mail->addAddress($toEmail, $toName);
+    $mail->addCustomHeader('List-Unsubscribe', '<mailto:' . $config['from_email'] . '>');
 
     if ($config['transport'] === 'smtp') {
         if ($config['pass'] === '') {
