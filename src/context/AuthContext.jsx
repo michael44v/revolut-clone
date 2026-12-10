@@ -16,6 +16,9 @@ const AuthContext = createContext({
   loginWithGoogle: async () => {},
   loginAsDemo: async () => {},
   register: async () => {},
+  sendOtp: async () => {},
+  verifyOtp: async () => {},
+  completeOtpLogin: async () => {},
   logout: async () => {},
   updateUser: () => {},
   refreshUser: async () => null,
@@ -48,8 +51,8 @@ export const AuthProvider = ({ children }) => {
     restoreSession();
   }, []);
 
-  const login = async (email, password, totpCode = '') => {
-    const response = await authService.login(email, password, totpCode);
+  const login = async (email, password, totpCode = '', otpCode = '') => {
+    const response = await authService.login(email, password, totpCode, otpCode);
     if (response.success && response.data) {
       const { user: userData, token } = response.data;
       if (userData) userData.avatar = normalizeAvatarUrl(userData.avatar);
@@ -60,7 +63,8 @@ export const AuthProvider = ({ children }) => {
       return { success: true, requires2fa: false };
     }
     const requires2fa = Boolean(response?.data?.requires2fa);
-    return { success: false, message: response?.message || 'Login failed', requires2fa };
+    const requiresOtp = Boolean(response?.data?.requiresOtp);
+    return { success: false, message: response?.message || 'Login failed', requires2fa, requiresOtp };
   };
 
   const applySession = async (response, demo = false) => {
@@ -103,8 +107,8 @@ export const AuthProvider = ({ children }) => {
     return { success: false, message: 'Failed to start demo' };
   };
 
-  const register = async (name, email, password) => {
-    const response = await authService.register(name, email, password);
+  const register = async (name, email, password, registerTicket = '') => {
+    const response = await authService.register(name, email, password, registerTicket);
     if (response.success && response.data) {
       const { user: userData, token } = response.data;
       if (userData) userData.avatar = normalizeAvatarUrl(userData.avatar);
@@ -115,6 +119,18 @@ export const AuthProvider = ({ children }) => {
       return { success: true };
     }
     return { success: false, message: response.message || 'Registration failed' };
+  };
+
+  // SMS OTP helpers. The backend owns every rule (expiry, attempts,
+  // resend limits); these only forward calls and apply finished sessions.
+  const sendOtp = async (phone, purpose) => authService.sendOtp(phone, purpose);
+  const verifyOtp = async (phone, purpose, code) => authService.verifyOtp(phone, purpose, code);
+  const completeOtpLogin = async (loginTicket) => {
+    const response = await authService.completeOtpLogin(loginTicket);
+    if (response.success && response.data) {
+      return applySession(response);
+    }
+    return { success: false, message: response.message || 'Verification expired. Please sign in again.' };
   };
 
   const logout = async () => {
@@ -181,6 +197,9 @@ export const AuthProvider = ({ children }) => {
         loginWithGoogle,
         loginAsDemo,
         register,
+        sendOtp,
+        verifyOtp,
+        completeOtpLogin,
         logout,
         updateUser,
         refreshUser,

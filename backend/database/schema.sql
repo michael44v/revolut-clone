@@ -40,6 +40,7 @@ CREATE TABLE `users` (
   `suspended_reason` VARCHAR(255) DEFAULT NULL,
   `suspended_at` DATETIME DEFAULT NULL,
   `last_auth_at` DATETIME NULL,
+  `phone_verified_at` DATETIME NULL,
   `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX `idx_users_email` (`email`),
@@ -214,7 +215,39 @@ CREATE TABLE `user_settings` (
   FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 11. Crypto holdings (asset quantities in 1e-8 units)
+-- 11. SMS OTP challenges (codes stored only as HMAC hashes, never plaintext)
+CREATE TABLE `sms_otp_challenges` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `phone` VARCHAR(32) NOT NULL,
+  `purpose` ENUM('register', 'login') NOT NULL,
+  `code_hash` VARCHAR(64) NOT NULL,
+  `status` ENUM('pending', 'verified', 'expired', 'locked', 'superseded', 'failed', 'used') NOT NULL DEFAULT 'pending',
+  `attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `ip_address` VARCHAR(45) DEFAULT NULL,
+  `expires_at` DATETIME NOT NULL,
+  `verified_at` DATETIME DEFAULT NULL,
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_otp_phone_purpose` (`phone`, `purpose`),
+  INDEX `idx_otp_phone_created` (`phone`, `created_at`),
+  INDEX `idx_otp_ip_created` (`ip_address`, `created_at`),
+  INDEX `idx_otp_status_expires` (`status`, `expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. One-time OTP tickets (hashed; carry a verified challenge across requests)
+CREATE TABLE `sms_otp_tickets` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `token_hash` VARCHAR(64) NOT NULL UNIQUE,
+  `challenge_id` INT UNSIGNED NOT NULL,
+  `purpose` ENUM('register', 'login') NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
+  `expires_at` DATETIME NOT NULL,
+  `used_at` DATETIME DEFAULT NULL,
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_otp_ticket_challenge` (`challenge_id`),
+  FOREIGN KEY (`challenge_id`) REFERENCES `sms_otp_challenges` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Crypto holdings (asset quantities in 1e-8 units)
 CREATE TABLE `crypto_holdings` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `user_id` INT UNSIGNED NOT NULL,

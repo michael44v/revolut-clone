@@ -29,6 +29,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
+import OtpVerifyStep from '../../components/OtpVerifyStep';
 import { resolveGoogleClientId } from '../../services/googleAuth';
 import TermsCheckbox from '../../components/TermsCheckbox';
 import { COUNTRIES, DEFAULT_COUNTRY } from '../../utils/countries';
@@ -36,12 +37,13 @@ import { COUNTRIES, DEFAULT_COUNTRY } from '../../utils/countries';
 export default function RegisterScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { register, loginWithGoogle } = useAuth();
+  const { register, loginWithGoogle, sendOtp, verifyOtp } = useAuth();
 
   // 'phone' | 'email'
   const [mode, setMode] = useState('phone');
-  // phone mode only: 'identifier' (phone field) -> 'details'
+  // phone mode only: 'identifier' (phone field) -> 'details' -> 'otp'
   const [step, setStep] = useState('identifier');
+  const [registerTicket, setRegisterTicket] = useState('');
 
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -67,15 +69,18 @@ export default function RegisterScreen() {
   const identifier = mode === 'phone' ? fullPhone : email.trim();
 
   const showDetails = mode === 'email' || step === 'details';
+  const showOtpStep = step === 'otp';
   const primaryDisabled = mode === 'phone' && step === 'identifier' && !phoneValid;
   const fieldBg = colors.cardSecondary || colors.card;
 
   const subtitle =
     mode === 'email'
       ? 'Enter your details to open your account'
-      : step === 'details'
-        ? 'Tell us a bit about you to finish up'
-        : 'Enter your phone number to get started';
+      : step === 'otp'
+        ? 'Confirm your phone number to finish'
+        : step === 'details'
+          ? 'Tell us a bit about you to finish up'
+          : 'Enter your phone number to get started';
 
   const countryList = useMemo(() => {
     const q = countrySearch.trim().toLowerCase();
@@ -86,11 +91,17 @@ export default function RegisterScreen() {
   const switchMode = (next) => {
     setMode(next);
     setStep('identifier');
+    setRegisterTicket('');
     setError('');
     setTermsError(false);
   };
 
   const handleBack = () => {
+    if (mode === 'phone' && step === 'otp') {
+      setStep('details');
+      setError('');
+      return;
+    }
     if (mode === 'phone' && step === 'details') {
       setStep('identifier');
       setError('');
@@ -130,9 +141,24 @@ export default function RegisterScreen() {
     setError('');
     setLoading(true);
     try {
+      // Phone mode with the gateway on: first send the SMS code, then show
+      // the code step. The account is created only after verification.
+      // If the backend answers without requiresOtp (email mode, or gateway
+      // off), fall through to the normal register call below.
+      if (mode === 'phone') {
+        const sent = await sendOtp(fullPhone, 'register');
+        if (sent.success) {
+          setStep('otp');
+          setError('');
+          return;
+        }
+        // Gateway unreachable / not configured: try password-only register.
+        // The backend still refuses it while SMS_OTP_REQUIRED=1, and its
+        // message explains the SMS step is required.
+      }
       // identifier is either the email or the full international phone number;
       // authService decides which field to send.
-      const res = await register(name.trim(), identifier, password);
+      const res = await register(name.trim(), identifier, password, registerTicket);
       if (res.success) {
         router.replace('/(tabs)');
       } else {
@@ -167,6 +193,35 @@ export default function RegisterScreen() {
       setGoogleLoading(false);
     }
   };
+
+  const handleVerifyRegisterOtp = async (code) => {
+    const res = await verifyOtp(fullPhone, 'register', code);
+    if (!res?.success) {
+      return { success: false, message: res?.message || 'That code is not correct.' };
+    }
+    const ticket = res.data?.registerTicket;
+    if (!ticket) {
+      return { success: false, message: 'Verification expired. Please request a new code.' };
+    }
+    setRegisterTicket(ticket);
+    setLoading(true);
+    try {
+      const created = await register(name.trim(), identifier, password, ticket);
+      if (created.success) {
+        router.replace('/(tabs)');
+        return { success: true };
+      }
+      setError(created.message || 'Unable to create your account. Please try again.');
+      return { success: false, message: created.message };
+    } catch (_e) {
+      setError('Unable to create your account. Please check your connection and try again.');
+      return { success: false, message: 'Unable to create your account. Please check your connection and try again.' };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendRegisterOtp = async () => sendOtp(fullPhone, 'register');
 
   const pillBtn = (children, onPress) => (
     <TouchableOpacity
@@ -312,7 +367,21 @@ export default function RegisterScreen() {
               </>
             ) : null}
 
-            {/* Primary action */}
+            {/* SMS OTP step: shown after details when the gateway is on.
+                The account is created only after this code verifies. */}
+            {showOtpStep ? (
+              <OtpVerifyStep
+                colors={colors}
+                fieldBg={fieldBg}
+                phoneLabel={fullPhone}
+                onVerify={handleVerifyRegisterOtp}
+                onResend={handleResendRegisterOtp}
+                onCodeChange={() => setError('')}
+              />
+            ) : null}
+
+            {/* Primary action (hidden on the OTP step; OtpVerifyStep has its own button) */}
+            {showOtpStep ? null : (
             <TouchableOpacity
               style={[
                 styles.primaryBtn,
@@ -338,6 +407,7 @@ export default function RegisterScreen() {
                 </Text>
               )}
             </TouchableOpacity>
+            )}
 
             {/* Alternatives (hidden on the details step of phone mode) */}
             {mode === 'email' || step === 'identifier' ? (

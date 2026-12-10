@@ -18,12 +18,13 @@ export function normalizeAvatarUrl(url) {
  * Communicates strictly with PHP backend endpoints:
  * POST /api/v1/auth/login
  * POST /api/v1/auth/register
+ * POST /api/v1/auth/otp/send | /auth/otp/verify | /auth/otp/login-complete
  * POST /api/v1/auth/logout
  * GET  /api/v1/auth/me
  */
 
 export const authService = {
-  async login(identifier, password, totpCode = '') {
+  async login(identifier, password, totpCode = '', otpCode = '') {
     // The sign-in field takes an email or a phone number; the backend decides
     // from the identifier itself.
     const trimmed = String(identifier || '').trim();
@@ -31,6 +32,7 @@ export const authService = {
     if (trimmed.includes('@')) body.email = trimmed;
     else body.phone = trimmed;
     if (totpCode) body.totpCode = totpCode;
+    if (otpCode) body.otpCode = otpCode;
     const res = await apiRequest('/auth/login', {
       method: 'POST',
       body,
@@ -91,12 +93,15 @@ export const authService = {
     };
   },
 
-  async register(name, identifier, password) {
+  async register(name, identifier, password, registerTicket = '') {
     // Sign-up accepts an email or a phone number, the same way sign-in does.
     const trimmed = String(identifier || '').trim();
     const body = { name, password };
     if (trimmed.includes('@')) body.email = trimmed;
     else body.phone = trimmed;
+    // Phone sign-ups finish only with the one-time ticket issued after a
+    // verified SMS code. Email sign-ups never send one.
+    if (registerTicket) body.registerTicket = registerTicket;
 
     const res = await apiRequest('/auth/register', {
       method: 'POST',
@@ -113,6 +118,45 @@ export const authService = {
       message: res?.message || 'Failed to register account',
       data: null,
     };
+  },
+
+  /** SMS OTP: request a 6-digit code by SMS. Success means the Android
+   * gateway confirmed the message was handed to the SIM. */
+  async sendOtp(phone, purpose) {
+    const res = await apiRequest('/auth/otp/send', {
+      method: 'POST',
+      body: { phone, purpose },
+    });
+    return {
+      success: Boolean(res?.success && res?.data?.sent),
+      message: res?.message || 'Could not send the SMS code.',
+      data: res?.data || null,
+    };
+  },
+
+  /** SMS OTP: verify a code. For login this returns a loginTicket; the
+   * session is issued only by completeOtpLogin. For register it returns
+   * a registerTicket for authService.register. */
+  async verifyOtp(phone, purpose, code) {
+    const res = await apiRequest('/auth/otp/verify', {
+      method: 'POST',
+      body: { phone, purpose, code },
+    });
+    if (res?.success && res?.data) return res;
+    return { success: false, message: res?.message || 'Invalid code.', data: null };
+  },
+
+  /** SMS OTP login finish: exchange the loginTicket for a session. */
+  async completeOtpLogin(loginTicket) {
+    const res = await apiRequest('/auth/otp/login-complete', {
+      method: 'POST',
+      body: { loginTicket },
+    });
+    if (res && res.success && res.data) {
+      await financialStore.init(res.data.user.id);
+      return res;
+    }
+    return { success: false, message: res?.message || 'Verification expired. Please sign in again.', data: null };
   },
 
   /**

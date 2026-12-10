@@ -12,6 +12,7 @@ require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/validation.php';
 require_once __DIR__ . '/../../../includes/security.php';
 require_once __DIR__ . '/../../../includes/auth.php';
+require_once __DIR__ . '/../../../includes/sms_otp.php';
 
 enforce_rate_limit('login', 15, 60);
 
@@ -67,6 +68,31 @@ if (!$isValidPassword) {
 // Suspended accounts cannot start a new session.
 if (user_is_suspended($conn, (int) $user['id'])) {
     json_error('Your account has been suspended. Please contact support.', 403);
+}
+
+// SMS OTP login: when the gateway is configured, an account that has a
+// phone number must prove it by SMS after the password check, before any
+// session is issued. The client then calls /auth/otp/send +
+// /auth/otp/verify and finishes in /auth/otp/login-complete.
+// Accounts without a phone number are unaffected.
+if (sms_otp_required() && !empty($user['phone'])) {
+    $otpCode = trim((string) ($input['otpCode'] ?? ''));
+    if ($otpCode === '') {
+        json_error('Verification code required', 401, [
+            'requiresOtp' => true,
+            'phone' => $user['phone'],
+            'expiresInSeconds' => SMS_OTP_TTL_SECONDS,
+        ]);
+    }
+    // Also accept the code inline: identity was already proven by the
+    // password on this same request, so verifying here is safe. The
+    // separate /auth/otp/* flow remains available for a dedicated
+    // OTP screen after the password step.
+    $otpPhone = normalize_phone_number((string) $user['phone']);
+    $otpResult = sms_otp_verify_code($conn, $otpPhone, SMS_OTP_PURPOSE_LOGIN, $otpCode);
+    if (!$otpResult['ok']) {
+        json_error($otpResult['error'], 401, ['requiresOtp' => true]);
+    }
 }
 
 // Optional 2FA (Google Authenticator): enforced when enabled.

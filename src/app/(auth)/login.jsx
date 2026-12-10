@@ -28,6 +28,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
+import OtpVerifyStep from '../../components/OtpVerifyStep';
 import { resolveGoogleClientId } from '../../services/googleAuth';
 import { biometricsService } from '../../utils/biometrics';
 import * as SecureStore from 'expo-secure-store';
@@ -293,12 +294,13 @@ const DEFAULT_COUNTRY = COUNTRIES.find((c) => c.code === 'US');
 export default function LoginScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle, sendOtp, verifyOtp, completeOtpLogin } = useAuth();
 
   // 'phone' | 'email'
   const [mode, setMode] = useState('phone');
-  // phone mode only: 'identifier' (phone field) -> 'password'
+  // phone mode only: 'identifier' (phone field) -> 'password' -> 'otp'
   const [step, setStep] = useState('identifier');
+  const [otpPhone, setOtpPhone] = useState('');
 
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -343,10 +345,16 @@ export default function LoginScreen() {
     setPassword('');
     setTotpCode('');
     setRequires2fa(false);
+    setOtpPhone('');
     setError('');
   };
 
   const handleBack = () => {
+    if (mode === 'phone' && step === 'otp') {
+      setStep('password');
+      setError('');
+      return;
+    }
     if (mode === 'phone' && step === 'password') {
       setStep('identifier');
       setPassword('');
@@ -385,6 +393,12 @@ export default function LoginScreen() {
       setLoading(false);
       if (res.success) {
         router.replace('/(tabs)');
+      } else if (res.requiresOtp) {
+        if (savedId.startsWith('+')) setMode('phone');
+        else setMode('email');
+        setStep('otp');
+        setOtpPhone(savedId);
+        setError('');
       } else if (res.requires2fa) {
         if (savedId.startsWith('+')) setMode('phone');
         else setMode('email');
@@ -426,6 +440,18 @@ export default function LoginScreen() {
           setHasBiometricCreds(true);
         }
         router.replace('/(tabs)');
+      } else if (res.requiresOtp) {
+        // Password accepted. Send the SMS code now and show the code step.
+        // If the send fails, stay on the password step and show the reason.
+        const targetPhone = identifier;
+        setOtpPhone(targetPhone);
+        const sent = await sendOtp(targetPhone, 'login');
+        if (sent.success) {
+          setStep('otp');
+          setError('');
+        } else {
+          setError(sent.message || 'Could not send the SMS code. Please try again.');
+        }
       } else if (res.requires2fa) {
         setRequires2fa(true);
         setError(res.message || 'Enter your 2FA code to continue');
@@ -463,13 +489,42 @@ export default function LoginScreen() {
   };
 
   const showPasswordFields = mode === 'email' || step === 'password';
+  const showOtpStep = step === 'otp';
+
+  const handleVerifyLoginOtp = async (code) => {
+    const res = await verifyOtp(otpPhone || identifier, 'login', code);
+    if (!res?.success) {
+      return { success: false, message: res?.message || 'That code is not correct.' };
+    }
+    const ticket = res.data?.loginTicket;
+    if (!ticket) {
+      return { success: false, message: 'Verification expired. Please sign in again.' };
+    }
+    const done = await completeOtpLogin(ticket);
+    if (done?.success) {
+      if (biometricAvailable) {
+        SecureStore.setItemAsync(
+          'biometric_creds',
+          JSON.stringify({ email: identifier, password })
+        ).catch(() => {});
+        setHasBiometricCreds(true);
+      }
+      router.replace('/(tabs)');
+      return { success: true };
+    }
+    return { success: false, message: done?.message || 'Verification expired. Please sign in again.' };
+  };
+
+  const handleResendLoginOtp = async () => sendOtp(otpPhone || identifier, 'login');
   const title = 'Welcome back';
   const subtitle =
     mode === 'email'
       ? 'Enter the email address associated with your account'
-      : step === 'password'
-        ? 'Enter your password to continue'
-        : 'Enter the phone number associated with your account';
+      : step === 'otp'
+        ? 'Confirm it is you with the SMS code'
+        : step === 'password'
+          ? 'Enter your password to continue'
+          : 'Enter the phone number associated with your account';
 
   const fieldBg = colors.cardSecondary || colors.card;
   const primaryDisabled = mode === 'phone' && step === 'identifier' && !phoneValid;
@@ -596,6 +651,19 @@ export default function LoginScreen() {
               </View>
             ) : null}
 
+            {/* SMS OTP step: shown after the password step when the account
+                has a phone number and the gateway is configured. */}
+            {showOtpStep ? (
+              <OtpVerifyStep
+                colors={colors}
+                fieldBg={fieldBg}
+                phoneLabel={otpPhone || fullPhone}
+                onVerify={handleVerifyLoginOtp}
+                onResend={handleResendLoginOtp}
+                onCodeChange={() => setError('')}
+              />
+            ) : null}
+
             {showPasswordFields && requires2fa ? (
               <View style={[styles.fieldWrap, { backgroundColor: fieldBg }]}>
                 <Lock size={18} color={colors.textSecondary} style={styles.fieldIcon} />
@@ -619,7 +687,8 @@ export default function LoginScreen() {
               </TouchableOpacity>
             ) : null}
 
-            {/* Primary action */}
+            {/* Primary action (hidden on the OTP step; OtpVerifyStep has its own button) */}
+            {showOtpStep ? null : (
             <TouchableOpacity
               style={[
                 styles.primaryBtn,
@@ -645,6 +714,7 @@ export default function LoginScreen() {
                 </Text>
               )}
             </TouchableOpacity>
+            )}
 
             {/* Alternatives (hidden on the password step) */}
             {mode === 'email' || step === 'identifier' ? (
