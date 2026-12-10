@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 /** Official four-colour Google "G" mark. */
@@ -26,18 +26,23 @@ export function GoogleMark({ size = 20 }) {
   );
 }
 
-export default function GoogleSignInButton({ onPress, label, disabled, style, textColor = '#111318' }) {
+export default function GoogleSignInButton({ onPress, label, disabled, loading, style, textColor = '#111318' }) {
+  const isDisabled = Boolean(disabled || loading);
   return (
     <TouchableOpacity
-      style={[styles.button, { backgroundColor: '#FFFFFF' }, style]}
+      style={[styles.button, { backgroundColor: '#FFFFFF' }, style, isDisabled && styles.disabled]}
       onPress={onPress}
-      disabled={disabled}
+      disabled={isDisabled}
       activeOpacity={0.85}
       accessibilityRole="button"
       accessibilityLabel={label || 'Continue with Google'}
     >
       <View style={styles.inner}>
-        <GoogleMark size={20} />
+        {loading ? (
+          <ActivityIndicator size="small" color={textColor} />
+        ) : (
+          <GoogleMark size={20} />
+        )}
         <Text style={[styles.text, { color: textColor }]}>{label || 'Continue with Google'}</Text>
       </View>
     </TouchableOpacity>
@@ -54,4 +59,5 @@ const styles = StyleSheet.create({
   },
   inner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   text: { fontSize: 15, fontWeight: '600' },
+  disabled: { opacity: 0.6 },
 });

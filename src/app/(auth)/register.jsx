@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -29,6 +29,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
+import { resolveGoogleClientId } from '../../services/googleAuth';
 import TermsCheckbox from '../../components/TermsCheckbox';
 import { COUNTRIES, DEFAULT_COUNTRY } from '../../utils/countries';
 
@@ -52,6 +53,11 @@ export default function RegisterScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  // Resolve the Google client ID up front so the button reacts instantly on tap.
+  useEffect(() => {
+    resolveGoogleClientId().catch(() => {});
+  }, []);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
 
@@ -366,7 +372,8 @@ export default function RegisterScreen() {
                 <GoogleSignInButton
                   label="Sign up with Google"
                   onPress={handleGoogle}
-                  disabled={loading || googleLoading}
+                  disabled={loading}
+                  loading={googleLoading}
                 />
               </>
             ) : null}

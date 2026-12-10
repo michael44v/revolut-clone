@@ -28,6 +28,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
+import { resolveGoogleClientId } from '../../services/googleAuth';
 import { biometricsService } from '../../utils/biometrics';
 import * as SecureStore from 'expo-secure-store';
 
@@ -311,6 +312,11 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
 
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  // Resolve the Google client ID up front so the button reacts instantly on tap.
+  useEffect(() => {
+    resolveGoogleClientId().catch(() => {});
+  }, []);
 
   const [biometricType, setBiometricType] = useState('Biometrics');
   const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -670,7 +676,11 @@ export default function LoginScreen() {
                     )}
 
                 {/* Official Google button — starts the OAuth flow on the backend. */}
-                <GoogleSignInButton onPress={handleGoogle} disabled={loading || googleLoading} />
+                <GoogleSignInButton
+                  onPress={handleGoogle}
+                  disabled={loading}
+                  loading={googleLoading}
+                />
 
                 {biometricAvailable && hasBiometricCreds
                   ? pillBtn(
