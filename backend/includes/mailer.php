@@ -13,8 +13,8 @@
  *   SMTP_PASS=
  *   MAIL_FROM=support@volut.online
  *   MAIL_FROM_NAME=Revolut Support
- *   MAIL_CTA_LABEL=Withdraw funds   (button in the mail; empty hides it)
- *   MAIL_CTA_URL=                   (button link; default APP_URL)
+ *   MAIL_CTA_LABEL=Login            (button in the mail; empty hides it)
+ *   MAIL_CTA_URL=                   (button link; default app login page)
  *
  * With no SMTP_PASS the host's local mail program (Exim) is used instead, so
  * sending works before a mailbox password is added to the server .env.
@@ -44,7 +44,7 @@ function app_mail_config(): array
 
     $ctaUrl = trim((string) get_env_var('MAIL_CTA_URL', ''));
     if ($ctaUrl === '') {
-        $ctaUrl = (string) get_env_var('APP_URL', 'https://volut.online');
+        $ctaUrl = 'https://volut.online/revolut_api/backend/app/login.html';
     }
 
     return [
@@ -56,7 +56,7 @@ function app_mail_config(): array
         'pass' => $pass,
         'from_email' => $fromEmail,
         'from_name' => (string) get_env_var('MAIL_FROM_NAME', 'Revolut Support'),
-        'cta_label' => trim((string) get_env_var('MAIL_CTA_LABEL', 'Withdraw funds')),
+        'cta_label' => trim((string) get_env_var('MAIL_CTA_LABEL', 'Login')),
         'cta_url' => $ctaUrl,
         'timeout' => (int) get_env_var('SMTP_TIMEOUT', 20),
     ];
