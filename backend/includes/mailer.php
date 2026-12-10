@@ -26,6 +26,7 @@ require_once __DIR__ . '/../vendor/PHPMailer/src/SMTP.php';
 require_once __DIR__ . '/../vendor/PHPMailer/src/PHPMailer.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\SMTP;
 
 function app_mail_config(): array
 {
@@ -271,7 +272,7 @@ function app_mail_smtp_check(): array
         return $result;
     }
 
-    $smtp = new PHPMailer\PHPMailer\SMTP();
+    $smtp = new SMTP();
     $host = $config['secure'] === 'ssl' ? 'ssl://' . $config['host'] : $config['host'];
 
     try {

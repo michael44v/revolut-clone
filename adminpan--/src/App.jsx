@@ -83,16 +83,24 @@ function Skeleton({ width = '100%', height = 16, style }) {
 
 function readableValue(col, val) {
   const c = String(col || '').toLowerCase();
-  if (val === null || val === undefined) return '—';
-  if (c.includes('is_admin')) return val == 1 || val === true ? 'Admin' : 'User';
+  if (val === null || val === undefined || val === '') return '—';
+  if (c.includes('is_admin') || c === 'admin' || c.includes('role')) {
+    if (val === 0 || val === 1 || val === '0' || val === '1' || typeof val === 'boolean') {
+      return val == 1 || val === true ? 'Admin' : 'User';
+    }
+    return String(val);
+  }
   if (c.includes('is_demo')) return val == 1 || val === true ? 'Demo' : 'Real';
+  if (c.includes('suspended')) return val == 1 || val === true ? 'Suspended' : 'Active';
+  if (c.includes('verified') || c.includes('kyc_status')) {
+    if (val === 0 || val === 1 || val === '0' || val === '1') return val == 1 ? 'Verified' : 'Unverified';
+  }
   if (c === 'status' && (val === 0 || val === 1 || val === '0' || val === '1')) {
     return val == 1 ? 'Active' : 'Inactive';
   }
   if (typeof val === 'boolean') return val ? 'Yes' : 'No';
   if (val === 0 || val === 1 || val === '0' || val === '1') {
-    // Only convert for flag-like columns
-    if (c.startsWith('is_') || c.endsWith('_flag') || c.includes('active') || c.includes('enabled')) {
+    if (c.startsWith('is_') || c.endsWith('_flag') || c.includes('active') || c.includes('enabled') || c.includes('admin')) {
       return val == 1 ? 'Yes' : 'No';
     }
   }
@@ -324,11 +332,11 @@ export default function App() {
               <StatCard label="Pending deposits" value={deposits.length} icon={<Bitcoin size={24} />} />
             </div>
             <h3>Recent transactions</h3>
-            <TransactionTable rows={transactions.slice(0, 8)} onReverse={loadTransactions} />
+            <TransactionTable rows={transactions.slice(0, 8)} onReverse={loadTransactions} loading={loading} />
           </div>
         )}
 
-        {tab === 'Users' && <UserTable users={users} onRefresh={loadUsers} onDelete={deleteUser} />}
+        {tab === 'Users' && <UserTable users={users} onRefresh={loadUsers} onDelete={deleteUser} loading={loading} />}
 
         {tab === 'Crypto Deposits' && <DepositTable />}
 
@@ -339,12 +347,12 @@ export default function App() {
         {tab === 'KYC Review' && (
           <div className="fade-in">
             <p className="muted">Review submitted ID documents and approve or reject KYC.</p>
-            <KycTable users={users} onDecide={decideKyc} />
+            <KycTable users={users} onDecide={decideKyc} loading={loading} />
           </div>
         )}
 
         {tab === 'Transactions' && (
-          <TransactionTable rows={transactions} onReverse={loadTransactions} editable />
+          <TransactionTable rows={transactions} onReverse={loadTransactions} editable loading={loading} />
         )}
 
         {tab === 'Mailer' && <Mailer users={users} />}
@@ -367,7 +375,7 @@ export default function App() {
               </select>
               <button onClick={loadLogs}>Filter</button>
             </div>
-            <LogTable rows={logs} />
+            <LogTable rows={logs} loading={loading} />
           </div>
         )}
       </main>
@@ -500,7 +508,7 @@ function Mailer({ users }) {
   );
 }
 
-function UserTable({ users, onRefresh, onDelete }) {
+function UserTable({ users, onRefresh, onDelete, loading }) {
   const [fundsUser, setFundsUser] = useState(null);
   const [editUser, setEditUser] = useState(null);
   const [form, setForm] = useState({});
@@ -625,7 +633,17 @@ function UserTable({ users, onRefresh, onDelete }) {
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
+            {loading && Array.from({ length: 5 }).map((_, i) => (
+              <tr key={`sk-${i}`}>
+                {Array.from({ length: 10 }).map((__, j) => (
+                  <td key={j}><Skeleton height={14} width="80%" /></td>
+                ))}
+              </tr>
+            ))}
+            {!loading && users.length === 0 && (
+              <tr><td colSpan={10} className="muted" style={{ textAlign: 'center', padding: 24 }}>No users found.</td></tr>
+            )}
+            {!loading && users.map((u) => (
               <tr key={u.id}>
                 <td>{u.name}</td>
                 <td>{u.email}</td>
@@ -897,7 +915,7 @@ function DepositTable() {
   );
 }
 
-function KycTable({ users, onDecide }) {
+function KycTable({ users, onDecide, loading }) {
   const [tiers, setTiers] = useState({});
   return (
     <div className="table-wrap">
@@ -913,7 +931,17 @@ function KycTable({ users, onDecide }) {
           </tr>
         </thead>
         <tbody>
-          {users.map((u) => (
+          {loading && Array.from({ length: 5 }).map((_, i) => (
+            <tr key={`sk-${i}`}>
+              {Array.from({ length: 6 }).map((__, j) => (
+                <td key={j}><Skeleton height={14} width="70%" /></td>
+              ))}
+            </tr>
+          ))}
+          {!loading && users.length === 0 && (
+            <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 24 }}>No KYC submissions.</td></tr>
+          )}
+          {!loading && users.map((u) => (
             <tr key={u.id}>
               <td>{u.name}</td>
               <td>{u.email}</td>
@@ -973,7 +1001,7 @@ function KycTable({ users, onDecide }) {
   );
 }
 
-function TransactionTable({ rows, onReverse, editable }) {
+function TransactionTable({ rows, onReverse, editable, loading }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState(null);
@@ -1070,7 +1098,17 @@ function TransactionTable({ rows, onReverse, editable }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((t) => (
+            {loading && Array.from({ length: 6 }).map((_, i) => (
+              <tr key={`sk-${i}`}>
+                {Array.from({ length: 9 }).map((__, j) => (
+                  <td key={j}><Skeleton height={14} width="70%" /></td>
+                ))}
+              </tr>
+            ))}
+            {!loading && rows.length === 0 && (
+              <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 24 }}>No transactions found.</td></tr>
+            )}
+            {!loading && rows.map((t) => (
               <tr key={t.id || t.transaction_uid}>
                 <td>{t.created_at}</td>
                 <td>{t.user_name || t.user_email || t.user_id}</td>
@@ -1140,7 +1178,7 @@ function TransactionTable({ rows, onReverse, editable }) {
   );
 }
 
-function LogTable({ rows }) {
+function LogTable({ rows, loading }) {
   return (
     <div className="table-wrap">
       <table>
@@ -1155,7 +1193,17 @@ function LogTable({ rows }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((e, i) => (
+          {loading && Array.from({ length: 6 }).map((_, i) => (
+            <tr key={`sk-${i}`}>
+              {Array.from({ length: 6 }).map((__, j) => (
+                <td key={j}><Skeleton height={14} width="70%" /></td>
+              ))}
+            </tr>
+          ))}
+          {!loading && rows.length === 0 && (
+            <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 24 }}>No log entries.</td></tr>
+          )}
+          {!loading && rows.map((e, i) => (
             <tr key={i}>
               <td>{e.time}</td>
               <td>{e.method}</td>
