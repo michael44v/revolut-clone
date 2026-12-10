@@ -149,7 +149,13 @@ export async function signInWithGoogle() {
   let googleSignin;
   try {
     googleSignin = await loadGoogleSignin();
-  } catch (_e) {
+  } catch (e) {
+    if (e?.message === 'NATIVE_MODULE_MISSING') {
+      return {
+        success: false,
+        message: 'Google sign-in needs a development build. Run "eas build --profile development --platform android" and install the resulting APK.',
+      };
+    }
     return { success: false, message: 'Google sign-in is unavailable in this build.' };
   }
 
