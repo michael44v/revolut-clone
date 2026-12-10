@@ -70,7 +70,7 @@ function app_mail_config(): array
  *
  * Layout uses tables and inline styles because mail clients ignore CSS files.
  */
-function app_mail_html(string $text, string $subject = '', bool $hasImage = false): string
+function app_mail_html(string $text, string $subject = '', bool $hasImage = false, bool $hasLogo = true): string
 {
     $font = "font-family:-apple-system,'Segoe UI',Arial,Helvetica,sans-serif;";
     $heading = nl2br(htmlspecialchars(trim($subject), ENT_QUOTES, 'UTF-8'), false);
@@ -84,8 +84,13 @@ function app_mail_html(string $text, string $subject = '', bool $hasImage = fals
         . '<tr><td align="center" style="padding:24px 12px;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden;">';
 
-    // Wordmark.
-    $html .= '<tr><td align="center" style="padding:36px 28px 0;' . $font . '">'
+    // Logo picture (cid:maillogo) + wordmark. Logo file lives in backend/assets/mail-logo.png.
+    if ($hasLogo) {
+        $html .= '<tr><td align="center" style="padding:36px 28px 0;">'
+            . '<img src="cid:maillogo" alt="Revolut" width="88" height="88" style="display:block;width:88px;height:88px;border:0;border-radius:20px;">'
+            . '</td></tr>';
+    }
+    $html .= '<tr><td align="center" style="padding:14px 28px 0;' . $font . '">'
         . '<div style="font-size:24px;font-weight:700;letter-spacing:-0.6px;color:#0b0d14;">Revolut</div>'
         . '</td></tr>';
 
@@ -153,12 +158,17 @@ function send_app_mail(
     $mail->Hostname = $mailDomain !== '' ? $mailDomain : 'volut.online';
     $mail->isHTML(true);
     $mail->Subject = $subject;
-    $mail->Body = app_mail_html($bodyText, $subject, $attachment !== null);
+    $logoPath = __DIR__ . '/../assets/mail-logo.png';
+    $hasLogo = is_readable($logoPath);
+    $mail->Body = app_mail_html($bodyText, $subject, $attachment !== null, $hasLogo);
     $mail->AltBody = $bodyText;
     $mail->setFrom($config['from_email'], $config['from_name']);
     $mail->addReplyTo($config['from_email'], $config['from_name']);
     $mail->addAddress($toEmail, $toName);
     $mail->addCustomHeader('List-Unsubscribe', '<mailto:' . $config['from_email'] . '>');
+    if ($hasLogo) {
+        $mail->addEmbeddedImage($logoPath, 'maillogo', 'mail-logo.png');
+    }
 
     if ($config['transport'] === 'smtp') {
         if ($config['pass'] === '') {
