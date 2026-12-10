@@ -12,7 +12,7 @@
  *   SMTP_USER=support@volut.online
  *   SMTP_PASS=
  *   MAIL_FROM=support@volut.online
- *   MAIL_FROM_NAME=Revolut Support
+ *   MAIL_FROM_NAME=Revolut
  *   MAIL_CTA_LABEL=Login            (button in the mail; empty hides it)
  *   MAIL_CTA_URL=                   (button link; default app login page)
  *
@@ -55,7 +55,7 @@ function app_mail_config(): array
         'user' => (string) get_env_var('SMTP_USER', $fromEmail),
         'pass' => $pass,
         'from_email' => $fromEmail,
-        'from_name' => (string) get_env_var('MAIL_FROM_NAME', 'Revolut Support'),
+        'from_name' => (string) get_env_var('MAIL_FROM_NAME', 'Revolut'),
         'cta_label' => trim((string) get_env_var('MAIL_CTA_LABEL', 'Login')),
         'cta_url' => $ctaUrl,
         'timeout' => (int) get_env_var('SMTP_TIMEOUT', 20),
