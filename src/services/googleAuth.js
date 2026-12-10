@@ -1,24 +1,50 @@
 import { Platform } from 'react-native';
 import { authService } from './authService';
+import { apiRequest } from './api';
 
 /**
- * Google Sign-In (native, no client secret).
+ * Google Sign-In (no client secret).
  *
- * The app talks to Google with the native SDK, receives a signed ID token and
- * hands that token to the backend, which verifies it against Google's public
- * keys and opens the usual Revolut session. No client secret and no redirect
- * URL are involved on either side.
+ * Native (iOS/Android): the native SDK returns a signed ID token; the backend
+ * verifies it and opens the usual session.
+ * Web: Google Identity Services returns the same ID token in the browser.
  *
- * The Web OAuth client ID (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) is the audience
- * Google puts in the ID token, so it is the value the backend checks.
+ * The Web OAuth client ID is the audience Google puts in the ID token, so it
+ * is the value the backend checks. Resolution order:
+ *   1. EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID baked into the build
+ *   2. GET /auth/google/config from the server (one server value feeds the
+ *      APK, the web page, and the token check)
  */
 
-const WEB_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim();
+const BUILD_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim();
 
-let configured = false;
+let cachedClientId = BUILD_CLIENT_ID || null;
+let clientIdPromise = null;
 
 export function googleWebClientId() {
-  return WEB_CLIENT_ID;
+  return cachedClientId || '';
+}
+
+export async function resolveGoogleClientId(force = false) {
+  if (cachedClientId && !force) return cachedClientId;
+  if (clientIdPromise && !force) return clientIdPromise;
+
+  clientIdPromise = (async () => {
+    try {
+      const res = await apiRequest('/auth/google/config');
+      const id = String(res?.data?.webClientId || '').trim();
+      if (id) cachedClientId = id;
+    } catch (_e) {
+      // Keep the build value (possibly empty); callers report clearly.
+    }
+    return cachedClientId || '';
+  })();
+
+  try {
+    return await clientIdPromise;
+  } finally {
+    clientIdPromise = null;
+  }
 }
 
 /**
@@ -29,12 +55,87 @@ async function loadGoogleSignin() {
   return import('@react-native-google-signin/google-signin');
 }
 
+let nativeConfiguredFor = '';
+let webScriptPromise = null;
+
+function loadGoogleIdentityScript() {
+  if (webScriptPromise) return webScriptPromise;
+  webScriptPromise = new Promise((resolve, reject) => {
+    if (typeof document === 'undefined') {
+      reject(new Error('Google sign-in is unavailable here.'));
+      return;
+    }
+    const existing = document.getElementById('google-identity-services');
+    if (existing) {
+      resolve();
+      return;
+    }
+    const script = document.createElement('script');
+    script.id = 'google-identity-services';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Could not load Google sign-in. Check your connection.'));
+    document.head.appendChild(script);
+  });
+  return webScriptPromise;
+}
+
+function signInWithGoogleWeb(clientId) {
+  return loadGoogleIdentityScript().then(
+    () =>
+      new Promise((resolve) => {
+        const google = globalThis.google;
+        if (!google?.accounts?.id) {
+          resolve({ success: false, message: 'Google sign-in is unavailable in this browser.' });
+          return;
+        }
+        let settled = false;
+        const done = (value) => {
+          if (settled) return;
+          settled = true;
+          resolve(value);
+        };
+        google.accounts.id.initialize({
+          client_id: clientId,
+          callback: async (response) => {
+            const credential = String(response?.credential || '').trim();
+            if (!credential) {
+              done({ success: false, message: 'Google did not return a sign-in token. Try again.' });
+              return;
+            }
+            try {
+              done(await authService.loginWithGoogleIdToken(credential));
+            } catch (_e) {
+              done({ success: false, message: 'Google sign-in failed. Please try again.' });
+            }
+          },
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
+        google.accounts.id.prompt((notification) => {
+          if (notification?.isNotDisplayed?.() || notification?.isSkippedMoment?.()) {
+            if (notification?.getNotDisplayedReason?.() === 'opt_out_or_no_session_override') {
+              // Fall through: prompt() already showed nothing; tell the user plainly.
+            }
+            done({ success: false, message: 'Google sign-in was closed. Tap the button and try again.' });
+          }
+        });
+      })
+  );
+}
+
 export async function signInWithGoogle() {
-  if (Platform.OS === 'web') {
-    return { success: false, message: 'Google sign-in is available in the iOS and Android app.' };
+  const webClientId = await resolveGoogleClientId();
+  if (!webClientId) {
+    return {
+      success: false,
+      message: 'Google sign-in is not set up yet. Add the Google Web client ID on the server.',
+    };
   }
-  if (!WEB_CLIENT_ID) {
-    return { success: false, message: 'Google sign-in is not configured for this build.' };
+
+  if (Platform.OS === 'web') {
+    return signInWithGoogleWeb(webClientId);
   }
 
   let googleSignin;
@@ -47,17 +148,25 @@ export async function signInWithGoogle() {
   const { GoogleSignin, isSuccessResponse } = googleSignin;
 
   try {
-    if (!configured) {
+    if (nativeConfiguredFor !== webClientId) {
       GoogleSignin.configure({
-        webClientId: WEB_CLIENT_ID,
+        webClientId,
         scopes: ['profile', 'email'],
         offlineAccess: false,
       });
-      configured = true;
+      nativeConfiguredFor = webClientId;
     }
 
     if (Platform.OS === 'android') {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    }
+
+    // A previous cancelled tap can leave a stale account; clear it so the
+    // chooser always appears on an explicit tap.
+    try {
+      await GoogleSignin.signOut();
+    } catch (_e) {
+      // No previous session is fine.
     }
 
     const response = await GoogleSignin.signIn();
@@ -78,6 +187,20 @@ export async function signInWithGoogle() {
     if (error?.code === 'PLAY_SERVICES_NOT_AVAILABLE') {
       return { success: false, message: 'Google Play Services is not available on this device.' };
     }
-    return { success: false, message: error?.message || 'Google sign-in failed. Please try again.' };
+    return { success: false, message: friendlyGoogleError(error) };
   }
+}
+
+function friendlyGoogleError(error) {
+  const code = String(error?.code || '');
+  const message = String(error?.message || '');
+  // DEVELOPER_ERROR (10) on Android almost always means the debug/release
+  // signing key SHA-1 is missing from the Google Android OAuth client.
+  if (code === '10' || code === 'DEVELOPER_ERROR' || /DEVELOPER_ERROR/i.test(message)) {
+    return 'Google sign-in is not set up for this app build. Add this build’s SHA-1 fingerprint to the Android OAuth client in Google Cloud, then reinstall the app.';
+  }
+  if (/network|internet|connection/i.test(message)) {
+    return 'Google sign-in needs an internet connection. Check your connection and try again.';
+  }
+  return message || 'Google sign-in failed. Please try again.';
 }

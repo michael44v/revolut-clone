@@ -16,12 +16,43 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/jwt.php';
 require_once __DIR__ . '/auth.php';
 
+require_once __DIR__ . '/../config/google_client_id.php';
+
 const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_JWKS_TTL = 3600;
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
+/**
+ * Every accepted audience value. The server .env wins; the committed
+ * fallback in config/google_client_id.php keeps Google sign-in working when
+ * the server .env has no key (the usual deploy: FTP does not touch .env).
+ */
+function google_client_ids(): array {
+    $ids = [];
+    foreach (['GOOGLE_CLIENT_ID', 'GOOGLE_WEB_CLIENT_ID'] as $envKey) {
+        $value = trim((string) get_env_var($envKey, ''));
+        if ($value !== '') {
+            $ids[] = $value;
+        }
+    }
+    $multi = trim((string) get_env_var('GOOGLE_CLIENT_IDS', ''));
+    if ($multi !== '') {
+        foreach (preg_split('/[\s,;]+/', $multi) ?: [] as $value) {
+            $value = trim($value);
+            if ($value !== '') {
+                $ids[] = $value;
+            }
+        }
+    }
+    if (defined('GOOGLE_WEB_CLIENT_ID_FALLBACK') && GOOGLE_WEB_CLIENT_ID_FALLBACK !== '') {
+        $ids[] = GOOGLE_WEB_CLIENT_ID_FALLBACK;
+    }
+    return array_values(array_unique($ids));
+}
+
 function google_client_id(): string {
-    return trim((string) get_env_var('GOOGLE_CLIENT_ID', ''));
+    $ids = google_client_ids();
+    return $ids[0] ?? '';
 }
 
 function google_is_configured(): bool {
@@ -138,7 +169,7 @@ function google_validate_claims(array $claims): string {
 
     $audience = $claims['aud'] ?? '';
     $audiences = is_array($audience) ? $audience : [$audience];
-    if (!in_array(google_client_id(), $audiences, true)) {
+    if (array_intersect($audiences, google_client_ids()) === []) {
         throw new RuntimeException('Google sign-in token was not issued for this app.');
     }
 
