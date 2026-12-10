@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Users, TableProperties, Activity, IdCard, Bitcoin, CreditCard, ScrollText,
   Shield, Menu, X, LogOut, Bell, Wallet, Pencil, Trash2, Ban, RefreshCw, CircleCheck,
-  CircleX, Plus, Undo2, CircleAlert, RadioTower, Database,
+  CircleX, Plus, Undo2, CircleAlert, RadioTower, Database, Mail, Send, Paperclip,
 } from 'lucide-react';
-import { api, getToken, setToken } from './api';
+import { api, apiUpload, getToken, setToken } from './api';
 import './App.css';
 
 const TABS = [
@@ -15,6 +15,7 @@ const TABS = [
   { key: 'KYC Review', icon: IdCard },
   { key: 'Crypto Deposits', icon: Bitcoin },
   { key: 'Transactions', icon: CreditCard },
+  { key: 'Mailer', icon: Mail },
   { key: 'Logs', icon: ScrollText },
 ];
 
@@ -181,7 +182,7 @@ export default function App() {
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     if (!user) return;
-    if (tab === 'Users' || tab === 'KYC Review') loadUsers();
+    if (tab === 'Users' || tab === 'KYC Review' || tab === 'Mailer') loadUsers();
     if (tab === 'Transactions') loadTransactions();
     if (tab === 'Logs') loadLogs();
     if (tab === 'Crypto Deposits') loadDeposits();
@@ -341,6 +342,8 @@ export default function App() {
           <TransactionTable rows={transactions} onReverse={loadTransactions} editable />
         )}
 
+        {tab === 'Mailer' && <Mailer users={users} />}
+
         {tab === 'Logs' && (
           <div className="fade-in">
             <div className="filters">
@@ -363,6 +366,131 @@ export default function App() {
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+function Mailer({ users }) {
+  const recipients = users.filter((u) => (u.email || '').trim());
+  const [email, setEmail] = useState('');
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState('');
+  const [fileKey, setFileKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const selected = email || recipients[0]?.email || '';
+
+  function pickFile(e) {
+    const next = e.target.files?.[0] || null;
+    setFile(next);
+    setPreview(next ? URL.createObjectURL(next) : '');
+  }
+
+  async function send(e) {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    if (!selected) {
+      setError('No user has an email address yet.');
+      return;
+    }
+    if (!subject.trim() || !body.trim()) {
+      setError('Add a subject and a message body.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append('email', selected);
+      form.append('subject', subject.trim());
+      form.append('body', body);
+      if (file) form.append('attachment', file);
+      const res = await apiUpload('admin/mail/send', form);
+      setNotice(
+        `Sent to ${res.to} via ${res.transport === 'smtp' ? 'SMTP' : 'the server mail program'}` +
+          `${res.attachment ? ` with ${res.attachment}` : ''}.`
+      );
+      setSubject('');
+      setBody('');
+      setFile(null);
+      setPreview('');
+      setFileKey((k) => k + 1);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fade-in">
+      <p className="muted">Send an email to one user. Pick the address, add a subject and the message, then attach an image if you need one.</p>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+      <form className="mailer-grid" onSubmit={send}>
+        <div className="mailer-card">
+          <h3><Mail size={18} /> New message</h3>
+          <label htmlFor="mail-to">To</label>
+          <select id="mail-to" value={selected} onChange={(e) => setEmail(e.target.value)}>
+            {recipients.length === 0 && <option value="">No users with an email</option>}
+            {recipients.map((u) => (
+              <option key={u.id} value={u.email}>
+                {u.name ? `${u.name} — ${u.email}` : u.email}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="mail-subject">Subject</label>
+          <input
+            id="mail-subject"
+            type="text"
+            value={subject}
+            maxLength={200}
+            placeholder="Your account update"
+            onChange={(e) => setSubject(e.target.value)}
+          />
+          <label htmlFor="mail-body">Message</label>
+          <textarea
+            id="mail-body"
+            value={body}
+            placeholder="Write the message here…"
+            onChange={(e) => setBody(e.target.value)}
+          />
+          <label htmlFor="mail-file">Image (optional)</label>
+          <input id="mail-file" key={fileKey} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={pickFile} />
+          <div className="mailer-actions">
+            <button type="submit" className="btn-with-icon" disabled={busy || recipients.length === 0}>
+              {busy ? <><RefreshCw size={16} /> Sending…</> : <><Send size={16} /> Send mail</>}
+            </button>
+          </div>
+        </div>
+        <div className="mailer-card">
+          <h3><Paperclip size={18} /> Attachment</h3>
+          {preview ? (
+            <div className="mailer-preview">
+              <img src={preview} alt="Selected attachment" />
+              <p className="muted">{[file?.name, file ? `${Math.round(file.size / 1024)} KB` : null].filter(Boolean).join(' · ')}</p>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  setFile(null);
+                  setPreview('');
+                  setFileKey((k) => k + 1);
+                }}
+              >
+                <Trash2 size={14} /> Remove image
+              </button>
+            </div>
+          ) : (
+            <p className="muted">No image attached. JPEG, PNG, GIF or WebP up to 5 MB.</p>
+          )}
+          <p className="muted">Mail is sent from support@volut.online. Every attempt is written to backend/logs/mail.log.</p>
+        </div>
+      </form>
     </div>
   );
 }

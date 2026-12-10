@@ -10,6 +10,23 @@ export function setToken(token) {
   else localStorage.removeItem('admin_token');
 }
 
+// Multipart POST (file uploads). The browser sets the boundary header.
+export async function apiUpload(path, formData, { token } = {}) {
+  const authToken = token || getToken();
+  const res = await fetch(`${API_BASE}/${path.replace(/^\/+/, '')}`, {
+    method: 'POST',
+    headers: {
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+    },
+    body: formData,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.message || `Request failed (${res.status})`);
+  }
+  return json.data;
+}
+
 export async function api(path, { method = 'GET', body, token } = {}) {
   const authToken = token || getToken();
   const res = await fetch(`${API_BASE}/${path.replace(/^\/+/, '')}`, {

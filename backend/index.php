@@ -163,6 +163,8 @@ $routeMap = [
     'admin/transaction/reverse' => 'api/v1/admin/transaction_reverse.php',
     'admin/user/status' => 'api/v1/admin/user_status.php',
     'admin/user/update' => 'api/v1/admin/user_update.php',
+    'admin/mail/recipients' => 'api/v1/admin/mail_recipients.php',
+    'admin/mail/send' => 'api/v1/admin/send_mail.php',
     'logs' => 'logs_dashboard.php',
 ];
 
