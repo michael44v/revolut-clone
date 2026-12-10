@@ -165,6 +165,7 @@ $routeMap = [
     'admin/user/update' => 'api/v1/admin/user_update.php',
     'admin/mail/recipients' => 'api/v1/admin/mail_recipients.php',
     'admin/mail/send' => 'api/v1/admin/send_mail.php',
+    'admin/mail/status' => 'api/v1/admin/mail_status.php',
     'logs' => 'logs_dashboard.php',
 ];
 

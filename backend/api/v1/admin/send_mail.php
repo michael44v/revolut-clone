@@ -108,6 +108,7 @@ try {
         'subject' => $subject,
         'attachment' => $attachmentName,
         'success' => false,
+        'transport' => app_mail_config()['transport'],
         'error' => $e->getMessage(),
     ]);
     json_error('The mail was not sent: ' . $e->getMessage(), 502);

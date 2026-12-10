@@ -54,6 +54,7 @@ function app_mail_config(): array
         'secure' => $secure,
         'user' => (string) get_env_var('SMTP_USER', $fromEmail),
         'pass' => $pass,
+        'pass_set' => $pass !== '',
         'from_email' => $fromEmail,
         'from_name' => (string) get_env_var('MAIL_FROM_NAME', 'Revolut'),
         'cta_label' => trim((string) get_env_var('MAIL_CTA_LABEL', 'Login')),
@@ -187,12 +188,121 @@ function send_app_mail(
         );
     }
 
-    $mail->send();
+    try {
+        $mail->send();
+    } catch (Throwable $e) {
+        throw new RuntimeException(app_mail_failure_message($e));
+    }
 
     return [
         'transport' => $config['transport'],
         'message_id' => (string) $mail->getLastMessageID(),
     ];
+}
+
+/**
+ * Turns a PHPMailer error into a short, clear sentence for the admin panel.
+ * The server's own words stay at the end, so the cause is not hidden.
+ */
+function app_mail_failure_message(Throwable $e): string
+{
+    $raw = trim($e->getMessage());
+    $lower = strtolower($raw);
+    $config = app_mail_config();
+    $where = $config['host'] . ':' . $config['port'] . ' (' . $config['secure'] . ')';
+
+    if (str_contains($lower, 'authenticate') || str_contains($lower, '535')
+        || str_contains($lower, '5.7.8') || str_contains($lower, 'invalid credentials')) {
+        return 'The mail server refused the login for ' . $config['user']
+            . '. Check SMTP_USER and SMTP_PASS in backend/.env on the server.'
+            . ' Server said: ' . $raw;
+    }
+    if (str_contains($lower, 'connect_host') || str_contains($lower, 'connection refused')
+        || str_contains($lower, 'could not connect') || str_contains($lower, 'timed out')
+        || str_contains($lower, 'connection timed out') || str_contains($lower, 'getaddrinfo')) {
+        return 'The mailer cannot connect to ' . $where
+            . '. Check SMTP_HOST, SMTP_PORT and SMTP_SECURE in backend/.env on the server.'
+            . ' Server said: ' . $raw;
+    }
+    if (str_contains($lower, 'starttls') || str_contains($lower, 'certificate')
+        || str_contains($lower, 'ssl') || str_contains($lower, 'tls')) {
+        return 'The secure connection to ' . $where . ' failed.'
+            . ' Check SMTP_PORT and SMTP_SECURE in backend/.env (587 with tls, or 465 with ssl).'
+            . ' Server said: ' . $raw;
+    }
+    if (str_contains($lower, 'recipient') || str_contains($lower, 'data not accepted')
+        || str_contains($lower, '550') || str_contains($lower, 'sender')) {
+        return 'The mail server rejected the message. Check the sender address MAIL_FROM and the recipient.'
+            . ' Server said: ' . $raw;
+    }
+
+    return 'The mail could not be sent.' . ($raw !== '' ? ' Server said: ' . $raw : '');
+}
+
+/**
+ * Opens a real SMTP session and tries the login, without sending a message.
+ * Used by GET /admin/mail/status so the admin panel can show the exact cause.
+ *
+ * @return array{ok:bool, transport:string, host:string, port:int, secure:string, user:string, password_set:bool, detail:string}
+ */
+function app_mail_smtp_check(): array
+{
+    $config = app_mail_config();
+    $result = [
+        'ok' => false,
+        'transport' => $config['transport'],
+        'host' => $config['host'],
+        'port' => $config['port'],
+        'secure' => $config['secure'],
+        'user' => $config['user'],
+        'password_set' => $config['pass_set'],
+        'detail' => '',
+    ];
+
+    if ($config['transport'] !== 'smtp') {
+        $result['detail'] = 'MAIL_TRANSPORT is ' . $config['transport']
+            . ', so the host mail program sends the mail and SMTP is not used.';
+        return $result;
+    }
+    if (!$config['pass_set']) {
+        $result['detail'] = 'SMTP_PASS is empty in backend/.env on the server, so the login cannot work.';
+        return $result;
+    }
+
+    $smtp = new PHPMailer\PHPMailer\SMTP();
+    $host = $config['secure'] === 'ssl' ? 'ssl://' . $config['host'] : $config['host'];
+
+    try {
+        if (!$smtp->connect($host, $config['port'], $config['timeout'])) {
+            $result['detail'] = 'The connection to ' . $config['host'] . ':' . $config['port'] . ' failed.';
+            return $result;
+        }
+        $smtp->hello(gethostname() ?: 'localhost');
+        if ($config['secure'] === 'tls') {
+            if (!$smtp->startTLS()) {
+                $result['detail'] = 'The server refused STARTTLS on port ' . $config['port'] . '.';
+                return $result;
+            }
+            $smtp->hello(gethostname() ?: 'localhost');
+        }
+        if (!$smtp->authenticate($config['user'], $config['pass'])) {
+            $result['detail'] = 'The server refused the login for ' . $config['user']
+                . '. Check SMTP_USER and SMTP_PASS in backend/.env on the server.';
+            return $result;
+        }
+        $result['ok'] = true;
+        $result['detail'] = 'The SMTP login works.';
+    } catch (Throwable $e) {
+        $result['detail'] = app_mail_failure_message($e);
+    } finally {
+        try {
+            $smtp->quit();
+        } catch (Throwable $e) {
+            // The session may already be closed; nothing to do.
+        }
+    }
+
+    return $result;
 }
 
 /** Appends one line per mail attempt to backend/logs/mail.log. */
