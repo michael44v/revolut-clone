@@ -52,6 +52,14 @@ export async function resolveGoogleClientId(force = false) {
  * never evaluates it.
  */
 async function loadGoogleSignin() {
+  // The native module only exists in a development/production build that
+  // includes @react-native-google-signin. In Expo Go (or an old build) it is
+  // absent, so importing it would throw an uncaught TurboModule error. Guard
+  // first so we can return a readable message instead of crashing.
+  const { NativeModules } = require('react-native');
+  if (!NativeModules?.RNGoogleSignin) {
+    throw new Error('NATIVE_MODULE_MISSING');
+  }
   return import('@react-native-google-signin/google-signin');
 }
 
