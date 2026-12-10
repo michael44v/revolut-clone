@@ -260,8 +260,10 @@ function app_mail_smtp_check(): array
     ];
 
     if ($config['transport'] !== 'smtp') {
-        $result['detail'] = 'MAIL_TRANSPORT is ' . $config['transport']
-            . ', so the host mail program sends the mail and SMTP is not used.';
+        $result['detail'] = 'MAIL_TRANSPORT is ' . $config['transport'] . ' and SMTP_PASS is '
+            . ($config['pass_set'] ? 'set' : 'empty')
+            . ', so the host mail program (Exim) sends the mail and the SMTP login is not used.'
+            . ' Set MAIL_TRANSPORT=smtp and SMTP_PASS in backend/.env on the server, then check again.';
         return $result;
     }
     if (!$config['pass_set']) {
@@ -303,6 +305,64 @@ function app_mail_smtp_check(): array
     }
 
     return $result;
+}
+
+/**
+ * Reports what backend/.env holds for the mail keys, without the values.
+ * It shows a missing key, an empty key and a key that appears twice, because
+ * a second, empty line silently wins over the first one.
+ *
+ * @return array{file:string, exists:bool, readable:bool, keys:array<string,array{count:int, state:string}>}
+ */
+function app_mail_env_diagnostics(): array
+{
+    $file = __DIR__ . '/../.env';
+    $out = [
+        'file' => 'backend/.env',
+        'exists' => file_exists($file),
+        'readable' => is_readable($file),
+        'keys' => [],
+    ];
+    if (!$out['readable']) {
+        return $out;
+    }
+
+    $wanted = [
+        'MAIL_TRANSPORT', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE',
+        'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM', 'MAIL_FROM_NAME',
+    ];
+
+    $lines = file($file, FILE_IGNORE_NEW_LINES);
+    foreach ($lines ?: [] as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+            continue;
+        }
+        [$name, $value] = explode('=', $line, 2);
+        $name = trim($name);
+        if (!in_array($name, $wanted, true)) {
+            continue;
+        }
+        $value = trim($value);
+        $state = 'set';
+        if ($value === '') {
+            $state = 'empty';
+        } elseif (str_contains($value, '#')) {
+            $state = 'set, but has a # on the same line';
+        } elseif (($value[0] === '"' && substr($value, -1) === '"')
+            || ($value[0] === "'" && substr($value, -1) === "'")) {
+            $state = 'set, inside quotes (the quotes become part of the value)';
+        }
+
+        if (isset($out['keys'][$name])) {
+            $out['keys'][$name]['count']++;
+            $out['keys'][$name]['state'] = 'appears more than once; the last line wins, it is ' . $state;
+        } else {
+            $out['keys'][$name] = ['count' => 1, 'state' => $state];
+        }
+    }
+
+    return $out;
 }
 
 /** Appends one line per mail attempt to backend/logs/mail.log. */

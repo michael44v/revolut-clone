@@ -14,4 +14,7 @@ require_once __DIR__ . '/../../../includes/mailer.php';
 
 require_admin_user();
 
-json_success('Mail settings', app_mail_smtp_check());
+$result = app_mail_smtp_check();
+$result['env'] = app_mail_env_diagnostics();
+
+json_success('Mail settings', $result);
