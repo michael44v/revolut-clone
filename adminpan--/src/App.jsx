@@ -112,19 +112,24 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [deposits, setDeposits] = useState([]);
   const [notifications, setNotifications] = useState(0);
+  const [sessionChecked, setSessionChecked] = useState(false);
 
   useEffect(() => {
-    if (getToken()) {
-      api('auth/me')
-        .then((data) => {
-          if (!data?.isAdmin) {
-            setToken(null);
-            return;
-          }
-          setUser(data);
-        })
-        .catch(() => setToken(null));
+    if (!getToken()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSessionChecked(true);
+      return;
     }
+    api('auth/me')
+      .then((data) => {
+        if (!data?.isAdmin) {
+          setToken(null);
+          return;
+        }
+        setUser(data);
+      })
+      .catch(() => setToken(null))
+      .finally(() => setSessionChecked(true));
   }, []);
 
   async function loadUsers() {
@@ -238,12 +243,12 @@ export default function App() {
     setDeposits([]);
   }
 
-  if (!user && !getToken()) {
-    return <Login onLogin={setUser} />;
+  if (!user && !sessionChecked) {
+    return <div className="loading">Loading session…</div>;
   }
 
-  if (!user && getToken()) {
-    return <div className="loading">Loading session…</div>;
+  if (!user) {
+    return <Login onLogin={setUser} />;
   }
 
   const pendingKyc = users.filter(
