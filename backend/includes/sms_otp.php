@@ -15,9 +15,9 @@
  *    the database and are logged nowhere.
  *  - A challenge stores at most one 'pending' row per (phone, purpose):
  *    sending a new code supersedes the previous one.
- *  - A code counts as sent ONLY when the gateway confirms submission
- *    (HTTP 2xx with accepted:true). Any other outcome deletes the
- *    pending row again, so an undelivered code can never verify.
+ *  - A code counts as sent ONLY when Wasender returns sent:true.
+ *    Any other outcome marks the row failed, so an undelivered code
+ *    can never verify.
  *  - Resend is rate limited: 60s between sends per phone+purpose, max
  *    5 sends per hour per phone and per IP.
  *
@@ -27,8 +27,6 @@
  * Optional:
  *   SMS_OTP_REQUIRED=1|0        (default 1 once WASENDER_TOKEN is set)
  *   WASENDER_TIMEOUT=15         (seconds; default 15)
- *   WASENDER_USE_SHELL_CURL=1   (force the shell curl fallback, see below)
- *   SMS_GATEWAY_URL / SMS_GATEWAY_TOKEN  legacy keys, ignored now
  *
  * SMS_OTP_REQUIRED may be set to 0 only to roll back to password-only
  * auth. Registration still refuses phone sign-ups when it is 1.
@@ -53,33 +51,14 @@ function sms_otp_required(): bool
     }
     // Off only when no Wasender token is configured at all, so a fresh
     // deploy without a token keeps the old password-only behaviour
-    // instead of locking every phone user out. WASENDER_API_KEY and the
-    // legacy SMS_GATEWAY_TOKEN count as the token too.
+    // instead of locking every phone user out.
     return wasender_token() !== '';
 }
 
 function wasender_token(): string
 {
-    foreach (['WASENDER_TOKEN', 'WASENDER_API_KEY', 'SMS_GATEWAY_TOKEN'] as $name) {
-        $value = trim((string) get_env_var($name, ''));
-        if ($value !== '') {
-            // Strip surrounding quotes and a stray "Bearer " prefix. Some
-            // hosts trim the first/last character of an env value, so a
-            // quoted value would otherwise reach Wasender as a bad token.
-            $value = trim($value, "\"' ");
-            if (strncasecmp($value, 'Bearer ', 7) === 0) {
-                $value = trim(substr($value, 7));
-            }
-            if ($value !== '') return $value;
-        }
-    }
-    return '';
-}
-
-function wasender_enabled(): bool
-{
-    $flag = strtolower(trim((string) get_env_var('WASENDER_USE_SHELL_CURL', '')));
-    return $flag === '1' || $flag === 'true' || $flag === 'yes';
+    // Channel token (wsk_...) from the server env only. Never hard-code it.
+    return trim((string) get_env_var('WASENDER_TOKEN', ''));
 }
 
 function wasender_digits_only(string $phone): string
@@ -119,112 +98,88 @@ function sms_otp_log(string $event, array $context = []): void
 }
 
 /**
- * Builds the exact curl command from the Wasender docs example.
- * The token is taken only from the server env, never from the request.
- */
-function wasender_shell_command(string $token, string $to, string $body): string
-{
-    $bin = 'curl';
-    if (is_file('/usr/bin/curl')) $bin = '/usr/bin/curl';
-    elseif (is_file('/bin/curl')) $bin = '/bin/curl';
-    $esc = static fn(string $s): string => "'" . str_replace("'", "'\\''", $s) . "'";
-    return $bin
-        . ' -sS -m ' . (int) (float) get_env_var('WASENDER_TIMEOUT', 20)
-        . ' -X POST https://api.wasender.dev/messages/text'
-        . ' -H ' . $esc('Authorization: Bearer ' . $token)
-        . ' -H ' . $esc('Content-Type: application/json')
-        . ' -d ' . $esc(json_encode(['to' => $to, 'body' => $body]));
-}
-
-/**
- * Sends one WhatsApp text through Wasender.
- *
- * Contract (same as your curl example):
+ * Sends one WhatsApp text. This is the guide's POST /messages/text call:
  *   POST https://api.wasender.dev/messages/text
- *   {"to": "2348055697540", "body": "Your Revolut verification code 123456..."}
- *   Header: Authorization: Bearer <WASENDER_TOKEN>
- *   Success: HTTP 200 {"sent": true, "message": {...}}
+ *   Authorization: Bearer $WASENDER_TOKEN
+ *   {"to": "2348115501712", "body": "Hello"}
  *
- * Success means Wasender accepted the message for sending. A 2xx
- * without sent:true is treated as failure.
+ * A 2xx only means Wasender accepted the message. It does not prove
+ * delivery. We count it as sent only when Wasender returns sent:true.
  *
- * @return array{ok:bool, error:string}
+ * @return array{ok:bool, error:string, message_id:string|null}
  */
 function sms_gateway_send(string $phone, string $message, string $messageId): array
 {
     $token = wasender_token();
-
     if ($token === '') {
-        return ['ok' => false, 'error' => 'wasender_token_missing'];
+        return ['ok' => false, 'error' => 'missing_token', 'message_id' => null];
+    }
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'error' => 'missing_curl', 'message_id' => null];
     }
 
-    // Shared-host safe path: run the same curl as the docs example in a
-    // shell process. Some hosts block PHP's curl extension from reaching
-    // the internet (or disable it), so the request never leaves the server
-    // and Wasender sees nothing. Set WASENDER_USE_SHELL_CURL=1 (or when
-    // the curl extension is missing) to use it.
-    $useShell = wasender_enabled() || !function_exists('curl_init');
-    if ($useShell) {
-        $fn = static fn() => false;
-        // shell_exec may be disabled by the host; call it defensively.
-        $out = @shell_exec(wasender_shell_command($token, wasender_digits_only($phone), $message));
-        sms_otp_log('wasender_shell_attempt', ['ran' => $out !== null]);
-        if ($out === null || trim((string) $out) === '') {
-            sms_otp_log('wasender_shell_failed', ['error' => 'no_shell_output']);
-            return ['ok' => false, 'error' => 'wasender_unreachable'];
+    $timeout = max(3, (int) get_env_var('WASENDER_TIMEOUT', 15));
+    $latestError = '';
+    $latestStatus = 0;
+
+    // At most 3 tries. Retry only for a network error, 429, 503, or a
+    // 5xx. Wait 2s, then 4s. This matches guide rule 5.
+    for ($attempt = 1; $attempt <= 3; $attempt++) {
+        $ch = curl_init('https://api.wasender.dev/messages/text');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode([
+                'to' => wasender_digits_only($phone),
+                'body' => $message,
+            ]),
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Bearer ' . $token,
+                'Content-Type: application/json',
+            ],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
+        ]);
+        $body = curl_exec($ch);
+        $curlError = curl_error($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+
+        if ($body !== false && $curlError === '') {
+            $data = json_decode((string) $body, true);
+            if ($status >= 200 && $status < 300 && is_array($data) && ($data['sent'] ?? null) === true) {
+                sms_otp_log('wasender_sent', [
+                    'attempt' => $attempt,
+                    'status' => $status,
+                    'message_id' => $data['message']['id'] ?? null,
+                ]);
+                return ['ok' => true, 'error' => '', 'message_id' => (string) ($data['message']['id'] ?? '') ?: null];
+            }
+            $latestStatus = $status;
+            $latestError = is_array($data) ? (string) ($data['error']['message'] ?? '') : '';
+            if ($latestError === '') {
+                $latestError = substr((string) $body, 0, 500);
+            }
+            $retry = $status === 429 || $status === 503 || $status >= 500;
+        } else {
+            $latestStatus = $status;
+            $latestError = $curlError;
+            $retry = true;
         }
-        $decoded = json_decode((string) $out, true);
-        $sentOk = is_array($decoded) && (($decoded['sent'] ?? null) === true || ($decoded['accepted'] ?? null) === true);
-        if ($sentOk) {
-            return ['ok' => true, 'error' => ''];
+
+        sms_otp_log('wasender_try_failed', [
+            'attempt' => $attempt,
+            'status' => $latestStatus,
+            'error' => $latestError,
+        ]);
+
+        if (!$retry || $attempt === 3) {
+            break;
         }
-        sms_otp_log('wasender_shell_rejected', ['body' => substr((string) $out, 0, 500)]);
-        return ['ok' => false, 'error' => 'wasender_rejected'];
+        sleep($attempt === 1 ? 2 : 4);
     }
 
-    $timeout = max(3, (int) get_env_var('WASENDER_TIMEOUT', get_env_var('SMS_GATEWAY_TIMEOUT', 15)));
-
-    $payload = json_encode([
-        'to' => wasender_digits_only($phone),
-        'body' => $message,
-    ]);
-
-    $url = 'https://api.wasender.dev/messages/text';
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => $payload,
-        CURLOPT_HTTPHEADER => [
-            'Content-Type: application/json',
-            'Authorization: Bearer ' . $token,
-        ],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => $timeout,
-        CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
-        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-        CURLOPT_USERAGENT => 'curl/8.0',
-        CURLOPT_NOSIGNAL => true,
-    ]);
-    $body = curl_exec($ch);
-    $curlErr = curl_error($ch);
-    $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
-
-    if ($body === false || $curlErr !== '') {
-        sms_otp_log('wasender_unreachable', ['status' => $status, 'error' => $curlErr, 'errno' => curl_errno($ch)]);
-        return ['ok' => false, 'error' => 'wasender_unreachable'];
-    }
-
-    $decoded = json_decode((string) $body, true);
-    // Wasender success: {"sent": true, "message": {"id": ..., "status": "pending"}}
-    $sentOk = is_array($decoded) && (($decoded['sent'] ?? null) === true || ($decoded['accepted'] ?? null) === true);
-
-    if ($status >= 200 && $status < 300 && $sentOk) {
-        return ['ok' => true, 'error' => ''];
-    }
-
-    sms_otp_log('wasender_rejected', ['status' => $status, 'body' => substr((string) $body, 0, 500)]);
-    return ['ok' => false, 'error' => 'wasender_rejected'];
+    return ['ok' => false, 'error' => $latestStatus === 0 ? 'wasender_unreachable' : 'wasender_rejected', 'message_id' => null];
 }
 
 /**

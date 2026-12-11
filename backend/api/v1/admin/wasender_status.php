@@ -26,12 +26,7 @@ $out = [
     'hashKeyPresent' => strlen(sms_otp_hash_key()) >= 32,
     'hashKeyLength' => strlen(sms_otp_hash_key()),
     'otpRequired' => sms_otp_required(),
-    'useShellCurl' => wasender_enabled(),
     'curlExtension' => function_exists('curl_init'),
-    'shellExecAvailable' => function_exists('shell_exec'),
-    'disableFunctions' => get_cfg_var('disable_functions') ?: '',
-    'phpVersion' => PHP_VERSION,
-    'serverTime' => date('c'),
 ];
 
 // Safe probe: GET /health against Wasender. A 401 without a token still

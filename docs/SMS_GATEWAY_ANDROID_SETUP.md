@@ -38,8 +38,8 @@ Notes:
 
 - The token is your Wasender **channel token** (`wsk_...`), the same one
   from your curl example. It sends as your connected WhatsApp number.
-- Legacy names also work: `WASENDER_API_KEY` or `SMS_GATEWAY_TOKEN` are
-  accepted if `WASENDER_TOKEN` is empty. `SMS_GATEWAY_URL` is ignored.
+- Only `WASENDER_TOKEN` is read. Do not use a `wsm_...` API key here.
+  That key is only for creating numbers.
 - Generate the hash key with `openssl rand -hex 32`.
 - Restart PHP-FPM / clear OPcache after editing `.env`.
 - With no token set, OTP is off and the old password-only flow runs.
