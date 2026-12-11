@@ -35,9 +35,9 @@ img{display:block;max-width:100%}
 /* ---------- hero (blue) ---------- */
 .hero{background:linear-gradient(180deg,var(--blue1) 0%,var(--blue2) 100%);color:#fff;padding-bottom:70px;position:relative;overflow:hidden}
 .hero-top{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
-.wordmark{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.wordmark{font-size:34px;font-weight:600;letter-spacing:-.02em}
 .burger{background:none;border:none;cursor:pointer;padding:8px;display:grid;gap:5px}
-.burger span{width:20px;height:2px;background:#fff;border-radius:2px;transition:.3s}
+.burger span{width:20px;height:2px;background:black;border-radius:2px;transition:.3s}
 .burger.x span:nth-child(1){transform:translateY(7px) rotate(45deg)}
 .burger.x span:nth-child(2){opacity:0}
 .burger.x span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
@@ -194,23 +194,23 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
 <section class="hero">
   <div class="wrap">
     <div class="hero-top">
-      <a class="wordmark" href="#">Revolut</a>
-      <button class="burger" id="burger" aria-label="Menu"><span></span><span></span><span></span></button>
+      <a class="wordmark" href="#" style="color:black">Revolut</a>
+      <button class="burger" id="burger" aria-label="Menu" style="color:black"><span></span><span></span><span></span></button>
     </div>
     <nav class="mnav" id="mnav">
       <a href="#salary">Features</a><a href="#savings">Savings</a><a href="#virtual">Cards</a><a href="#plans">Plans</a><a href="#footer">Help</a>
     </nav>
     <div class="hero-grid">
       <div>
-        <h1 class="rv in" style="font-size: 57px;">Banking &amp;<br>Beyond</h1>
-        <p class="rv in rv-d1">This is your bank, redefined. Get powerful daily banking and global freedom. Sign up for free in a tap.</p>
+        <h1 class="rv in" style="font-size: 47px; font-weight:600">Change the <br>way you money</h1>
+        <p class="rv in rv-d1">Home or away, local or global -- move freely between counrties and currencies. Sign up for a Standard account with no monthly fees.</p>
         <a class="pill pill-dark rv in rv-d2" href="https://volut.online/app/download/revolut.apk">Download the app</a>
       </div>
       <div class="photo-card hero-card" data-para="0.06">
         <div class="ph"><img src="model-no-bg.png" alt="Personal account" loading="eager"></div>
         <div class="pc-inner">
           <span class="pc-label">Personal</span>
-          <span class="pc-amount">£6,012</span>
+          <span class="pc-amount">$6,012</span>
           <a class="pill pill-light pill-sm" href="#">Accounts</a>
         </div>
         <div class="pc-strip">
@@ -221,7 +221,9 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
     </div>
   </div>
 </section>
-
+<style>
+  
+</style>
 <!-- ============ SALARY ============ -->
 <section class="section" id="salary">
   <div class="wrap">
@@ -233,7 +235,7 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
         <div class="ph"><img src="model-no-bg.png" alt="Personal account" loading="lazy"></div>
         <div class="pc-inner">
           <span class="pc-label">Personal</span>
-          <span class="pc-amount">£6,012</span>
+          <span class="pc-amount">$6,012</span>
           <a class="pill pill-light pill-sm" href="https://volut.online/app/download/revolut.apk">Accounts</a>
         </div>
         <div class="pc-strip">
@@ -247,7 +249,7 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
         </div>
         <div class="pc-inner">
           <span class="pc-label">Personal</span>
-          <span class="pc-amount">£2,314</span>
+          <span class="pc-amount">$2,314</span>
           <a class="pill pill-light pill-sm" href="https://volut.online/app/download/revolut.apk">Accounts</a>
         </div>
       </div>
@@ -255,7 +257,7 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
         <div class="ph"><img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80" alt="Savings" loading="lazy"></div>
         <div class="pc-inner">
           <span class="pc-label">Vaults</span>
-          <span class="pc-amount">£1,326</span>
+          <span class="pc-amount">$1,326</span>
           <a class="pill pill-light pill-sm" href="#">Accounts</a>
         </div>
       </div>
@@ -316,7 +318,7 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
       <div class="ph"><img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80" alt="Savings vault" loading="lazy"></div>
       <div class="pc-inner">
         <span class="pc-label">New adventure</span>
-        <span class="pc-amount">£1,326</span>
+        <span class="pc-amount">$1,326</span>
         <a class="pill pill-light pill-sm" href="https://volut.online/app/download/revolut.apk">Accounts</a>
       </div>
     </div>
@@ -693,7 +695,7 @@ AI by Revolut, AIR, is your 24/7 personal assistant. Just open your app, swipe, 
     <h2 class="rv">Join the 80+ million using Revolut</h2>
     <a class="pill pill-dark rv rv-d1" href="https://volut.online/app/download/revolut.apk">Download the app</a>
     <div class="fineprint rv rv-d2" style="color: gray;">
-      <p>¹ Source: one of the top easy-access savings rates in the UK market for balances up to £25,000 correct as of 02/11/2026, publicly available data — <a href="#">moneysavingexpert.co.uk</a>. 5.25% AER (variable) for new customers, on balances up to £25,000 for 6 months. Thereafter, and on balances over £25,000, the plan rate applies. First 30 days unconditional; thereafter, at least 3 transactions of £5+ every 30 days required to keep the rate, otherwise the plan rate applies. 18+, Promotional T&amp;Cs and eligibility apply. Personal Instant Access Savings - Product Terms and Summary Box apply.</p>
+      <p>¹ Source: one of the top easy-access savings rates in the UK market for balances up to $25,000 correct as of 02/11/2026, publicly available data — <a href="#">moneysavingexpert.co.uk</a>. 5.25% AER (variable) for new customers, on balances up to $25,000 for 6 months. Thereafter, and on balances over $25,000, the plan rate applies. First 30 days unconditional; thereafter, at least 3 transactions of $5+ every 30 days required to keep the rate, otherwise the plan rate applies. 18+, Promotional T&amp;Cs and eligibility apply. Personal Instant Access Savings - Product Terms and Summary Box apply.</p>
       <p>² Revolut Trading Ltd provides a non-advised reception and transmission of orders investment service. Revolut Trading Ltd does not provide investment advice or personal recommendations. You, as an individual investor, must make your own decisions, seeking professional independent advice if you are unsure as to the suitability and/or appropriateness of any investment for your individual circumstances or needs. The value of investments can go up as well as down and you may receive less than your original investment or lose the value of your entire initial investment. Past performance and forecasts are not reliable indicators of future results.</p>
 <p>²The value of investments can go up as well as down and you may receive less than your original investment or lose the value of your entire initial investment. Past performance and forecasts are not reliable indicators of future results. Currency rate fluctuations can adversely impact the overall returns on your original investment.<br>
             Any trades outside of your monthly allowance are charged at 0.25% of the order amount if you are a Standard, Plus, Premium or Metal customer, or at 0.12% of the order amount if you are an Ultra/Trading Pro customer. Please read more on our fees page. Further information about the investment service of Revolut Trading Ltd can be found in the Terms of Business, Risk Disclosure, and Invest FAQs.</p>
@@ -712,10 +714,10 @@ AI by Revolut, AIR, is your 24/7 personal assistant. Just open your app, swipe, 
     <h2 class="rv">Choose your plan</h2>
     <div class="plan-grid">
       <div class="plan rv"><h3>Standard</h3><div class="price">Free</div><p>For the financial basics — everything you need for better money management in one place. Sending money abroad or sticking to a budget has never been easier.</p><a class="go" href="#">→</a></div>
-      <div class="plan rv rv-d1"><h3>Plus</h3><div class="price">£3.99/month</div><p>For the smart spender — access additional benefits like better limits for spending abroad and insurance for your purchases, on our affordable paid plan.</p><a class="go" href="#">→</a></div>
-      <div class="plan hot rv rv-d2"><h3>Premium</h3><div class="price">£8.99/month</div><p>For elevating every day — access exclusive subscriptions, better savings rates, and exchange unlimited amounts of money.</p><a class="go" href="#">→</a></div>
-      <div class="plan rv rv-d3"><h3>Metal</h3><div class="price">£16.99/month</div><p>For the global travellers and traders — relax with travel insurance, enjoy enhanced limits, and subscriptions worth £3,100 annually.</p><a class="go" href="#">→</a></div>
-      <div class="plan rv rv-d4"><h3>Ultra</h3><div class="price">£60/month</div><p>For those seeking the best of Revolut — get exceptional benefits like unlimited airport lounge access, monthly global data, partner subscriptions, and cancellation cover.</p><a class="go" href="#">→</a></div>
+      <div class="plan rv rv-d1"><h3>Plus</h3><div class="price">$3.99/month</div><p>For the smart spender — access additional benefits like better limits for spending abroad and insurance for your purchases, on our affordable paid plan.</p><a class="go" href="#">→</a></div>
+      <div class="plan hot rv rv-d2"><h3>Premium</h3><div class="price">$8.99/month</div><p>For elevating every day — access exclusive subscriptions, better savings rates, and exchange unlimited amounts of money.</p><a class="go" href="#">→</a></div>
+      <div class="plan rv rv-d3"><h3>Metal</h3><div class="price">$16.99/month</div><p>For the global travellers and traders — relax with travel insurance, enjoy enhanced limits, and subscriptions worth $3,100 annually.</p><a class="go" href="#">→</a></div>
+      <div class="plan rv rv-d4"><h3>Ultra</h3><div class="price">$60/month</div><p>For those seeking the best of Revolut — get exceptional benefits like unlimited airport lounge access, monthly global data, partner subscriptions, and cancellation cover.</p><a class="go" href="#">→</a></div>
     </div>
   </div>
 </section>
@@ -751,7 +753,7 @@ AI by Revolut, AIR, is your 24/7 personal assistant. Just open your app, swipe, 
 
     <div class="foot-bottom">
       <div style="flex:1;min-width:260px">
-        <div class="region">🇬🇧&nbsp; United Kingdom</div>
+        <div class="region">🇺🇸&nbsp; United States</div>
         
 <div class="foot-links">
   <a href="#">Website Terms</a>
