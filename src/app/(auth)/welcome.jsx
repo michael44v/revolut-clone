@@ -16,7 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 
 // ---- Background image cycle: update these to your real assets ----
 const IMAGES = [
-  require('../assets/images/Revolut.png'),
+  require('../assets/images/Revolut.jpg'),
   require('../assets/images/photo.jpg'),
   require('../assets/images/images.jpg'),
 ];
