@@ -27,6 +27,7 @@
  * Optional:
  *   SMS_OTP_REQUIRED=1|0        (default 1 once WASENDER_TOKEN is set)
  *   WASENDER_TIMEOUT=15         (seconds; default 15)
+ *   WASENDER_USE_SHELL_CURL=1   (force the shell curl fallback, see below)
  *   SMS_GATEWAY_URL / SMS_GATEWAY_TOKEN  legacy keys, ignored now
  *
  * SMS_OTP_REQUIRED may be set to 0 only to roll back to password-only
@@ -61,9 +62,24 @@ function wasender_token(): string
 {
     foreach (['WASENDER_TOKEN', 'WASENDER_API_KEY', 'SMS_GATEWAY_TOKEN'] as $name) {
         $value = trim((string) get_env_var($name, ''));
-        if ($value !== '') return $value;
+        if ($value !== '') {
+            // Strip surrounding quotes and a stray "Bearer " prefix. Some
+            // hosts trim the first/last character of an env value, so a
+            // quoted value would otherwise reach Wasender as a bad token.
+            $value = trim($value, "\"' ");
+            if (strncasecmp($value, 'Bearer ', 7) === 0) {
+                $value = trim(substr($value, 7));
+            }
+            if ($value !== '') return $value;
+        }
     }
     return '';
+}
+
+function wasender_enabled(): bool
+{
+    $flag = strtolower(trim((string) get_env_var('WASENDER_USE_SHELL_CURL', '')));
+    return $flag === '1' || $flag === 'true' || $flag === 'yes';
 }
 
 function wasender_digits_only(string $phone): string
@@ -103,6 +119,24 @@ function sms_otp_log(string $event, array $context = []): void
 }
 
 /**
+ * Builds the exact curl command from the Wasender docs example.
+ * The token is taken only from the server env, never from the request.
+ */
+function wasender_shell_command(string $token, string $to, string $body): string
+{
+    $bin = 'curl';
+    if (is_file('/usr/bin/curl')) $bin = '/usr/bin/curl';
+    elseif (is_file('/bin/curl')) $bin = '/bin/curl';
+    $esc = static fn(string $s): string => "'" . str_replace("'", "'\\''", $s) . "'";
+    return $bin
+        . ' -sS -m ' . (int) (float) get_env_var('WASENDER_TIMEOUT', 20)
+        . ' -X POST https://api.wasender.dev/messages/text'
+        . ' -H ' . $esc('Authorization: Bearer ' . $token)
+        . ' -H ' . $esc('Content-Type: application/json')
+        . ' -d ' . $esc(json_encode(['to' => $to, 'body' => $body]));
+}
+
+/**
  * Sends one WhatsApp text through Wasender.
  *
  * Contract (same as your curl example):
@@ -119,14 +153,36 @@ function sms_otp_log(string $event, array $context = []): void
 function sms_gateway_send(string $phone, string $message, string $messageId): array
 {
     $token = wasender_token();
-    $timeout = max(3, (int) get_env_var('WASENDER_TIMEOUT', get_env_var('SMS_GATEWAY_TIMEOUT', 15)));
 
     if ($token === '') {
         return ['ok' => false, 'error' => 'wasender_token_missing'];
     }
-    if (!function_exists('curl_init')) {
-        return ['ok' => false, 'error' => 'curl_missing'];
+
+    // Shared-host safe path: run the same curl as the docs example in a
+    // shell process. Some hosts block PHP's curl extension from reaching
+    // the internet (or disable it), so the request never leaves the server
+    // and Wasender sees nothing. Set WASENDER_USE_SHELL_CURL=1 (or when
+    // the curl extension is missing) to use it.
+    $useShell = wasender_enabled() || !function_exists('curl_init');
+    if ($useShell) {
+        $fn = static fn() => false;
+        // shell_exec may be disabled by the host; call it defensively.
+        $out = @shell_exec(wasender_shell_command($token, wasender_digits_only($phone), $message));
+        sms_otp_log('wasender_shell_attempt', ['ran' => $out !== null]);
+        if ($out === null || trim((string) $out) === '') {
+            sms_otp_log('wasender_shell_failed', ['error' => 'no_shell_output']);
+            return ['ok' => false, 'error' => 'wasender_unreachable'];
+        }
+        $decoded = json_decode((string) $out, true);
+        $sentOk = is_array($decoded) && (($decoded['sent'] ?? null) === true || ($decoded['accepted'] ?? null) === true);
+        if ($sentOk) {
+            return ['ok' => true, 'error' => ''];
+        }
+        sms_otp_log('wasender_shell_rejected', ['body' => substr((string) $out, 0, 500)]);
+        return ['ok' => false, 'error' => 'wasender_rejected'];
     }
+
+    $timeout = max(3, (int) get_env_var('WASENDER_TIMEOUT', get_env_var('SMS_GATEWAY_TIMEOUT', 15)));
 
     $payload = json_encode([
         'to' => wasender_digits_only($phone),
@@ -145,6 +201,9 @@ function sms_gateway_send(string $phone, string $message, string $messageId): ar
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => $timeout,
         CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
+        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+        CURLOPT_USERAGENT => 'curl/8.0',
+        CURLOPT_NOSIGNAL => true,
     ]);
     $body = curl_exec($ch);
     $curlErr = curl_error($ch);
@@ -152,7 +211,7 @@ function sms_gateway_send(string $phone, string $message, string $messageId): ar
     curl_close($ch);
 
     if ($body === false || $curlErr !== '') {
-        sms_otp_log('wasender_unreachable', ['status' => $status, 'error' => $curlErr]);
+        sms_otp_log('wasender_unreachable', ['status' => $status, 'error' => $curlErr, 'errno' => curl_errno($ch)]);
         return ['ok' => false, 'error' => 'wasender_unreachable'];
     }
 
@@ -164,7 +223,7 @@ function sms_gateway_send(string $phone, string $message, string $messageId): ar
         return ['ok' => true, 'error' => ''];
     }
 
-    sms_otp_log('wasender_rejected', ['status' => $status, 'body' => substr((string) $body, 0, 300)]);
+    sms_otp_log('wasender_rejected', ['status' => $status, 'body' => substr((string) $body, 0, 500)]);
     return ['ok' => false, 'error' => 'wasender_rejected'];
 }
 
