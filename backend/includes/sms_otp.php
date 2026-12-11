@@ -60,7 +60,16 @@ function sms_otp_required(): bool
 function wasender_token(): string
 {
     // Channel token (wsk_...) from the server env only. Never hard-code it.
-    return trim((string) get_env_var('WASENDER_TOKEN', ''));
+    $token = trim((string) get_env_var('WASENDER_TOKEN', ''));
+    // Tolerate common copy mistakes in the server .env file: a leading
+    // "Bearer " or surrounding quotes break the API call (HTTP 401).
+    if (stripos($token, 'Bearer ') === 0) {
+        $token = trim(substr($token, 7));
+    }
+    if (strlen($token) >= 2 && ($token[0] === '"' || $token[0] === "'") && $token[strlen($token) - 1] === $token[0]) {
+        $token = trim(substr($token, 1, -1));
+    }
+    return $token;
 }
 
 function wasender_digits_only(string $phone): string
@@ -122,6 +131,7 @@ function sms_gateway_send(string $phone, string $message, string $messageId): ar
 
     $timeout = max(3, (int) get_env_var('WASENDER_TIMEOUT', 15));
     $latestError = '';
+    $latestCode = '';
     $latestStatus = 0;
 
     // At most 3 tries. Retry only for a network error, 429, 503, or a
@@ -159,6 +169,7 @@ function sms_gateway_send(string $phone, string $message, string $messageId): ar
             }
             $latestStatus = $status;
             $latestError = is_array($data) ? (string) ($data['error']['message'] ?? '') : '';
+            $latestCode = is_array($data) ? (string) ($data['error']['code'] ?? '') : '';
             if ($latestError === '') {
                 $latestError = substr((string) $body, 0, 500);
             }
@@ -172,6 +183,7 @@ function sms_gateway_send(string $phone, string $message, string $messageId): ar
         sms_otp_log('wasender_try_failed', [
             'attempt' => $attempt,
             'status' => $latestStatus,
+            'code' => $latestCode,
             'error' => $latestError,
         ]);
 
@@ -181,7 +193,34 @@ function sms_gateway_send(string $phone, string $message, string $messageId): ar
         sleep($attempt === 1 ? 2 : 4);
     }
 
-    return ['ok' => false, 'error' => $latestStatus === 0 ? 'wasender_unreachable' : 'wasender_rejected', 'message_id' => null];
+    return ['ok' => false, 'error' => $latestStatus === 0 ? 'wasender_unreachable' : 'wasender_rejected', 'message_id' => null, 'status' => $latestStatus, 'code' => $latestCode, 'detail' => $latestError];
+}
+
+/**
+ * True only when Wasender accepted a code for this phone and purpose in
+ * the last 10 minutes. After registration, login demands the OTP step.
+ * Before that first success, a wrong token or a disconnected number
+ * would lock every user out, so login falls back to password only.
+ * The moment one real send works, the next login demands the code.
+ *
+ * Registration is not gated by this: the register gate already treats
+ * a missing ticket as "OTP not enforced" (fail-open) and the app's
+ * phone path shows the details form on a send error, so a blocked
+ * Wasender never traps a user on the OTP page.
+ */
+function sms_otp_wasender_proven(mysqli $conn, string $phone, string $purpose): bool
+{
+    $since = date('Y-m-d H:i:s', time() - 600);
+    $stmt = $conn->prepare(
+        "SELECT id FROM sms_otp_challenges
+         WHERE phone = ? AND purpose = ? AND status IN ('pending', 'verified')
+           AND created_at > ? LIMIT 1"
+    );
+    $stmt->bind_param('sss', $phone, $purpose, $since);
+    $stmt->execute();
+    $found = $stmt->get_result()->fetch_assoc() !== null;
+    $stmt->close();
+    return $found;
 }
 
 /**

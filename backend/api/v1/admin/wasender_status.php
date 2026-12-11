@@ -77,8 +77,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         json_error('phone is required for a test send', 400);
     }
     $sent = sms_gateway_send($phone, $message, 'admin-test');
-    $out['testSend'] = ['ok' => $sent['ok'], 'error' => $sent['error']];
-    http_response_code($sent['ok'] ? 200 : 502);
+    $out['testSend'] = [
+        'ok' => $sent['ok'],
+        'error' => $sent['error'],
+        'status' => $sent['status'] ?? null,
+        'code' => $sent['code'] ?? null,
+        'detail' => $sent['detail'] ?? null,
+        'message_id' => $sent['message_id'] ?? null,
+    ];
 }
 
 json_success('Wasender settings on this server', $out);
