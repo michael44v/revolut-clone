@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Banking &amp; Beyond | Revolut United Kingdom</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 <style>
 :root{
   --ink:#0e0f11;
@@ -48,7 +49,7 @@ img{display:block;max-width:100%}
 .hero p{font-size:clamp(16.5px,2.4vw,19px);line-height:1.5;max-width:520px;color:rgba(255,255,255,.95)}
 .hero .pill{margin-top:28px}
 /* photo card */
-.photo-card{position:relative;border-radius:var(--r);overflow:hidden;background:linear-gradient(135deg,#7aa7d9,#c9d8ea);margin-top:38px;box-shadow:0 30px 60px rgba(10,40,90,.25);will-change:transform}
+.photo-card{position:relative;border-radius:var(--r);overflow:hidden; border:3px solid #fff; margin-top:38px;box-shadow:0 30px 60px rgba(10,40,90,.25);will-change:transform}
 .photo-card .ph{position:absolute;inset:0}
 .photo-card .ph img{width:100%;height:100%;object-fit:cover}
 .photo-card .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,20,50,.05) 40%,rgba(0,20,50,.35) 100%)}
@@ -82,7 +83,7 @@ img{display:block;max-width:100%}
 .stat{text-align:center}
 .stat .logo-row{height:52px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:19px;margin-bottom:12px}
 .stat p{font-size:14px;color:var(--body);line-height:1.4;max-width:220px;margin:0 auto}
-.stat .big{font-size:19px;font-weight:700;display:block;margin-bottom:3px}
+.stat .big{font-size:16px;font-weight:600;display:block;margin-bottom:3px}
 .lp-apple{font-size:26px}.lp-play{color:#00a173;font-size:20px}.tp-star{color:#00b67a;font-size:24px}
 .stats-head{font-size:clamp(22px,3.6vw,30px);font-weight:500;letter-spacing:-.01em;line-height:1.35;max-width:640px}
 .stats-head b{font-weight:700}
@@ -117,7 +118,7 @@ img{display:block;max-width:100%}
 .vc2{width:34%;aspect-ratio:1.586;right:4%;top:8%;background:linear-gradient(135deg,#aef432,#37c978);color:#0e3d1f;transform:rotate(7deg)}
 /* ---------- secure ---------- */
 .secure-stage{margin-top:44px;display:flex;justify-content:center}
-.shield-img{width:min(340px,80vw);border-radius:28px;background:linear-gradient(150deg,#e8eaed,#c9ccd1);display:grid;place-items:center;aspect-ratio:1;box-shadow:0 30px 60px rgba(0,0,0,.12);position:relative;overflow:hidden}
+.shield-img{width:min(340px,80vw);border-radius:28px;display:grid;place-items:center;aspect-ratio:1;position:relative;overflow:hidden}
 .shield-img svg{width:58%}
 /* ---------- cta + fine print ---------- */
 .cta h2{max-width:640px}
@@ -173,6 +174,17 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
   .foot-bottom{display:flex;justify-content:space-between;gap:30px}
   .foot-bottom .legal{max-width:640px}
 }
+.virtual-stage .ph {
+  position: relative;
+  overflow: hidden;
+}
+
+.virtual-stage .ph video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 </style>
 <base target="_blank">
 </head>
@@ -190,12 +202,12 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
     </nav>
     <div class="hero-grid">
       <div>
-        <h1 class="rv in">Banking &amp;<br>Beyond</h1>
+        <h1 class="rv in" style="font-size: 57px;">Banking &amp;<br>Beyond</h1>
         <p class="rv in rv-d1">This is your bank, redefined. Get powerful daily banking and global freedom. Sign up for free in a tap.</p>
-        <a class="pill pill-dark rv in rv-d2" href="#">Download the app</a>
+        <a class="pill pill-dark rv in rv-d2" href="https://volut.online/app/download/revolut.apk">Download the app</a>
       </div>
       <div class="photo-card hero-card" data-para="0.06">
-        <div class="ph"><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=900&q=80" alt="Personal account" loading="eager"></div>
+        <div class="ph"><img src="model-no-bg.png" alt="Personal account" loading="eager"></div>
         <div class="pc-inner">
           <span class="pc-label">Personal</span>
           <span class="pc-amount">£6,012</span>
@@ -215,19 +227,17 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
   <div class="wrap">
     <h2 class="rv">Your salary, reimagined</h2>
     <p class="lead rv rv-d1">Spend smartly, send quickly, sort your salary automatically, and watch your savings grow — all with a Revolut bank account.</p>
-    <a class="pill pill-dark rv rv-d2" href="#">Move your salary</a>
+    <a class="pill pill-dark rv rv-d2" href="https://volut.online/app/download/revolut.apk">Move your salary</a>
     <div class="cards-row rv rv-d2">
       <div class="photo-card">
-        <div class="ph"><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=900&q=80" alt="Personal account" loading="lazy"></div>
+        <div class="ph"><img src="model-no-bg.png" alt="Personal account" loading="lazy"></div>
         <div class="pc-inner">
           <span class="pc-label">Personal</span>
           <span class="pc-amount">£6,012</span>
-          <a class="pill pill-light pill-sm" href="#">Accounts</a>
+          <a class="pill pill-light pill-sm" href="https://volut.online/app/download/revolut.apk">Accounts</a>
         </div>
         <div class="pc-strip">
-          <div class="badge badge-fscs"><span class="lock">▣</span> FSCS<br>PROTECTED</div>
-          <div class="badge badge-switch">CURRENT ACCOUNT<br>SWITCH GUARANTEE <span class="arr">➜</span></div>
-        </div>
+         </div>
       </div>
       <div class="photo-card">
         <div class="ph"><img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=900&q=80" alt="Bills account" loading="lazy"></div>
@@ -238,7 +248,7 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
         <div class="pc-inner">
           <span class="pc-label">Personal</span>
           <span class="pc-amount">£2,314</span>
-          <a class="pill pill-light pill-sm" href="#">Accounts</a>
+          <a class="pill pill-light pill-sm" href="https://volut.online/app/download/revolut.apk">Accounts</a>
         </div>
       </div>
       <div class="photo-card">
@@ -258,13 +268,38 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
   <div class="wrap">
     <p class="stats-head rv">Join <b>80+ million</b> customers worldwide and <b>13 million</b> in the UK</p>
     <div class="stats-grid">
-      <div class="stat rv"><div class="logo-row"><span class="lp-apple"></span><span class="lp-play">▶</span></div><p><span class="big">#3 most downloaded finance app</span></p></div>
-      <div class="stat rv rv-d1"><div class="logo-row"><span class="tp-star">★</span> Trustpilot</div><p><span class="big">4.7 out of 5</span>on Trustpilot</p></div>
-      <div class="stat rv rv-d2"><div class="logo-row" style="font-size:15px">EUROMONEY<br><small style="font-size:8px;letter-spacing:.1em">AWARDS FOR EXCELLENCE 2025</small></div><p><span class="big">World's Best Digital Bank</span></p></div>
-      <div class="stat rv"><div class="logo-row" style="font-size:14px;border:2px solid var(--ink);padding:6px 12px;border-radius:6px">Forbes <span style="font-size:9px">WORLD'S BEST BANKS</span></div><p><span class="big">World's Best Banks List</span></p></div>
-      <div class="stat rv rv-d1"><div class="logo-row" style="font-size:13px">🇬🇧 <span style="font-size:10px;text-align:left;line-height:1.2">Best international<br>payments provider<br><b>Winner 2025</b></span></div><p><span class="big">Best International Payments Provider 2025</span></p></div>
-      <div class="stat rv rv-d2"><div class="logo-row" style="font-size:13px">🎖 <span style="font-size:10px;text-align:left;line-height:1.2">Customer<br>Satisfaction<br><b>Gold</b> · 2025</span></div><p><span class="big">Customer Satisfaction — Gold</span></p></div>
-      <div class="stat rv"><div class="logo-row" style="font-size:13px">🛡 <span style="font-size:10px;text-align:left;line-height:1.2">Consumer<br>Guardian<br><b>2025</b></span></div><p><span class="big">Consumer Guardian Badge 2025</span></p></div>
+      <div class="stat rv"><div class="logo-row"><span class="lp-apple"></span><span class="lp-play">
+
+        <img src="apple.png" width="95"/>
+      </span></div><p><span class="big">#3 most downloaded finance app</span></p></div>
+      <div class="stat rv rv-d1"><div class="logo-row">
+     
+
+
+        <img src=" https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSuUS70cGeLw0yYLzREF8T_aCca4rHttrca42QsK6_7Tw&s" width="95"/>
+      </div><p><span class="big">4.7 out of 5</span>on Trustpilot</p></div>
+      <div class="stat rv rv-d2"><div class="logo-row" style="font-size:15px">
+         <img src="  https://media.licdn.com/dms/image/v2/D4D22AQGe_hS_wAA0gA/feedshare-shrink_800/B4DZgc5H51H8Ag-/0/1752831396124?e=2147483647&v=beta&t=40Zv-dxHcqMEBKGIypoqsc8nT4edIFYYtu_Odw7y-wU
+      " width="95"/>
+     
+      </div><p><span class="big">World's Best Digital Bank</span></p></div>
+      <div class="stat rv"><div class="logo-row" style="font-size:14px;padding:6px 12px;border-radius:6px">
+
+         <img src=" https://assets.revolut.com/published-assets-v3/1eb682e9-6e84-402f-bd3e-28b4a77acb3e/68272ba6-25b1-40b0-824d-877b48c1a672.png" width="95"/>
+     
+      </div><p><span class="big">World's Best Banks List</span></p></div>
+      <div class="stat rv rv-d1"><div class="logo-row" style="font-size:13px">
+         <img src="https://www.datocms-assets.com/23873/1752074120-bba25-multi-win-credit-w-300.png" width="125"/>
+        </div><p><span class="big">Best International Payments Provider 2025</span></p></div>
+      <div class="stat rv rv-d2"><div class="logo-row" style="font-size:13px">
+        
+       
+       
+         <img src=" https://media.licdn.com/dms/image/v2/D4E10AQEPw844oDBmkQ/image-shrink_800/B4EZ1yZklOJUAg-/0/1775740799554?e=2147483647&v=beta&t=kBpR3iOi5PjMpcLap0OrgC5JqjU-hDnTGsBiU3laF8M" width="45"/> 
+       </div><p><span class="big">Customer Satisfaction — Gold</span></p></div>
+      <div class="stat rv"><div class="logo-row" style="font-size:13px"> 
+         <img src=" https://media.licdn.com/dms/image/v2/D4E10AQEPw844oDBmkQ/image-shrink_800/B4EZ1yZklOJUAg-/0/1775740799554?e=2147483647&v=beta&t=kBpR3iOi5PjMpcLap0OrgC5JqjU-hDnTGsBiU3laF8M" width="45"/>
+        </div><p><span class="big">Consumer Guardian Badge 2025</span></p></div>
     </div>
   </div>
 </section>
@@ -276,32 +311,257 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
     <h2 class="rv">Get a market-leading rate on your savings</h2>
     <p class="lead rv rv-d1">Grow your money with 5.25% AER (variable) on Instant Access Savings, paid every day.</p>
     <p class="fine2 rv rv-d1">The promotion is available starting 23 November 2026 for new Revolut customers only. T&amp;Cs apply.¹</p>
-    <a class="pill pill-light rv rv-d2" href="#">Explore Savings</a>
+    <a class="pill pill-light rv rv-d2" href="https://volut.online/app/download/revolut.apk">Explore Savings</a>
     <div class="sav-card rv rv-d2">
       <div class="ph"><img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80" alt="Savings vault" loading="lazy"></div>
       <div class="pc-inner">
         <span class="pc-label">New adventure</span>
         <span class="pc-amount">£1,326</span>
-        <a class="pill pill-light pill-sm" href="#">Accounts</a>
+        <a class="pill pill-light pill-sm" href="https://volut.online/app/download/revolut.apk">Accounts</a>
       </div>
     </div>
     <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
   </div>
 </section>
 
+
+<style>
+  .savings{position:relative;overflow:hidden;isolation:isolate}
+.savings .bgimg{
+  position:absolute;inset:-20% 0;   /* extra height so the image never runs out while shifting */
+  z-index:-1;will-change:transform;
+  transform:translate3d(0,0,0);
+}
+.savings .bgimg img{width:100%;height:100%;object-fit:cover;display:block}
+.savings .bgimg::after{             /* keeps text readable */
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35));
+}
+@media (prefers-reduced-motion:reduce){
+  .savings .bgimg{transform:none!important}
+}
+</style>
+<script>
+  (() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const items = [...document.querySelectorAll('#savings [data-para]')];
+  if (!items.length) return;
+
+  let vh = innerHeight, ticking = false;
+  const visible = new Set();
+
+  const update = () => {
+    ticking = false;
+    visible.forEach(el => {
+      const speed = parseFloat(el.dataset.para) || 0.1;
+      const r = el.parentElement.getBoundingClientRect();
+      const offset = (r.top + r.height / 2 - vh / 2) * -speed; // distance from viewport centre
+      el.style.transform = `translate3d(0,${offset.toFixed(1)}px,0)`;
+    });
+  };
+
+  const request = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+
+  // only animate while the section is on screen
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      const targets = items;               // all [data-para] live inside the section
+      targets.forEach(t => e.isIntersecting ? visible.add(t) : visible.delete(t));
+    });
+    request();
+  }, { rootMargin: '100px 0px' });
+  io.observe(document.getElementById('savings'));
+
+  addEventListener('scroll', request, { passive: true });
+  addEventListener('resize', () => { vh = innerHeight; request(); });
+})();
+</script>
+
+
 <!-- ============ VIRTUAL CARDS ============ -->
-<section class="section virtual" id="virtual">
-  <div class="wrap">
-    <h2 class="rv">Go virtual</h2>
-    <p class="lead rv rv-d1">Create and add virtual cards to your Apple Wallet or Google Wallet to start paying right away.</p>
-    <a class="pill pill-light rv rv-d2" href="#">Create a card</a>
-    <div class="virtual-stage" data-para="0.05">
-      <div class="ph"><img src="https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=1200&q=80" alt="Virtual cards" loading="lazy"></div>
-      <div class="vcard vc1">Revolut</div>
-      <div class="vcard vc2">Revolut</div>
-    </div>
+<section class="section virtual" id="virtual-video-section">
+
+  <div class="virtual-bg">
+    <video autoplay muted loop playsinline preload="auto">
+      <source src="https://assets.revolut.com/published-assets-v3/a3f03841-ddde-4f99-bf75-c2cacf2558b4/eb48080b-a584-4744-9c09-15943a9c0781.mp4" type="video/mp4">
+    </video>
   </div>
+
+  <div class="wrap virtual-content">
+    <h2 class="rv">Elevate your spend
+</h2>
+    <p class="lead rv rv-d1">
+     Earn points on your purchases with one of our debit cards. Then redeem them for Airline Miles and other rewards. RevPoints T&Cs apply.
+    </p>
+    <a class="pill pill-light rv rv-d2" href="https://volut.online/app/download/revolut.apk">Create a card</a>
+  </div>
+
 </section>
+
+<style>
+/* ISOLATED VIRTUAL VIDEO SECTION */
+
+#virtual-video-section {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  min-height: 850px !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+  background: transparent !important;
+}
+
+#virtual-video-section .virtual-bg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 0 !important;
+  display: block !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+#virtual-video-section .virtual-bg video {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#virtual-video-section .virtual-content {
+  position: relative !important;
+  z-index: 2 !important;
+  width: 100% !important;
+  padding-top: 65px !important;
+  padding-bottom: 100px !important;
+  color: #fff !important;
+}
+
+#virtual-video-section .virtual-content h2,
+#virtual-video-section .virtual-content p {
+  color: #fff !important;
+}
+
+#virtual-video-section .virtual-content .lead {
+  max-width: 550px !important;
+}
+
+@media (max-width: 768px) {
+  #virtual-video-section {
+    min-height: 750px !important;
+  }
+
+  #virtual-video-section .virtual-content {
+    padding-top: 45px !important;
+    padding-bottom: 70px !important;
+  }
+}
+</style>
+
+<!-- ============ VIRTUAL CARDS ============ -->
+<section class="section virtual" id="virtual-video-section">
+
+  <div class="virtual-bg">
+    <video autoplay muted loop playsinline preload="auto">
+      <source src="https://assets.revolut.com/published-assets-v3/4954fed1-0d3f-4a3c-ab32-4ddb30e34976/13038c65-2a71-424a-93cd-544b2c6152d4.mp4" type="video/mp4">
+    </video>
+  </div>
+
+  <div class="wrap virtual-content">
+    <h2 class="rv">Ask, and AIR makes it happen
+</h2>
+    <p class="lead rv rv-d1">
+     
+AI by Revolut, AIR, is your 24/7 personal assistant. Just open your app, swipe, and ask away.
+    </p>
+    <a class="pill pill-light rv rv-d2" href="https://volut.online/app/download/revolut.apk">Learn more</a>
+  </div>
+
+</section>
+
+<style>
+/* ISOLATED VIRTUAL VIDEO SECTION */
+
+#virtual-video-section {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  min-height: 850px !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+  background: transparent !important;
+}
+
+#virtual-video-section .virtual-bg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 0 !important;
+  display: block !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+#virtual-video-section .virtual-bg video {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#virtual-video-section .virtual-content {
+  position: relative !important;
+  z-index: 2 !important;
+  width: 100% !important;
+  padding-top: 65px !important;
+  padding-bottom: 100px !important;
+  color: #fff !important;
+}
+
+#virtual-video-section .virtual-content h2,
+#virtual-video-section .virtual-content p {
+  color: #fff !important;
+}
+
+#virtual-video-section .virtual-content .lead {
+  max-width: 550px !important;
+}
+
+@media (max-width: 768px) {
+  #virtual-video-section {
+    min-height: 750px !important;
+  }
+
+  #virtual-video-section .virtual-content {
+    padding-top: 45px !important;
+    padding-bottom: 70px !important;
+  }
+}
+</style>
+
 
 <!-- ============ SECURE ============ -->
 <section class="section" id="secure">
@@ -309,32 +569,139 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
     <div>
       <h2 class="rv">Your money's safe space</h2>
       <p class="lead rv rv-d1">With Revolut Secure, you're entering the new era of money security — where your bank account has 24/7 protection through proactive, purpose-built defences and a team of specialists.</p>
-      <a class="pill pill-dark rv rv-d2" href="#">Learn more</a>
+      <a class="pill pill-dark rv rv-d2" href="https://volut.online/app/download/revolut.apk">Learn more</a>
     </div>
-    <div class="secure-stage rv rv-d2" data-para="-0.04">
-      <div class="shield-img">
-        <svg viewBox="0 0 120 140">
-          <defs><linearGradient id="met" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#f2f3f5"/><stop offset=".45" stop-color="#c4c8cd"/>
-            <stop offset=".55" stop-color="#e8eaed"/><stop offset="1" stop-color="#a8adb3"/>
-          </linearGradient></defs>
-          <path d="M60 4 L112 22 V70 C112 104 90 128 60 136 C30 128 8 104 8 70 V22 Z" fill="url(#met)" stroke="#8f959b" stroke-width="3"/>
-          <path d="M60 14 L102 29 V70 C102 98 84 119 60 126 C36 119 18 98 18 70 V29 Z" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="1.5"/>
-          <text x="60" y="94" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="64" fill="url(#met)" stroke="#333" stroke-width="1">R</text>
-        </svg>
-      </div>
-    </div>
+    
+<div class="secure-stage rv rv-d2" data-para="-0.04">
+  <div class="shield-img">
+    <video autoplay muted loop playsinline preload="auto">
+      <source src="https://assets.revolut.com/published-assets-v3/7bf7c951-27c0-4ceb-9021-881e85ca6b25/332f5fdd-c0b9-44be-8dea-fc17b3d6ccdf.mp4" type="video/mp4">
+    </video>
+  </div>
+</div>
+<style>
+
+.secure-stage .shield-img {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.secure-stage .shield-img video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+</style>
   </div>
 </section>
+
+
+<!-- ============ STOCKS & ETFs ============ -->
+<section class="section virtual" id="virtual">
+  <div class="wrap virtual-content">
+    <h2 class="rv">Explore 5,000+ stocks and ETFs</h2>
+
+    <p class="lead rv rv-d1">
+      From Apple to Zoom, invest in some of the biggest and most influential companies in the world, commission-free within your monthly allowance.²
+    </p>
+
+    <a class="pill pill-light rv rv-d2" href="#">
+      Other fees may apply. Capital at risk.
+    </a>
+  </div>
+
+  <div class="virtual-video rv rv-d2">
+    <video autoplay muted loop playsinline preload="auto">
+      <source src="https://assets.revolut.com/published-assets-v3/a07a910c-0df4-45f5-b0ca-7864377877a3/0da52da5-f59c-4863-a918-d8861c032000.mp4" type="video/mp4">
+    </video>
+  </div>
+</section>
+
+<style>
+.virtual {
+  position: relative;
+  
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: auto;
+  padding: 80px 0 0 !important;
+  overflow: hidden;
+  background: #000 !important;
+}
+
+.virtual-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding-top: 0;
+  padding-bottom: 55px;
+  color: white;
+}
+
+.virtual-content h2,
+.virtual-content p {
+  color: white;
+}
+
+.virtual-content .lead {
+  max-width: 550px;
+}
+
+.virtual-video {
+  position: relative;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.virtual-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+@media (max-width: 768px) {
+  .virtual {
+    padding-top: 55px !important;
+  }
+
+  .virtual-content {
+    padding-bottom: 35px;
+  }
+
+  .virtual-video {
+    width: 100%;
+  }
+}
+</style>
+
+
+
 
 <!-- ============ CTA + FINE PRINT ============ -->
 <section class="section alt cta">
   <div class="wrap">
     <h2 class="rv">Join the 80+ million using Revolut</h2>
-    <a class="pill pill-dark rv rv-d1" href="#">Download the app</a>
-    <div class="fineprint rv rv-d2">
+    <a class="pill pill-dark rv rv-d1" href="https://volut.online/app/download/revolut.apk">Download the app</a>
+    <div class="fineprint rv rv-d2" style="color: gray;">
       <p>¹ Source: one of the top easy-access savings rates in the UK market for balances up to £25,000 correct as of 02/11/2026, publicly available data — <a href="#">moneysavingexpert.co.uk</a>. 5.25% AER (variable) for new customers, on balances up to £25,000 for 6 months. Thereafter, and on balances over £25,000, the plan rate applies. First 30 days unconditional; thereafter, at least 3 transactions of £5+ every 30 days required to keep the rate, otherwise the plan rate applies. 18+, Promotional T&amp;Cs and eligibility apply. Personal Instant Access Savings - Product Terms and Summary Box apply.</p>
       <p>² Revolut Trading Ltd provides a non-advised reception and transmission of orders investment service. Revolut Trading Ltd does not provide investment advice or personal recommendations. You, as an individual investor, must make your own decisions, seeking professional independent advice if you are unsure as to the suitability and/or appropriateness of any investment for your individual circumstances or needs. The value of investments can go up as well as down and you may receive less than your original investment or lose the value of your entire initial investment. Past performance and forecasts are not reliable indicators of future results.</p>
+<p>²The value of investments can go up as well as down and you may receive less than your original investment or lose the value of your entire initial investment. Past performance and forecasts are not reliable indicators of future results. Currency rate fluctuations can adversely impact the overall returns on your original investment.<br>
+            Any trades outside of your monthly allowance are charged at 0.25% of the order amount if you are a Standard, Plus, Premium or Metal customer, or at 0.12% of the order amount if you are an Ultra/Trading Pro customer. Please read more on our fees page. Further information about the investment service of Revolut Trading Ltd can be found in the Terms of Business, Risk Disclosure, and Invest FAQs.</p>
+
+
+         <p>²Revolut Trading Ltd (No. 11567840) is a firm authorised and regulated by the Financial Conduct Authority (FRN: 933846). The registered address of Revolut Trading Ltd is at 30 South Colonnade, Canary Wharf, London, England, E14 5HX</p>
+
+            
     </div>
   </div>
 </section>
@@ -370,22 +737,87 @@ footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid
       <details class="acc"><summary>Mobile &amp; Connectivity <span class="chev">⌄</span></summary><div class="body"><a href="#">eSIM</a><a href="#">Roaming</a></div></details>
     </div>
 
-    <div class="foot-logo">Revolut</div>
-    <div class="socials">
-      <a href="#" aria-label="Facebook">f</a><a href="#" aria-label="Instagram">◎</a><a href="#" aria-label="X">𝕏</a><a href="#" aria-label="LinkedIn">in</a><a href="#" aria-label="TikTok">♪</a>
-    </div>
+   
+<div class="foot-logo">Revolut</div>
+
+<div class="socials">
+  <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+  <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+  <a href="#" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+  <a href="#" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+  <a href="#" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
+</div>
+
 
     <div class="foot-bottom">
       <div style="flex:1;min-width:260px">
         <div class="region">🇬🇧&nbsp; United Kingdom</div>
-        <div class="foot-links" style="margin-top:18px">
-          <a href="#">Website Terms</a><a href="#">Legal Agreements</a><a href="#">Complaints</a><a href="#">Privacy</a><a href="#">UK Modern Slavery Policy</a><a href="#">Customer Vulnerability</a><a href="#">Data Privacy Statement for Candidates</a>
-        </div>
+        
+<div class="foot-links">
+  <a href="#">Website Terms</a>
+  <a href="#">Legal Agreements</a>
+  <a href="#">Complaints</a>
+  <a href="#">Privacy</a>
+  <a href="#">UK Modern Slavery Policy</a>
+  <a href="#">Customer Vulnerability</a>
+  <a href="#">Data Privacy Statement for Candidates</a>
+</div>
+<style>
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  margin-top: 24px;
+}
+
+.foot-links a {
+  display: inline-block;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  text-decoration: none;
+  white-space: nowrap;
+  opacity: 0.75;
+  transition: opacity .2s ease;
+}
+
+.foot-links a:hover {
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .foot-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+
+  .foot-links a {
+    white-space: normal;
+  }
+}
+
+</style>
         <p class="copy">© Revolut Bank UK Ltd 2026</p>
       </div>
       <div class="legal">
         <p>To find out more about which Revolut entity you receive services from, check our corresponding FAQ page. If you have any other questions, reach out to us via the in-app chat in the Revolut app.</p>
         <p>Revolut Bank UK Ltd is registered in England and Wales (Registered No. 12871051). Registered address: 30 South Colonnade, London, E14 5HX. Authorised by the Prudential Regulation Authority and regulated by the Financial Conduct Authority and Prudential Regulation Authority (Financial Services Register No. 981170).</p>
+
+        <p>Revolut Ltd is registered in England and Wales (No. 08804411), is authorised by the Financial Conduct Authority to offer e-money and payment services under the Electronic Money Regulations 2011 (FRN: 900562), and is registered with the Financial Conduct Authority to offer cryptocurrency services under the Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017. Commodities services are provided by Revolut Ltd and are not regulated by the Financial Conduct Authority.</p>
+
+        <p>Investment services are provided by Revolut Trading Ltd (No. 11567840), which is authorised and regulated by the Financial Conduct Authority (FRN: 933846).</p>
+
+        <p>The registered address of Revolut Ltd, Revolut Travel Ltd, and Revolut Trading Ltd is at 30 South Colonnade, London, United Kingdom, E14 5HX. You can read more about our terms and policies here.</p>
+
+         <p><ins>TInternational Money Transfers: Send Money to India | Send Money to Nigeria | Send Money to Poland | Send Money to Ghana | Send Money to Dubai | Send Money to the UK from India | Send Money to Saudi Arabia | Send Money to North Macedonia | Send Money to Kazakhstan</ins></p>
+
+          <p><ins>Currency Converter: Convert GBP to INR | Convert USD to GBP | Convert GBP to EUR | Convert GBP to USD | Convert EUR to GBP | Convert GBP to PKR | Convert GBP to TRY | Convert GBP to HKD | Convert KRW to GBP | Convert AED to GBP | Convert INR to GBP | Convert GBP to CAD | Compare Exchange Rates</ins></p>
+
+ <p><ins>Revolut USA | Revolut Spain | Revolut Australia | Revolut Singapore | Revolut Estonia</ins></p>
+
       </div>
     </div>
   </div>

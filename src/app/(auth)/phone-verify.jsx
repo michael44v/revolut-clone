@@ -1,55 +1,101 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
+  TextInput,
   TouchableOpacity,
+  Pressable,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, AlertCircle, ShieldCheck } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import OtpVerifyStep from '../../components/OtpVerifyStep';
+
+const CODE_LENGTH = 6;
+
+const maskPhone = (phone = '') => {
+  const last4 = phone.slice(-4);
+  const cc = phone.startsWith('+1') ? '+1' : phone.slice(0, 4);
+  return `${cc} •••• ${last4}`;
+};
 
 export default function PhoneVerifyScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { sendOtp, verifyOtp } = useAuth();
+  const { verifyOtp } = useAuth();
   const params = useLocalSearchParams();
   const phone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
+
+  const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const inputRef = useRef(null);
 
   const fieldBg = colors.cardSecondary || colors.card;
 
-  const handleBack = () => {
-    router.back();
+  const handleVerify = async (value) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await verifyOtp(phone, 'register', value);
+      if (!res?.success) {
+        setError(res?.message || 'That code is not correct.');
+        setCode('');
+        inputRef.current?.focus();
+        return;
+      }
+      const ticket = res.data?.registerTicket;
+      if (!ticket) {
+        setError('Verification expired. Please go back and try again.');
+        setCode('');
+        return;
+      }
+      // No account is created here; the ticket goes back to the register page.
+      router.replace({
+        pathname: '/(auth)/register',
+        params: { verifiedPhone: phone, registerTicket: ticket },
+      });
+    } catch (e) {
+      setError('Something went wrong. Please try again.');
+      setCode('');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Code checked by the server. On success the server gives a one-time
-  // ticket; we carry it back to the registration page, where the user
-  // enters name and password and taps Create Account. No account is
-  // created here.
-  const handleVerify = async (code) => {
-    const res = await verifyOtp(phone, 'register', code);
-    if (!res?.success) {
-      return { success: false, message: res?.message || 'That code is not correct.' };
-    }
-    const ticket = res.data?.registerTicket;
-    if (!ticket) {
-      return { success: false, message: 'Verification expired. Please request a new code.' };
-    }
-    router.replace({
-      pathname: '/(auth)/register',
-      params: { verifiedPhone: phone, registerTicket: ticket },
-    });
-    return { success: true };
+  const handleChange = (text) => {
+    if (loading) return;
+    const digits = text.replace(/\D/g, '').slice(0, CODE_LENGTH);
+    setCode(digits);
+    if (error) setError('');
+    if (digits.length === CODE_LENGTH) handleVerify(digits);
   };
 
-  const handleResend = async () => sendOtp(phone, 'register');
+  const renderBox = (i) => {
+    const char = code[i];
+    const active = !loading && i === Math.min(code.length, CODE_LENGTH - 1);
+    return (
+      <View
+        key={i}
+        style={[
+          styles.box,
+          { backgroundColor: active ? colors.card : fieldBg },
+          active && { backgroundColor: colors.border || '#3a3a3c' },
+        ]}
+      >
+        {char ? (
+          <Text style={[styles.boxText, { color: colors.text }]}>{char}</Text>
+        ) : active ? (
+          <View style={[styles.caret, { backgroundColor: colors.text }]} />
+        ) : null}
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -57,41 +103,22 @@ export default function PhoneVerifyScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.header}>
-            <TouchableOpacity
-              onPress={handleBack}
-              style={[styles.backButton, { backgroundColor: colors.card }]}
-              activeOpacity={0.8}
-            >
-              <ArrowLeft size={22} color={colors.text} />
-            </TouchableOpacity>
-            <Text style={[styles.title, { color: colors.text }]}>Verify your phone</Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Enter the code to confirm your number, then you can finish signing up.
-            </Text>
-          </View>
+        <View style={styles.content}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={[styles.backButton, { backgroundColor: colors.card }]}
+            activeOpacity={0.8}
+          >
+            <ArrowLeft size={22} color={colors.text} />
+          </TouchableOpacity>
 
-          {error ? (
-            <View style={[styles.errorBox, { backgroundColor: colors.dangerLight }]}>
-              <AlertCircle size={16} color={colors.danger} />
-              <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text>
-            </View>
-          ) : null}
+          <Text style={[styles.title, { color: colors.text }]}>Check your Messages</Text>
 
           {!phone ? (
-            <View style={styles.form}>
-              <View style={[styles.noticeBox, { backgroundColor: colors.card }]}>
-                <ShieldCheck size={20} color={colors.primary} />
-                <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
-                  No phone number was given. Go back and enter your number first, then tap Continue
-                  and we will send you a code.
-                </Text>
-              </View>
+            <>
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                No phone number was given. Go back and enter your number first.
+              </Text>
               <TouchableOpacity
                 style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
                 onPress={() => router.replace('/(auth)/register')}
@@ -99,20 +126,41 @@ export default function PhoneVerifyScreen() {
               >
                 <Text style={styles.primaryText}>Back to registration</Text>
               </TouchableOpacity>
-            </View>
+            </>
           ) : (
-            <View style={styles.form}>
-              <OtpVerifyStep
-                colors={colors}
-                fieldBg={fieldBg}
-                phoneLabel={phone}
-                onVerify={handleVerify}
-                onResend={handleResend}
-                onCodeChange={() => setError('')}
-              />
-            </View>
+            <>
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                Please enter the code sent to {maskPhone(phone)}
+              </Text>
+
+              <Pressable onPress={() => inputRef.current?.focus()} style={styles.codeRow}>
+                {[0, 1, 2].map(renderBox)}
+                <Text style={[styles.dash, { color: colors.textSecondary }]}>-</Text>
+                {[3, 4, 5].map(renderBox)}
+
+                <TextInput
+                  ref={inputRef}
+                  value={code}
+                  onChangeText={handleChange}
+                  keyboardType="number-pad"
+                  maxLength={CODE_LENGTH}
+                  autoFocus
+                  caretHidden
+                  editable={!loading}
+                  textContentType="oneTimeCode"
+                  autoComplete="sms-otp"
+                  style={styles.hiddenInput}
+                />
+              </Pressable>
+
+              {loading ? (
+                <ActivityIndicator style={styles.status} color={colors.text} />
+              ) : error ? (
+                <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text>
+              ) : null}
+            </>
           )}
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -120,12 +168,7 @@ export default function PhoneVerifyScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingBottom: 32,
-    flexGrow: 1,
-  },
-  header: { paddingTop: 12, marginBottom: 28 },
+  content: { flex: 1, paddingHorizontal: 24, paddingTop: 12 },
   backButton: {
     width: 48,
     height: 48,
@@ -134,26 +177,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 28,
   },
-  title: { fontSize: 30, fontWeight: '800', letterSpacing: -0.8, marginBottom: 8 },
-  subtitle: { fontSize: 14, lineHeight: 21 },
-  errorBox: {
+  title: { fontSize: 34, fontWeight: '800', letterSpacing: -1, marginBottom: 10 },
+  subtitle: { fontSize: 16, lineHeight: 22, marginBottom: 28 },
+  codeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 12,
-    borderRadius: 14,
-    marginBottom: 16,
   },
-  errorText: { fontSize: 13, fontWeight: '500', flex: 1 },
-  form: { gap: 14 },
-  noticeBox: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'flex-start',
-    padding: 16,
+  box: {
+    width: 52,
+    height: 64,
     borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  noticeText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  boxText: { fontSize: 26, fontWeight: '700' },
+  caret: { width: 2, height: 28, borderRadius: 1 },
+  dash: { fontSize: 18, marginHorizontal: 4 },
+  hiddenInput: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0,
+  },
+  status: { marginTop: 24, alignSelf: 'flex-start' },
+  errorText: { marginTop: 20, fontSize: 14, fontWeight: '500' },
   primaryBtn: {
     height: 54,
     borderRadius: 27,
