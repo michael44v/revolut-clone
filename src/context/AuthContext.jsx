@@ -77,7 +77,7 @@ export const AuthProvider = ({ children }) => {
     return { success: true, isNewUser: Boolean(response.data.isNewUser) };
   };
 
-  // Opens the native Google account chooser; the returned ID token is
+  // Opens Google in the phone browser; the one-time ticket it returns is
   // exchanged for a Revolut session by the backend.
   const loginWithGoogle = async () => {
     try {

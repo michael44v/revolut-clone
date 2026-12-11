@@ -181,6 +181,29 @@ export const authService = {
     };
   },
 
+  /**
+   * Google browser sign-in
+   *   POST /auth/google/browser-complete -> swaps the one-time ticket the
+   *   browser handed back to the app for a normal session
+   */
+  async completeGoogleBrowserLogin(ticket) {
+    const res = await apiRequest('/auth/google/browser-complete', {
+      method: 'POST',
+      body: { ticket },
+    });
+
+    if (res && res.success && res.data) {
+      await financialStore.init(res.data.user.id);
+      return res;
+    }
+
+    return {
+      success: false,
+      message: res?.message || 'Google sign-in expired. Please try again.',
+      data: null,
+    };
+  },
+
   async logout() {
     try {
       await apiRequest('/auth/logout', { method: 'POST' });
