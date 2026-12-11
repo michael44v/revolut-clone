@@ -30,6 +30,8 @@
  *
  * SMS_OTP_REQUIRED may be set to 0 only to roll back to password-only
  * auth. Registration still refuses phone sign-ups when it is 1.
+ *
+ * Send path: plain PHP curl only. No shell_exec() call.
  */
 
 require_once __DIR__ . '/../config/app.php';
