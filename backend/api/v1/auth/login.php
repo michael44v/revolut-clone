@@ -70,10 +70,10 @@ if (user_is_suspended($conn, (int) $user['id'])) {
     json_error('Your account has been suspended. Please contact support.', 403);
 }
 
-// SMS OTP login: when the gateway is configured, an account that has a
-// phone number must prove it by SMS after the password check, before any
-// session is issued. The client then calls /auth/otp/send +
-// /auth/otp/verify and finishes in /auth/otp/login-complete.
+// OTP login: when the code sender is configured, an account that has a
+// phone number must prove it with the WhatsApp code after the password
+// check, before any session is issued. The client then calls
+// /auth/otp/send + /auth/otp/verify and finishes in /auth/otp/login-complete.
 // Accounts without a phone number are unaffected.
 if (sms_otp_required() && !empty($user['phone'])) {
     $otpCode = trim((string) ($input['otpCode'] ?? ''));

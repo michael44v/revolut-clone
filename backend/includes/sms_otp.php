@@ -1,6 +1,10 @@
 <?php
 /**
- * SMS OTP verification via a self-hosted Android SMS gateway.
+ * SMS OTP verification via Wasender (api.wasender.dev), a WhatsApp API.
+ * Codes are delivered as WhatsApp messages, not carrier SMS. The OTP
+ * rules below do not change: hashed codes, 5-minute expiry, one-time
+ * tickets, and a code counts as sent only when Wasender confirms it
+ * (HTTP 2xx with sent:true).
  *
  * Flow rules (enforced here, not by the client):
  *  - A code is usable only while its otp_challenges row is 'pending',
@@ -18,12 +22,12 @@
  *    5 sends per hour per phone and per IP.
  *
  * Server env (backend/.env on the server, never in app code):
- *   SMS_GATEWAY_URL=https://your-android-gateway.example.com/send-sms
- *   SMS_GATEWAY_TOKEN=<long random secret shared with the Android gateway>
+ *   WASENDER_TOKEN=<channel token, wsk_...>  (server only)
  *   SMS_OTP_HASH_KEY=<long random secret, at least 32 chars>
  * Optional:
- *   SMS_OTP_REQUIRED=1|0        (default 1 once the gateway URL is set)
- *   SMS_GATEWAY_TIMEOUT=15      (seconds; default 15)
+ *   SMS_OTP_REQUIRED=1|0        (default 1 once WASENDER_TOKEN is set)
+ *   WASENDER_TIMEOUT=15         (seconds; default 15)
+ *   SMS_GATEWAY_URL / SMS_GATEWAY_TOKEN  legacy keys, ignored now
  *
  * SMS_OTP_REQUIRED may be set to 0 only to roll back to password-only
  * auth. Registration still refuses phone sign-ups when it is 1.
@@ -46,10 +50,26 @@ function sms_otp_required(): bool
     if ($flag === '0' || $flag === 'false' || $flag === 'no') {
         return false;
     }
-    // Off only when no gateway is configured at all, so a fresh deploy
-    // without a gateway keeps the old password-only behaviour instead
-    // of locking every phone user out.
-    return trim((string) get_env_var('SMS_GATEWAY_URL', '')) !== '';
+    // Off only when no Wasender token is configured at all, so a fresh
+    // deploy without a token keeps the old password-only behaviour
+    // instead of locking every phone user out. WASENDER_API_KEY and the
+    // legacy SMS_GATEWAY_TOKEN count as the token too.
+    return wasender_token() !== '';
+}
+
+function wasender_token(): string
+{
+    foreach (['WASENDER_TOKEN', 'WASENDER_API_KEY', 'SMS_GATEWAY_TOKEN'] as $name) {
+        $value = trim((string) get_env_var($name, ''));
+        if ($value !== '') return $value;
+    }
+    return '';
+}
+
+function wasender_digits_only(string $phone): string
+{
+    // Wasender examples use digits only, no plus sign ("2348055697540").
+    return preg_replace('/\D+/', '', $phone) ?? '';
 }
 
 function sms_otp_hash_key(): string
@@ -83,39 +103,37 @@ function sms_otp_log(string $event, array $context = []): void
 }
 
 /**
- * Sends one SMS through the Android gateway.
+ * Sends one WhatsApp text through Wasender.
  *
- * The gateway contract (see docs/SMS_GATEWAY_ANDROID_SETUP.md):
- *   POST {to, message, id} with header "Authorization: Bearer <token>"
- *   -> JSON {"accepted": true, "id": "..."} on success (2xx).
+ * Contract (same as your curl example):
+ *   POST https://api.wasender.dev/messages/text
+ *   {"to": "2348055697540", "body": "Your Revolut verification code 123456..."}
+ *   Header: Authorization: Bearer <WASENDER_TOKEN>
+ *   Success: HTTP 200 {"sent": true, "message": {...}}
  *
- * "accepted" must mean the device handed the message to Android's
- * SmsManager. A 2xx without accepted:true is treated as failure.
+ * Success means Wasender accepted the message for sending. A 2xx
+ * without sent:true is treated as failure.
  *
  * @return array{ok:bool, error:string}
  */
 function sms_gateway_send(string $phone, string $message, string $messageId): array
 {
-    $url = trim((string) get_env_var('SMS_GATEWAY_URL', ''));
-    $token = trim((string) get_env_var('SMS_GATEWAY_TOKEN', ''));
-    $timeout = max(3, (int) get_env_var('SMS_GATEWAY_TIMEOUT', 15));
+    $token = wasender_token();
+    $timeout = max(3, (int) get_env_var('WASENDER_TIMEOUT', get_env_var('SMS_GATEWAY_TIMEOUT', 15)));
 
-    if ($url === '') {
-        return ['ok' => false, 'error' => 'gateway_not_configured'];
-    }
     if ($token === '') {
-        return ['ok' => false, 'error' => 'gateway_token_missing'];
+        return ['ok' => false, 'error' => 'wasender_token_missing'];
     }
     if (!function_exists('curl_init')) {
         return ['ok' => false, 'error' => 'curl_missing'];
     }
 
     $payload = json_encode([
-        'to' => $phone,
-        'message' => $message,
-        'id' => $messageId,
+        'to' => wasender_digits_only($phone),
+        'body' => $message,
     ]);
 
+    $url = 'https://api.wasender.dev/messages/text';
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
@@ -134,19 +152,20 @@ function sms_gateway_send(string $phone, string $message, string $messageId): ar
     curl_close($ch);
 
     if ($body === false || $curlErr !== '') {
-        sms_otp_log('gateway_unreachable', ['status' => $status, 'error' => $curlErr]);
-        return ['ok' => false, 'error' => 'gateway_unreachable'];
+        sms_otp_log('wasender_unreachable', ['status' => $status, 'error' => $curlErr]);
+        return ['ok' => false, 'error' => 'wasender_unreachable'];
     }
 
     $decoded = json_decode((string) $body, true);
-    $accepted = is_array($decoded) && ($decoded['accepted'] ?? null) === true;
+    // Wasender success: {"sent": true, "message": {"id": ..., "status": "pending"}}
+    $sentOk = is_array($decoded) && (($decoded['sent'] ?? null) === true || ($decoded['accepted'] ?? null) === true);
 
-    if ($status >= 200 && $status < 300 && $accepted) {
+    if ($status >= 200 && $status < 300 && $sentOk) {
         return ['ok' => true, 'error' => ''];
     }
 
-    sms_otp_log('gateway_rejected', ['status' => $status, 'body' => substr((string) $body, 0, 300)]);
-    return ['ok' => false, 'error' => 'gateway_rejected'];
+    sms_otp_log('wasender_rejected', ['status' => $status, 'body' => substr((string) $body, 0, 300)]);
+    return ['ok' => false, 'error' => 'wasender_rejected'];
 }
 
 /**
@@ -254,7 +273,7 @@ function sms_otp_send_code(mysqli $conn, string $phone, string $purpose, string 
         sms_otp_log('send_failed', ['challenge_id' => $challengeId, 'purpose' => $purpose, 'error' => $sent['error']]);
         return [
             'ok' => false,
-            'error' => 'The SMS could not be sent right now. Please try again in a minute.',
+            'error' => 'The code could not be sent right now. Please try again in a minute.',
             'challenge_id' => null,
             'expires_at' => null,
         ];
@@ -275,7 +294,7 @@ function sms_otp_verify_code(mysqli $conn, string $phone, string $purpose, strin
 {
     $code = preg_replace('/\D+/', '', trim($code)) ?? '';
     if (strlen($code) !== 6) {
-        return ['ok' => false, 'error' => 'Enter the 6-digit code from the SMS.', 'challenge_id' => null];
+        return ['ok' => false, 'error' => 'Enter the 6-digit code.', 'challenge_id' => null];
     }
 
     $stmt = $conn->prepare(

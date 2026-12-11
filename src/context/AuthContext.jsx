@@ -121,7 +121,7 @@ export const AuthProvider = ({ children }) => {
     return { success: false, message: response.message || 'Registration failed' };
   };
 
-  // SMS OTP helpers. The backend owns every rule (expiry, attempts,
+  // OTP helpers. The backend owns every rule (expiry, attempts,
   // resend limits); these only forward calls and apply finished sessions.
   const sendOtp = async (phone, purpose) => authService.sendOtp(phone, purpose);
   const verifyOtp = async (phone, purpose, code) => authService.verifyOtp(phone, purpose, code);

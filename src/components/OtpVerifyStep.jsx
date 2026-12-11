@@ -1,9 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { MessageSquare } from 'lucide-react-native';
+import { ClipboardPaste, Copy, MessageSquare } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+
+const getClipboardString = async () => {
+  try {
+    return (await Clipboard.getStringAsync()) || '';
+  } catch (_e) {
+    return '';
+  }
+};
+
+const setClipboardString = async (value) => {
+  try {
+    await Clipboard.setStringAsync(value);
+    return true;
+  } catch (_e) {
+    return false;
+  }
+};
 
 /**
- * Shared SMS code step for login and registration.
+ * Shared verification code step for login and registration.
+ * Code arrives on WhatsApp (Wasender). Copy button copies the typed
+ * code; Paste button fills the field from the clipboard (web + native).
  *
  * The backend owns all rules: 5-minute expiry, 5 wrong-try limit, 60s
  * resend cooldown. This component only shows the countdown from the
@@ -56,6 +76,29 @@ export default function OtpVerifyStep({ colors, fieldBg, phoneLabel, onVerify, o
     }
   };
 
+  const handlePaste = async () => {
+    if (busy) return;
+    const text = await getClipboardString();
+    const digits = text.replace(/\D/g, '').slice(0, 6);
+    if (!digits) {
+      setLocalError('No code found in your clipboard. Copy the code first.');
+      return;
+    }
+    setCode(digits);
+    setLocalError('');
+    if (onCodeChange) onCodeChange();
+    inputRef.current?.focus();
+  };
+
+  const handleCopy = async () => {
+    if (!code) return;
+    const ok = await setClipboardString(code);
+    setLocalError(ok ? '' : 'Could not copy the code. Select the code and copy it manually.');
+    if (!ok) return;
+    inputRef.current?.focus();
+    inputRef.current?.setNativeProps?.({ selection: { start: 0, end: code.length } });
+  };
+
   const handleResend = async () => {
     if (cooldown > 0 || resendBusy || busy) return;
     setResendBusy(true);
@@ -80,7 +123,7 @@ export default function OtpVerifyStep({ colors, fieldBg, phoneLabel, onVerify, o
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: 12 }}>
         <MessageSquare size={18} color={colors.primary} />
         <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>
-          We sent a 6-digit code by SMS to {phoneLabel}. It expires in 5 minutes.
+          We sent a 6-digit code on WhatsApp to {phoneLabel}. It expires in 5 minutes.
         </Text>
       </View>
 
@@ -112,13 +155,16 @@ export default function OtpVerifyStep({ colors, fieldBg, phoneLabel, onVerify, o
         <Text style={{ marginTop: 8, fontSize: 13, color: colors.danger }}>{localError}</Text>
       ) : null}
 
-      <TouchableOpacity
-        onPress={() => setCode('')}
-        activeOpacity={0.7}
-        style={{ alignSelf: 'flex-start', marginTop: 8 }}
-      >
-        <Text style={{ fontSize: 13, color: colors.textSecondary }}>Clear code</Text>
-      </TouchableOpacity>
+      <View style={{ flexDirection: 'row', gap: 16, marginTop: 10 }}>
+        <TouchableOpacity onPress={handlePaste} disabled={busy} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <ClipboardPaste size={14} color={colors.primary} />
+          <Text style={{ fontSize: 13, color: colors.primary }}>Paste code</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={handleCopy} disabled={!code || busy} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: code ? 1 : 0.4 }}>
+          <Copy size={14} color={colors.primary} />
+          <Text style={{ fontSize: 13, color: colors.primary }}>Copy code</Text>
+        </TouchableOpacity>
+      </View>
 
       <TouchableOpacity
         onPress={handleResend}

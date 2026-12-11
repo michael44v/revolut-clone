@@ -441,7 +441,7 @@ export default function LoginScreen() {
         }
         router.replace('/(tabs)');
       } else if (res.requiresOtp) {
-        // Password accepted. Send the SMS code now and show the code step.
+        // Password accepted. Send the WhatsApp code now and show the code step.
         // If the send fails, stay on the password step and show the reason.
         const targetPhone = identifier;
         setOtpPhone(targetPhone);
@@ -450,7 +450,7 @@ export default function LoginScreen() {
           setStep('otp');
           setError('');
         } else {
-          setError(sent.message || 'Could not send the SMS code. Please try again.');
+          setError(sent.message || 'Could not send the code. Please try again.');
         }
       } else if (res.requires2fa) {
         setRequires2fa(true);
@@ -521,7 +521,7 @@ export default function LoginScreen() {
     mode === 'email'
       ? 'Enter the email address associated with your account'
       : step === 'otp'
-        ? 'Confirm it is you with the SMS code'
+        ? 'Confirm it is you with the WhatsApp code'
         : step === 'password'
           ? 'Enter your password to continue'
           : 'Enter the phone number associated with your account';
@@ -651,8 +651,8 @@ export default function LoginScreen() {
               </View>
             ) : null}
 
-            {/* SMS OTP step: shown after the password step when the account
-                has a phone number and the gateway is configured. */}
+            {/* OTP step: shown after the password step when the account
+                has a phone number and the code sender is configured. */}
             {showOtpStep ? (
               <OtpVerifyStep
                 colors={colors}

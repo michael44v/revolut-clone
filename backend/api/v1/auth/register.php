@@ -25,7 +25,7 @@ $password = $input['password'] ?? '';
 // Signing up with a phone number (the app's phone flow) sends `phone` instead
 // of `email`. The email stays unset until the user adds one.
 //
-// SMS_OTP_REQUIRED=1 (gateway configured): a phone sign-up is refused
+// SMS_OTP_REQUIRED=1 (code sender configured): a phone sign-up is refused
 // unless `registerTicket` proves a just-verified OTP for this number
 // (issued by /auth/otp/verify). The ticket is consumed here, once.
 // Email sign-ups never need a ticket.
@@ -55,7 +55,7 @@ $otpTicket = null;
 if ($hasPhoneOnly && sms_otp_required()) {
     $ticketToken = trim((string) ($input['registerTicket'] ?? $input['otpTicket'] ?? ''));
     if ($ticketToken === '') {
-        json_error('Verify your phone number with the SMS code before creating the account.', 400);
+        json_error('Verify your phone number with the code before creating the account.', 400);
     }
     $otpTicket = sms_otp_consume_ticket($conn, $ticketToken, SMS_OTP_PURPOSE_REGISTER);
     if (!$otpTicket || !sms_otp_has_verified_challenge($conn, $phone, SMS_OTP_PURPOSE_REGISTER, (int) $otpTicket['challenge_id'])) {

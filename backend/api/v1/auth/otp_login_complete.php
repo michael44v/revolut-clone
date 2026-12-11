@@ -5,7 +5,7 @@
  * Final login step. The client arrives here only after:
  *   1. /auth/login accepted identifier + password and answered
  *      requiresOtp:true (no session was issued), and
- *   2. /auth/otp/verify accepted the SMS code and issued this ticket.
+ *   2. /auth/otp/verify accepted the code and issued this ticket.
  * The ticket is single-use, expires in 5 minutes, and is bound to the
  * verified challenge, so a client cannot skip password or OTP checks.
  */

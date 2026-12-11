@@ -2,9 +2,10 @@
 /**
  * POST /auth/otp/send  { phone, purpose: "register"|"login" }
  *
- * Creates a 6-digit code, stores only its hash, and asks the Android SMS
- * gateway to deliver it. Success here means the gateway confirmed the
- * submission; anything else is an error and the code cannot be used.
+ * Creates a 6-digit code, stores only its hash, and asks Wasender to
+ * send it on WhatsApp. Success here means Wasender confirmed it
+ * accepted the message; anything else is an error and the code cannot
+ * be used.
  *
  * For purpose=login the endpoint only works for phone numbers that are
  * already registered, and the password has already been checked by

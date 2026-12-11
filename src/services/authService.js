@@ -100,7 +100,7 @@ export const authService = {
     if (trimmed.includes('@')) body.email = trimmed;
     else body.phone = trimmed;
     // Phone sign-ups finish only with the one-time ticket issued after a
-    // verified SMS code. Email sign-ups never send one.
+    // verified code. Email sign-ups never send one.
     if (registerTicket) body.registerTicket = registerTicket;
 
     const res = await apiRequest('/auth/register', {
@@ -120,8 +120,8 @@ export const authService = {
     };
   },
 
-  /** SMS OTP: request a 6-digit code by SMS. Success means the Android
-   * gateway confirmed the message was handed to the SIM. */
+  /** OTP: request a 6-digit code on WhatsApp. Success means Wasender
+   * confirmed it accepted the message for sending. */
   async sendOtp(phone, purpose) {
     const res = await apiRequest('/auth/otp/send', {
       method: 'POST',
@@ -129,12 +129,12 @@ export const authService = {
     });
     return {
       success: Boolean(res?.success && res?.data?.sent),
-      message: res?.message || 'Could not send the SMS code.',
+      message: res?.message || 'Could not send the code.',
       data: res?.data || null,
     };
   },
 
-  /** SMS OTP: verify a code. For login this returns a loginTicket; the
+  /** OTP: verify a code. For login this returns a loginTicket; the
    * session is issued only by completeOtpLogin. For register it returns
    * a registerTicket for authService.register. */
   async verifyOtp(phone, purpose, code) {
@@ -146,7 +146,7 @@ export const authService = {
     return { success: false, message: res?.message || 'Invalid code.', data: null };
   },
 
-  /** SMS OTP login finish: exchange the loginTicket for a session. */
+  /** OTP login finish: exchange the loginTicket for a session. */
   async completeOtpLogin(loginTicket) {
     const res = await apiRequest('/auth/otp/login-complete', {
       method: 'POST',

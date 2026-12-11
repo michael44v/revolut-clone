@@ -33,7 +33,7 @@ if ($purpose !== SMS_OTP_PURPOSE_REGISTER && $purpose !== SMS_OTP_PURPOSE_LOGIN)
     json_error('Invalid verification purpose', 400);
 }
 if (strlen($code) !== 6) {
-    json_error('Enter the 6-digit code from the SMS.', 400);
+    json_error('Enter the 6-digit code.', 400);
 }
 
 $conn = get_db_connection();

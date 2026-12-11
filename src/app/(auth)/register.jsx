@@ -141,9 +141,9 @@ export default function RegisterScreen() {
     setError('');
     setLoading(true);
     try {
-      // Phone mode with the gateway on: first send the SMS code, then show
+      // Phone mode with the code sender on: first send the WhatsApp code, then show
       // the code step. The account is created only after verification.
-      // If the backend answers without requiresOtp (email mode, or gateway
+      // If the backend answers without requiresOtp (email mode, or sender
       // off), fall through to the normal register call below.
       if (mode === 'phone') {
         const sent = await sendOtp(fullPhone, 'register');
@@ -152,9 +152,9 @@ export default function RegisterScreen() {
           setError('');
           return;
         }
-        // Gateway unreachable / not configured: try password-only register.
+        // Sender unreachable / not configured: try password-only register.
         // The backend still refuses it while SMS_OTP_REQUIRED=1, and its
-        // message explains the SMS step is required.
+        // message explains the code step is required.
       }
       // identifier is either the email or the full international phone number;
       // authService decides which field to send.
@@ -367,7 +367,7 @@ export default function RegisterScreen() {
               </>
             ) : null}
 
-            {/* SMS OTP step: shown after details when the gateway is on.
+            {/* OTP step: shown after details when the code sender is on.
                 The account is created only after this code verifies. */}
             {showOtpStep ? (
               <OtpVerifyStep
