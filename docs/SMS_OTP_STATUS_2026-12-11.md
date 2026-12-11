@@ -31,6 +31,32 @@ Nothing to build in the app. The sender change is in
    code arrives on WhatsApp, enter the code. The code screen now also
    has Paste code and Copy code buttons.
 
+## Run the migration with curl (one-time file)
+
+The file `backend/run_sms_migration.php` is now on the server. It is
+locked until you set `MIGRATION_KEY` in the server `.env`. Steps:
+
+1. In the server `backend/.env` add one line (make a long random key,
+   for example with `openssl rand -hex 32`):
+
+   ```ini
+   MIGRATION_KEY=<your long random key>
+   ```
+
+2. Run this curl (change the key part to your key):
+
+   ```bash
+   curl -s -X POST https://volut.online/revolut_api/backend/run_sms_migration.php \
+     -H "X-Migration-Key: <your key>"
+   ```
+
+3. Good reply: `"success": true`, checks all `true`.
+   The file then deletes itself. Wrong key gives `401`. No key in
+   `.env` gives `503` (that is the reply today).
+
+4. After the good reply, remove the `MIGRATION_KEY` line from `.env`
+   again. The file is gone, so the key does nothing after that.
+
 Full guide: `docs/SMS_GATEWAY_ANDROID_SETUP.md` (now describes Wasender).
 
 ### Security note
