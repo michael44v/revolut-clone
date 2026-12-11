@@ -75,7 +75,12 @@ if (user_is_suspended($conn, (int) $user['id'])) {
 // check, before any session is issued. The client then calls
 // /auth/otp/send + /auth/otp/verify and finishes in /auth/otp/login-complete.
 // Accounts without a phone number are unaffected.
-if (sms_otp_required() && !empty($user['phone'])) {
+// Demo accounts and accounts whose number never got a live code also
+// sign in with the password only (fail-open while Wasender is broken),
+// so nobody is locked out by a bad token or a disconnected number.
+if (sms_otp_required() && !empty($user['phone']) && empty($user['is_demo'])) {
+    $otpPhonePrecheck = normalize_phone_number((string) $user['phone']);
+    if (sms_otp_wasender_proven($conn, $otpPhonePrecheck, SMS_OTP_PURPOSE_LOGIN)) {
     $otpCode = trim((string) ($input['otpCode'] ?? ''));
     if ($otpCode === '') {
         json_error('Verification code required', 401, [
@@ -92,6 +97,7 @@ if (sms_otp_required() && !empty($user['phone'])) {
     $otpResult = sms_otp_verify_code($conn, $otpPhone, SMS_OTP_PURPOSE_LOGIN, $otpCode);
     if (!$otpResult['ok']) {
         json_error($otpResult['error'], 401, ['requiresOtp' => true]);
+    }
     }
 }
 
