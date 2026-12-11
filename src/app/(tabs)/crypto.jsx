@@ -19,7 +19,6 @@ import {
   ArrowUpRight,
   Repeat,
   CandlestickChart,
-  Copy,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -41,6 +40,12 @@ const FEATURES = [
   { id: 'send', label: 'Send', icon: ArrowUpRight },
   { id: 'request', label: 'Request', icon: Repeat },
 ];
+
+const shortAddress = (addr = '') =>
+  addr.length > 20 ? `${addr.slice(0, 8)}…${addr.slice(-6)}` : addr;
+
+const usd = (n) =>
+  `$${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function CryptoScreen() {
   const router = useRouter();
@@ -112,7 +117,7 @@ export default function CryptoScreen() {
   const holdingFor = (asset) =>
     holdings.find((h) => String(h.asset).toUpperCase() === asset) || { amount: 0, usdValue: 0 };
 
-  // The coins with a deposit address belong to the cards above, so the list
+  // The coins with a deposit address belong to the list above, so the list
   // below only shows the other coins the user holds.
   const otherHoldings = useMemo(
     () => holdings.filter((h) => !['BTC', 'ETH', 'USDT'].includes(String(h.asset).toUpperCase())),
@@ -229,94 +234,75 @@ export default function CryptoScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
+        {/* Balance */}
+        <View style={styles.hero}>
+          <Text style={[styles.heroLabel, { color: colors.textSecondary }]}>Crypto balance</Text>
+          <Text style={[styles.heroAmount, { color: colors.text }]}>{usd(totalCryptoUsd)}</Text>
+        </View>
+
+        <FeatureGrid items={FEATURES} onPress={handleFeature} />
+
+        {/* Deposit wallets */}
         <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Your crypto</Text>
-            <Text style={[styles.totalHint, { color: colors.textSecondary }]}>
-              All crypto ≈ ${totalCryptoUsd.toFixed(2)}
-            </Text>
-          </View>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Wallets</Text>
 
           {depositAssets.length === 0 ? (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              Deposit addresses are loading…
+              Loading deposit addresses…
             </Text>
           ) : (
-            depositAssets.map((item) => {
-              const holding = holdingFor(item.asset);
-              const amount = Number(holding.amount || 0);
-              return (
-                <TouchableOpacity
-                  key={item.asset}
-                  style={[styles.coinCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  onPress={() => openDeposit(item.asset)}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.assetTop}>
-                    <View style={styles.assetIdentity}>
-                      <CryptoLogo asset={item.asset} size={42} />
-                      <View>
+            <View style={[styles.ledger, { borderTopColor: colors.border }]}>
+              {depositAssets.map((item) => {
+                const holding = holdingFor(item.asset);
+                const amount = Number(holding.amount || 0);
+                const copied = copiedAsset === item.asset;
+                return (
+                  <TouchableOpacity
+                    key={item.asset}
+                    style={[styles.walletRow, { borderBottomColor: colors.borderSubtle }]}
+                    onPress={() => openDeposit(item.asset)}
+                    activeOpacity={0.6}
+                  >
+                    <View style={styles.walletMain}>
+                      <CryptoLogo asset={item.asset} size={36} />
+                      <View style={styles.walletText}>
                         <Text style={[styles.assetName, { color: colors.text }]}>{item.name}</Text>
                         <Text style={[styles.assetSub, { color: colors.textSecondary }]}>
                           {item.networkLabel}
                         </Text>
                       </View>
+                      <View style={styles.walletValue}>
+                        <Text style={[styles.valueUsd, { color: colors.text }]}>
+                          {usd(holding.usdValue)}
+                        </Text>
+                        <Text style={[styles.assetSub, { color: colors.textSecondary }]}>
+                          {amount.toFixed(6)} {item.asset}
+                        </Text>
+                      </View>
                     </View>
-                    <View style={styles.coinAmount}>
-                      <Text style={[styles.coinBalance, { color: colors.text }]}>
-                        {amount.toFixed(8)} {item.asset}
-                      </Text>
-                      <Text style={[styles.assetSub, { color: colors.textSecondary }]}>
-                        ≈ ${Number(holding.usdValue || 0).toFixed(2)}
-                      </Text>
-                    </View>
-                  </View>
 
-                  <View
-                    style={[
-                      styles.addressRow,
-                      { backgroundColor: colors.cardSecondary, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={[styles.addressText, { color: colors.textSecondary }]}
-                      numberOfLines={1}
+                    <TouchableOpacity
+                      onPress={() => copyAddress(item)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={styles.addressLine}
                     >
-                      {item.address}
-                    </Text>
-                    <TouchableOpacity onPress={() => copyAddress(item)} hitSlop={8}>
-                      <Copy size={15} color={colors.primary} />
+                      <Text style={[styles.addressText, { color: colors.textMuted }]} numberOfLines={1}>
+                        {shortAddress(item.address)}
+                      </Text>
+                      <Text style={[styles.copyLink, { color: copied ? colors.success : colors.primary }]}>
+                        {copied ? 'Copied' : 'Copy'}
+                      </Text>
                     </TouchableOpacity>
-                  </View>
-
-                  <View style={styles.coinFooter}>
-                    <Text style={[styles.coinHint, { color: colors.textMuted }]}>
-                      {copiedAsset === item.asset ? 'Address copied' : 'Tap to deposit'}
-                    </Text>
-                    <View style={[styles.changeBadge, { backgroundColor: colors.successLight }]}>
-                      <TrendingUp size={12} color={colors.success} />
-                      <Text style={[styles.changeText, { color: colors.success }]}>Deposit</Text>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              );
-            })
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           )}
         </View>
 
-        <FeatureGrid items={FEATURES} onPress={handleFeature} />
-
-        <TouchableOpacity
-          style={[styles.tradeBtn, { backgroundColor: colors.primary }]}
-          onPress={() => router.push('/trade')}
-          activeOpacity={0.85}
-        >
-          <CandlestickChart size={18} color="#FFFFFF" />
-          <Text style={styles.tradeBtnText}>Trade crypto</Text>
-        </TouchableOpacity>
-
+        {/* Other holdings */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Other crypto holdings</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Other assets</Text>
           {loading ? (
             <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start' }} />
           ) : visibleHoldings.length === 0 ? (
@@ -324,33 +310,35 @@ export default function CryptoScreen() {
               {error || 'No other crypto assets yet.'}
             </Text>
           ) : (
-            <View style={[styles.listCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              {visibleHoldings.map((holding, index) => (
+            <View style={[styles.ledger, { borderTopColor: colors.border }]}>
+              {visibleHoldings.map((holding) => (
                 <View
                   key={holding.asset}
-                  style={[
-                    styles.row,
-                    index < visibleHoldings.length - 1 && {
-                      borderBottomWidth: 1,
-                      borderBottomColor: colors.borderSubtle,
-                    },
-                  ]}
+                  style={[styles.row, { borderBottomColor: colors.borderSubtle }]}
                 >
-                  <CryptoLogo asset={holding.asset} size={38} />
+                  <CryptoLogo asset={holding.asset} size={32} />
                   <View style={styles.rowText}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>{holding.name || holding.asset}</Text>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>
+                      {holding.name || holding.asset}
+                    </Text>
                     <Text style={[styles.rowSub, { color: colors.textSecondary }]}>
-                      {Number(holding.amount).toFixed(8)} {holding.asset}
+                      {Number(holding.amount).toFixed(6)} {holding.asset}
                     </Text>
                   </View>
-                  <Text style={[styles.rowValue, { color: colors.text }]}>
-                    ${Number(holding.usdValue || 0).toFixed(2)}
-                  </Text>
+                  <Text style={[styles.rowValue, { color: colors.text }]}>{usd(holding.usdValue)}</Text>
                 </View>
               ))}
             </View>
           )}
         </View>
+
+        <TouchableOpacity
+          style={[styles.tradeBtn, { backgroundColor: colors.primary }]}
+          onPress={() => router.push('/trade')}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.tradeBtnText}>Trade crypto</Text>
+        </TouchableOpacity>
       </ScrollView>
 
       {/* Deposit crypto: fixed addresses, admin reviews, USD balance credited */}
@@ -386,9 +374,9 @@ export default function CryptoScreen() {
       <Modal visible={pinSetupVisible} transparent animationType="fade">
         <View style={[styles.overlay, { backgroundColor: colors.modalOverlay }]}>
           <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Transaction PIN required</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>Set a transaction PIN</Text>
             <Text style={[styles.receiveHint, { color: colors.textSecondary }]}>
-              Set a transaction PIN in your profile before sending crypto.
+              You need a transaction PIN before you can send crypto. Set one in your profile.
             </Text>
             <TouchableOpacity
               style={[styles.copyBtn, { backgroundColor: colors.primary }]}
@@ -403,7 +391,7 @@ export default function CryptoScreen() {
               style={[styles.copyBtn, { backgroundColor: colors.cardSecondary }]}
               onPress={() => setPinSetupVisible(false)}
             >
-              <Text style={[styles.copyBtnText, { color: colors.text }]}>Later</Text>
+              <Text style={[styles.copyBtnText, { color: colors.text }]}>Not now</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -412,128 +400,75 @@ export default function CryptoScreen() {
   );
 }
 
+const tabular = { fontVariant: ['tabular-nums'] };
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingTop: 16, paddingBottom: 28 },
-  assetCard: {
-    marginHorizontal: 20,
-    marginBottom: 22,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-  },
-  assetTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  assetIdentity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  btcBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btcBadgeText: { fontSize: 13, fontWeight: '800' },
-  assetName: { fontSize: 16, fontWeight: '700' },
-  assetSub: { fontSize: 12, marginTop: 1 },
-  changeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  changeText: { fontSize: 11, fontWeight: '700' },
-  assetAmount: {
-    fontSize: 34,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-    marginTop: 16,
-  },
-  assetHint: { fontSize: 12, marginTop: 2 },
-  totalHint: { fontSize: 12, fontWeight: '600', marginTop: 10 },
-  tradeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 50,
-    marginHorizontal: 20,
-    marginBottom: 24,
-    borderRadius: 16,
-  },
-  tradeBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  section: { marginHorizontal: 20, marginBottom: 22, gap: 10 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
-  listCard: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
-  assetIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  assetIconText: { fontSize: 10, fontWeight: '800' },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 14, fontWeight: '600' },
-  rowSub: { fontSize: 11 },
-  rowValue: { fontSize: 14, fontWeight: '700' },
+  content: { paddingTop: 8, paddingBottom: 32 },
+
+  hero: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 },
+  heroLabel: { fontSize: 13, fontWeight: '500' },
+  heroAmount: { fontSize: 40, fontWeight: '700', letterSpacing: -1.2, marginTop: 4, ...tabular },
+
+  section: { marginHorizontal: 20, marginTop: 28, gap: 8 },
+  sectionTitle: { fontSize: 15, fontWeight: '600' },
   empty: { fontSize: 13, lineHeight: 19 },
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: 'transparent' },
-  detailCard: { width: '100%', borderRadius: 22, borderWidth: 1, padding: 20, alignItems: 'center' },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-  },
-  modalTitle: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  qrWrap: {
-    marginTop: 16,
-    padding: 12,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-  },
-  receiveTag: { fontSize: 15, fontWeight: '700', marginTop: 14 },
-  receiveHint: { fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 6 },
-  copyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    height: 46,
-    width: '100%',
-    borderRadius: 14,
-    marginTop: 12,
-  },
-  copyBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-  },
-  coinCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 14,
+
+  ledger: { borderTopWidth: StyleSheet.hairlineWidth },
+
+  walletRow: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
-  coinAmount: { alignItems: 'flex-end' },
-  coinBalance: { fontSize: 13, fontWeight: '700' },
-  addressRow: {
+  walletMain: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  walletText: { flex: 1 },
+  walletValue: { alignItems: 'flex-end' },
+  assetName: { fontSize: 15, fontWeight: '600' },
+  assetSub: { fontSize: 12, marginTop: 2, ...tabular },
+  valueUsd: { fontSize: 15, fontWeight: '600', ...tabular },
+  addressLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    justifyContent: 'space-between',
+    paddingLeft: 48,
   },
-  addressText: { flex: 1, fontSize: 11, fontWeight: '600' },
-  coinFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  coinHint: { fontSize: 11, fontWeight: '600' },
+  addressText: { fontSize: 12, ...tabular },
+  copyLink: { fontSize: 12, fontWeight: '600' },
+
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 14, fontWeight: '600' },
+  rowSub: { fontSize: 12, ...tabular },
+  rowValue: { fontSize: 14, fontWeight: '600', ...tabular },
+
+  tradeBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 48,
+    marginHorizontal: 20,
+    marginTop: 32,
+    borderRadius: 10,
+  },
+  tradeBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  detailCard: { width: '100%', borderRadius: 14, borderWidth: 1, padding: 20, alignItems: 'center' },
+  modalTitle: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  receiveHint: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6 },
+  copyBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 46,
+    width: '100%',
+    borderRadius: 10,
+    marginTop: 12,
+  },
+  copyBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
 });

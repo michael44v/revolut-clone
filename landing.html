@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Banking &amp; Beyond | Revolut United Kingdom</title>
+<style>
+:root{
+  --ink:#0e0f11;
+  --blue1:#3d86de; --blue2:#6db1f2;
+  --body:#3c4043; --mut:#80868b;
+  --line:#e8eaed;
+  --dark-card:#17191d; --dark-line:#272a2f;
+  --r:24px;
+  --font:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+/* ---------- pills ---------- */
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:15.5px;border-radius:999px;padding:15px 30px;border:none;cursor:pointer;transition:.25s;white-space:nowrap}
+.pill-dark{background:var(--ink);color:#fff}
+.pill-dark:hover{background:#000;transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.pill-light{background:#fff;color:var(--ink)}
+.pill-light:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.pill-sm{font-size:13.5px;padding:11px 22px}
+/* ---------- reveal ---------- */
+.rv{opacity:0;transform:translateY(34px);transition:opacity .8s cubic-bezier(.22,.8,.3,1),transform .8s cubic-bezier(.22,.8,.3,1)}
+.rv.in{opacity:1;transform:none}
+.rv-d1{transition-delay:.1s}.rv-d2{transition-delay:.2s}.rv-d3{transition-delay:.3s}
+/* ---------- hero (blue) ---------- */
+.hero{background:linear-gradient(180deg,var(--blue1) 0%,var(--blue2) 100%);color:#fff;padding-bottom:70px;position:relative;overflow:hidden}
+.hero-top{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
+.wordmark{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.burger{background:none;border:none;cursor:pointer;padding:8px;display:grid;gap:5px}
+.burger span{width:20px;height:2px;background:#fff;border-radius:2px;transition:.3s}
+.burger.x span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.burger.x span:nth-child(2){opacity:0}
+.burger.x span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.mnav{display:none;background:rgba(14,15,17,.97);border-radius:16px;margin:0 0 18px;padding:10px}
+.mnav.open{display:block}
+.mnav a{display:block;color:#fff;font-weight:500;padding:13px 14px;border-bottom:1px solid #26282c}
+.mnav a:last-child{border-bottom:none}
+.hero h1{font-size:clamp(40px,9vw,72px);font-weight:700;letter-spacing:-.03em;line-height:1.02;margin:26px 0 22px}
+.hero p{font-size:clamp(16.5px,2.4vw,19px);line-height:1.5;max-width:520px;color:rgba(255,255,255,.95)}
+.hero .pill{margin-top:28px}
+/* photo card */
+.photo-card{position:relative;border-radius:var(--r);overflow:hidden;background:linear-gradient(135deg,#7aa7d9,#c9d8ea);margin-top:38px;box-shadow:0 30px 60px rgba(10,40,90,.25);will-change:transform}
+.photo-card .ph{position:absolute;inset:0}
+.photo-card .ph img{width:100%;height:100%;object-fit:cover}
+.photo-card .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,20,50,.05) 40%,rgba(0,20,50,.35) 100%)}
+.pc-inner{position:relative;z-index:2;min-height:440px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:34px 20px 26px;gap:8px}
+.pc-label{font-size:14px;color:rgba(255,255,255,.95)}
+.pc-amount{font-size:clamp(40px,8vw,56px);font-weight:700;letter-spacing:-.02em;color:#fff}
+.pc-strip{position:relative;z-index:2;background:#fff;display:flex;gap:10px;padding:12px;align-items:stretch}
+.pc-strip .badge{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;font-weight:800;font-size:10.5px;letter-spacing:.02em;text-align:center;line-height:1.25;padding:9px 6px}
+.badge-fscs{background:var(--ink);color:#fff}
+.badge-switch{border:2px solid var(--ink);color:var(--ink)}
+.badge-switch .arr{font-size:14px}
+.badge-fscs .lock{display:inline-grid;place-items:center;width:16px;height:16px;border:1.6px solid #fff;border-radius:4px;font-size:9px}
+.hero-card{max-width:560px}
+/* ---------- light sections ---------- */
+.section{padding:76px 0}
+.section h2{font-size:clamp(32px,5.6vw,52px);font-weight:700;letter-spacing:-.03em;line-height:1.06}
+.section .lead{font-size:clamp(16.5px,2vw,18px);line-height:1.55;color:var(--body);margin-top:18px;max-width:560px}
+.section .pill{margin-top:26px}
+.alt{background:#fafbfc;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+/* salary card row */
+.cards-row{display:flex;gap:16px;overflow-x:auto;margin-top:36px;padding-bottom:10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.cards-row::-webkit-scrollbar{display:none}
+.cards-row .photo-card{flex:0 0 82%;max-width:420px;margin-top:0;scroll-snap-align:start}
+.cards-row .pc-inner{min-height:400px}
+.note-bubble{position:absolute;top:16px;right:16px;z-index:3;background:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.note-bubble .nico{width:32px;height:32px;border-radius:50%;background:#6c5ce7;display:grid;place-items:center;color:#fff;font-size:15px;flex:none}
+.note-bubble b{font-size:12.5px;display:block;color:var(--ink)}
+.note-bubble small{font-size:11px;color:var(--mut)}
+/* ---------- stats ---------- */
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:34px 22px;margin-top:44px}
+.stat{text-align:center}
+.stat .logo-row{height:52px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:19px;margin-bottom:12px}
+.stat p{font-size:14px;color:var(--body);line-height:1.4;max-width:220px;margin:0 auto}
+.stat .big{font-size:19px;font-weight:700;display:block;margin-bottom:3px}
+.lp-apple{font-size:26px}.lp-play{color:#00a173;font-size:20px}.tp-star{color:#00b67a;font-size:24px}
+.stats-head{font-size:clamp(22px,3.6vw,30px);font-weight:500;letter-spacing:-.01em;line-height:1.35;max-width:640px}
+.stats-head b{font-weight:700}
+/* ---------- savings (full bleed image) ---------- */
+.savings{position:relative;color:#fff;overflow:hidden}
+.savings .bgimg{position:absolute;inset:-8% 0;background:#1b2733;will-change:transform}
+.savings .bgimg img{width:100%;height:100%;object-fit:cover}
+.savings .bgimg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,20,35,.62) 0%,rgba(10,20,35,.18) 45%,rgba(10,20,35,.35) 100%)}
+.savings-inner{position:relative;z-index:2;padding:96px 0 60px;display:flex;flex-direction:column;align-items:flex-start}
+.savings h2{font-size:clamp(32px,5.6vw,54px);font-weight:700;letter-spacing:-.03em;line-height:1.06;max-width:620px}
+.savings .lead{font-size:clamp(16.5px,2vw,18.5px);line-height:1.5;margin-top:20px;max-width:540px;color:rgba(255,255,255,.96)}
+.savings .fine2{font-size:13px;color:rgba(255,255,255,.85);margin-top:16px;max-width:540px;line-height:1.5}
+.savings .pill{margin-top:26px}
+.sav-card{position:relative;z-index:2;border-radius:var(--r);overflow:hidden;margin-top:52px;max-width:430px;width:100%;background:linear-gradient(135deg,#4a6b8a,#9fb4c7);box-shadow:0 30px 70px rgba(0,0,0,.4)}
+.sav-card .ph{position:absolute;inset:0}
+.sav-card .ph img{width:100%;height:100%;object-fit:cover}
+.sav-card .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,15,35,.4))}
+.sav-card .pc-inner{min-height:330px}
+.dots{display:flex;gap:8px;margin-top:20px;position:relative;z-index:2}
+.dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.5)}
+.dots i.on{background:#fff}
+/* ---------- virtual (black) ---------- */
+.virtual{background:var(--ink);color:#fff;overflow:hidden}
+.virtual h2{font-size:clamp(32px,5.6vw,54px);font-weight:700;letter-spacing:-.03em}
+.virtual .lead{color:rgba(255,255,255,.85)}
+.virtual .pill{margin-top:26px}
+.virtual-stage{position:relative;margin-top:44px;will-change:transform}
+.virtual-stage .ph img{width:100%;border-radius:20px}
+.vcard{position:absolute;border-radius:14px;display:flex;align-items:flex-end;padding:12px;color:#fff;font-weight:700;font-size:15px;letter-spacing:-.01em;box-shadow:0 26px 50px rgba(0,0,0,.5)}
+.vcard small{font-size:9px;font-weight:600;opacity:.85;letter-spacing:.06em}
+.vc1{width:44%;aspect-ratio:1.586;left:2%;top:38%;background:linear-gradient(135deg,#7b2ff7,#3d0f9e);transform:rotate(-8deg)}
+.vc2{width:34%;aspect-ratio:1.586;right:4%;top:8%;background:linear-gradient(135deg,#aef432,#37c978);color:#0e3d1f;transform:rotate(7deg)}
+/* ---------- secure ---------- */
+.secure-stage{margin-top:44px;display:flex;justify-content:center}
+.shield-img{width:min(340px,80vw);border-radius:28px;background:linear-gradient(150deg,#e8eaed,#c9ccd1);display:grid;place-items:center;aspect-ratio:1;box-shadow:0 30px 60px rgba(0,0,0,.12);position:relative;overflow:hidden}
+.shield-img svg{width:58%}
+/* ---------- cta + fine print ---------- */
+.cta h2{max-width:640px}
+.fineprint{margin-top:40px;font-size:12.5px;line-height:1.65;color:var(--mut);max-width:760px}
+.fineprint p{margin-bottom:14px}
+.fineprint a{text-decoration:underline}
+/* ---------- plans (black) ---------- */
+.plans{background:var(--ink);color:#fff;padding:80px 0}
+.plans h2{font-size:clamp(32px,5.6vw,54px);font-weight:700;letter-spacing:-.03em}
+.plan-grid{display:grid;gap:18px;margin-top:44px}
+.plan{background:var(--dark-card);border:1px solid var(--dark-line);border-radius:22px;padding:28px 26px;position:relative;transition:.3s;display:flex;flex-direction:column}
+.plan:hover{transform:translateY(-5px);border-color:#3d424a}
+.plan h3{font-size:21px;font-weight:700}
+.plan .price{font-size:20px;font-weight:700;margin-top:10px}
+.plan p{font-size:14.5px;line-height:1.55;color:#9aa0a6;margin-top:14px;flex:1}
+.plan .go{position:absolute;right:22px;bottom:22px;width:46px;height:46px;border-radius:50%;background:var(--ink);border:1px solid #3d424a;color:#fff;display:grid;place-items:center;transition:.3s}
+.plan:hover .go{background:#fff;color:var(--ink);border-color:#fff}
+.plan.hot{background:linear-gradient(180deg,#101d3a,#14161a);border-color:rgba(61,134,222,.6)}
+/* ---------- footer ---------- */
+footer{background:var(--ink);color:#fff;padding:60px 0 40px;border-top:1px solid var(--dark-line)}
+.acc{border-bottom:1px solid var(--dark-line)}
+.acc summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:18px 2px;font-weight:500;font-size:15.5px}
+.acc summary::-webkit-details-marker{display:none}
+.acc .chev{transition:.3s;color:#9aa0a6}
+.acc[open] .chev{transform:rotate(180deg)}
+.acc .body{padding:0 2px 20px;display:grid;gap:2px}
+.acc .body a{color:#9aa0a6;font-size:14px;padding:6px 0}
+.acc .body a:hover{color:#fff}
+.foot-logo{font-size:22px;font-weight:700;margin:36px 0 18px}
+.socials{display:flex;gap:18px;font-size:19px;color:#fff;margin-bottom:30px}
+.socials a{opacity:.9}
+.socials a:hover{opacity:1;transform:translateY(-2px)}
+.region{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;padding:16px 0;border-top:1px solid var(--dark-line);cursor:pointer}
+.foot-links{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:10px;font-size:14px}
+.foot-links a{color:#e8eaed}
+.foot-links a:hover{text-decoration:underline}
+.legal{margin-top:30px;font-size:11.5px;line-height:1.7;color:#80868b}
+.legal p{margin-bottom:12px}
+.copy{font-size:13px;color:#9aa0a6;margin-top:8px}
+/* ---------- desktop ---------- */
+@media(min-width:880px){
+  .hero{padding-bottom:90px}
+  .hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
+  .hero h1{margin-top:34px}
+  .hero-card{margin-top:0}
+  .cards-row .photo-card{flex:0 0 400px}
+  .stats-grid{grid-template-columns:repeat(3,1fr);gap:44px 30px}
+  .plan-grid{grid-template-columns:repeat(5,1fr)}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center}
+  .savings .sav-card{margin:52px auto 0}
+  .virtual-stage{max-width:760px;margin:44px auto 0}
+  .acc-wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:0 40px}
+  .foot-bottom{display:flex;justify-content:space-between;gap:30px}
+  .foot-bottom .legal{max-width:640px}
+}
+</style>
+<base target="_blank">
+</head>
+<body>
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <a class="wordmark" href="#">Revolut</a>
+      <button class="burger" id="burger" aria-label="Menu"><span></span><span></span><span></span></button>
+    </div>
+    <nav class="mnav" id="mnav">
+      <a href="#salary">Features</a><a href="#savings">Savings</a><a href="#virtual">Cards</a><a href="#plans">Plans</a><a href="#footer">Help</a>
+    </nav>
+    <div class="hero-grid">
+      <div>
+        <h1 class="rv in">Banking &amp;<br>Beyond</h1>
+        <p class="rv in rv-d1">This is your bank, redefined. Get powerful daily banking and global freedom. Sign up for free in a tap.</p>
+        <a class="pill pill-dark rv in rv-d2" href="#">Download the app</a>
+      </div>
+      <div class="photo-card hero-card" data-para="0.06">
+        <div class="ph"><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=900&q=80" alt="Personal account" loading="eager"></div>
+        <div class="pc-inner">
+          <span class="pc-label">Personal</span>
+          <span class="pc-amount">£6,012</span>
+          <a class="pill pill-light pill-sm" href="#">Accounts</a>
+        </div>
+        <div class="pc-strip">
+          <div class="badge badge-fscs"><span class="lock">▣</span> FSCS<br>PROTECTED</div>
+          <div class="badge badge-switch">CURRENT ACCOUNT<br>SWITCH GUARANTEE <span class="arr">➜</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SALARY ============ -->
+<section class="section" id="salary">
+  <div class="wrap">
+    <h2 class="rv">Your salary, reimagined</h2>
+    <p class="lead rv rv-d1">Spend smartly, send quickly, sort your salary automatically, and watch your savings grow — all with a Revolut bank account.</p>
+    <a class="pill pill-dark rv rv-d2" href="#">Move your salary</a>
+    <div class="cards-row rv rv-d2">
+      <div class="photo-card">
+        <div class="ph"><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=900&q=80" alt="Personal account" loading="lazy"></div>
+        <div class="pc-inner">
+          <span class="pc-label">Personal</span>
+          <span class="pc-amount">£6,012</span>
+          <a class="pill pill-light pill-sm" href="#">Accounts</a>
+        </div>
+        <div class="pc-strip">
+          <div class="badge badge-fscs"><span class="lock">▣</span> FSCS<br>PROTECTED</div>
+          <div class="badge badge-switch">CURRENT ACCOUNT<br>SWITCH GUARANTEE <span class="arr">➜</span></div>
+        </div>
+      </div>
+      <div class="photo-card">
+        <div class="ph"><img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=900&q=80" alt="Bills account" loading="lazy"></div>
+        <div class="note-bubble">
+          <span class="nico">⌂</span>
+          <span><b>House bills</b><small>Due today</small></span>
+        </div>
+        <div class="pc-inner">
+          <span class="pc-label">Personal</span>
+          <span class="pc-amount">£2,314</span>
+          <a class="pill pill-light pill-sm" href="#">Accounts</a>
+        </div>
+      </div>
+      <div class="photo-card">
+        <div class="ph"><img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80" alt="Savings" loading="lazy"></div>
+        <div class="pc-inner">
+          <span class="pc-label">Vaults</span>
+          <span class="pc-amount">£1,326</span>
+          <a class="pill pill-light pill-sm" href="#">Accounts</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STATS ============ -->
+<section class="section alt" id="stats">
+  <div class="wrap">
+    <p class="stats-head rv">Join <b>80+ million</b> customers worldwide and <b>13 million</b> in the UK</p>
+    <div class="stats-grid">
+      <div class="stat rv"><div class="logo-row"><span class="lp-apple"></span><span class="lp-play">▶</span></div><p><span class="big">#3 most downloaded finance app</span></p></div>
+      <div class="stat rv rv-d1"><div class="logo-row"><span class="tp-star">★</span> Trustpilot</div><p><span class="big">4.7 out of 5</span>on Trustpilot</p></div>
+      <div class="stat rv rv-d2"><div class="logo-row" style="font-size:15px">EUROMONEY<br><small style="font-size:8px;letter-spacing:.1em">AWARDS FOR EXCELLENCE 2025</small></div><p><span class="big">World's Best Digital Bank</span></p></div>
+      <div class="stat rv"><div class="logo-row" style="font-size:14px;border:2px solid var(--ink);padding:6px 12px;border-radius:6px">Forbes <span style="font-size:9px">WORLD'S BEST BANKS</span></div><p><span class="big">World's Best Banks List</span></p></div>
+      <div class="stat rv rv-d1"><div class="logo-row" style="font-size:13px">🇬🇧 <span style="font-size:10px;text-align:left;line-height:1.2">Best international<br>payments provider<br><b>Winner 2025</b></span></div><p><span class="big">Best International Payments Provider 2025</span></p></div>
+      <div class="stat rv rv-d2"><div class="logo-row" style="font-size:13px">🎖 <span style="font-size:10px;text-align:left;line-height:1.2">Customer<br>Satisfaction<br><b>Gold</b> · 2025</span></div><p><span class="big">Customer Satisfaction — Gold</span></p></div>
+      <div class="stat rv"><div class="logo-row" style="font-size:13px">🛡 <span style="font-size:10px;text-align:left;line-height:1.2">Consumer<br>Guardian<br><b>2025</b></span></div><p><span class="big">Consumer Guardian Badge 2025</span></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SAVINGS ============ -->
+<section class="savings" id="savings">
+  <div class="bgimg" data-para="0.12"><img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1600&q=80" alt="" loading="lazy"></div>
+  <div class="wrap savings-inner">
+    <h2 class="rv">Get a market-leading rate on your savings</h2>
+    <p class="lead rv rv-d1">Grow your money with 5.25% AER (variable) on Instant Access Savings, paid every day.</p>
+    <p class="fine2 rv rv-d1">The promotion is available starting 23 November 2026 for new Revolut customers only. T&amp;Cs apply.¹</p>
+    <a class="pill pill-light rv rv-d2" href="#">Explore Savings</a>
+    <div class="sav-card rv rv-d2">
+      <div class="ph"><img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80" alt="Savings vault" loading="lazy"></div>
+      <div class="pc-inner">
+        <span class="pc-label">New adventure</span>
+        <span class="pc-amount">£1,326</span>
+        <a class="pill pill-light pill-sm" href="#">Accounts</a>
+      </div>
+    </div>
+    <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+  </div>
+</section>
+
+<!-- ============ VIRTUAL CARDS ============ -->
+<section class="section virtual" id="virtual">
+  <div class="wrap">
+    <h2 class="rv">Go virtual</h2>
+    <p class="lead rv rv-d1">Create and add virtual cards to your Apple Wallet or Google Wallet to start paying right away.</p>
+    <a class="pill pill-light rv rv-d2" href="#">Create a card</a>
+    <div class="virtual-stage" data-para="0.05">
+      <div class="ph"><img src="https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=1200&q=80" alt="Virtual cards" loading="lazy"></div>
+      <div class="vcard vc1">Revolut</div>
+      <div class="vcard vc2">Revolut</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SECURE ============ -->
+<section class="section" id="secure">
+  <div class="wrap split">
+    <div>
+      <h2 class="rv">Your money's safe space</h2>
+      <p class="lead rv rv-d1">With Revolut Secure, you're entering the new era of money security — where your bank account has 24/7 protection through proactive, purpose-built defences and a team of specialists.</p>
+      <a class="pill pill-dark rv rv-d2" href="#">Learn more</a>
+    </div>
+    <div class="secure-stage rv rv-d2" data-para="-0.04">
+      <div class="shield-img">
+        <svg viewBox="0 0 120 140">
+          <defs><linearGradient id="met" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f2f3f5"/><stop offset=".45" stop-color="#c4c8cd"/>
+            <stop offset=".55" stop-color="#e8eaed"/><stop offset="1" stop-color="#a8adb3"/>
+          </linearGradient></defs>
+          <path d="M60 4 L112 22 V70 C112 104 90 128 60 136 C30 128 8 104 8 70 V22 Z" fill="url(#met)" stroke="#8f959b" stroke-width="3"/>
+          <path d="M60 14 L102 29 V70 C102 98 84 119 60 126 C36 119 18 98 18 70 V29 Z" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="1.5"/>
+          <text x="60" y="94" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="64" fill="url(#met)" stroke="#333" stroke-width="1">R</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA + FINE PRINT ============ -->
+<section class="section alt cta">
+  <div class="wrap">
+    <h2 class="rv">Join the 80+ million using Revolut</h2>
+    <a class="pill pill-dark rv rv-d1" href="#">Download the app</a>
+    <div class="fineprint rv rv-d2">
+      <p>¹ Source: one of the top easy-access savings rates in the UK market for balances up to £25,000 correct as of 02/11/2026, publicly available data — <a href="#">moneysavingexpert.co.uk</a>. 5.25% AER (variable) for new customers, on balances up to £25,000 for 6 months. Thereafter, and on balances over £25,000, the plan rate applies. First 30 days unconditional; thereafter, at least 3 transactions of £5+ every 30 days required to keep the rate, otherwise the plan rate applies. 18+, Promotional T&amp;Cs and eligibility apply. Personal Instant Access Savings - Product Terms and Summary Box apply.</p>
+      <p>² Revolut Trading Ltd provides a non-advised reception and transmission of orders investment service. Revolut Trading Ltd does not provide investment advice or personal recommendations. You, as an individual investor, must make your own decisions, seeking professional independent advice if you are unsure as to the suitability and/or appropriateness of any investment for your individual circumstances or needs. The value of investments can go up as well as down and you may receive less than your original investment or lose the value of your entire initial investment. Past performance and forecasts are not reliable indicators of future results.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PLANS ============ -->
+<section class="plans" id="plans">
+  <div class="wrap">
+    <h2 class="rv">Choose your plan</h2>
+    <div class="plan-grid">
+      <div class="plan rv"><h3>Standard</h3><div class="price">Free</div><p>For the financial basics — everything you need for better money management in one place. Sending money abroad or sticking to a budget has never been easier.</p><a class="go" href="#">→</a></div>
+      <div class="plan rv rv-d1"><h3>Plus</h3><div class="price">£3.99/month</div><p>For the smart spender — access additional benefits like better limits for spending abroad and insurance for your purchases, on our affordable paid plan.</p><a class="go" href="#">→</a></div>
+      <div class="plan hot rv rv-d2"><h3>Premium</h3><div class="price">£8.99/month</div><p>For elevating every day — access exclusive subscriptions, better savings rates, and exchange unlimited amounts of money.</p><a class="go" href="#">→</a></div>
+      <div class="plan rv rv-d3"><h3>Metal</h3><div class="price">£16.99/month</div><p>For the global travellers and traders — relax with travel insurance, enjoy enhanced limits, and subscriptions worth £3,100 annually.</p><a class="go" href="#">→</a></div>
+      <div class="plan rv rv-d4"><h3>Ultra</h3><div class="price">£60/month</div><p>For those seeking the best of Revolut — get exceptional benefits like unlimited airport lounge access, monthly global data, partner subscriptions, and cancellation cover.</p><a class="go" href="#">→</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer id="footer">
+  <div class="wrap">
+    <div class="acc-wrap">
+      <details class="acc"><summary>Security &amp; Protection <span class="chev">⌄</span></summary><div class="body"><a href="#">Revolut Secure</a><a href="#">Fraud protection</a><a href="#">Bug bounty</a></div></details>
+      <details class="acc"><summary>Help <span class="chev">⌄</span></summary><div class="body"><a href="#">Help centre</a><a href="#">System status</a><a href="#">Accessibility</a></div></details>
+      <details class="acc"><summary>Plans <span class="chev">⌄</span></summary><div class="body"><a href="#">Standard</a><a href="#">Plus</a><a href="#">Premium</a><a href="#">Metal</a><a href="#">Ultra</a></div></details>
+      <details class="acc"><summary>Investments <span class="chev">⌄</span></summary><div class="body"><a href="#">Stocks</a><a href="#">ETFs</a><a href="#">Crypto</a></div></details>
+      <details class="acc"><summary>Company <span class="chev">⌄</span></summary><div class="body"><a href="#">About us</a><a href="#">Careers</a><a href="#">Newsroom</a></div></details>
+      <details class="acc"><summary>Accounts <span class="chev">⌄</span></summary><div class="body"><a href="#">Personal</a><a href="#">Business</a><a href="#">Junior</a></div></details>
+      <details class="acc"><summary>Global Finances <span class="chev">⌄</span></summary><div class="body"><a href="#">International transfers</a><a href="#">Currency exchange</a></div></details>
+      <details class="acc"><summary>Revolut AI <span class="chev">⌄</span></summary><div class="body"><a href="#">About AIR</a><a href="#">AI features</a></div></details>
+      <details class="acc"><summary>Smart Spending <span class="chev">⌄</span></summary><div class="body"><a href="#">RevPoints</a><a href="#">Cards</a></div></details>
+      <details class="acc"><summary>Crypto <span class="chev">⌄</span></summary><div class="body"><a href="#">Buy crypto</a><a href="#">Learn</a></div></details>
+      <details class="acc"><summary>Mobile &amp; Connectivity <span class="chev">⌄</span></summary><div class="body"><a href="#">eSIM</a><a href="#">Roaming</a></div></details>
+    </div>
+
+    <div class="foot-logo">Revolut</div>
+    <div class="socials">
+      <a href="#" aria-label="Facebook">f</a><a href="#" aria-label="Instagram">◎</a><a href="#" aria-label="X">𝕏</a><a href="#" aria-label="LinkedIn">in</a><a href="#" aria-label="TikTok">♪</a>
+    </div>
+
+    <div class="foot-bottom">
+      <div style="flex:1;min-width:260px">
+        <div class="region">🇬🇧&nbsp; United Kingdom</div>
+        <div class="foot-links" style="margin-top:18px">
+          <a href="#">Website Terms</a><a href="#">Legal Agreements</a><a href="#">Complaints</a><a href="#">Privacy</a><a href="#">UK Modern Slavery Policy</a><a href="#">Customer Vulnerability</a><a href="#">Data Privacy Statement for Candidates</a>
+        </div>
+        <p class="copy">© Revolut Bank UK Ltd 2026</p>
+      </div>
+      <div class="legal">
+        <p>To find out more about which Revolut entity you receive services from, check our corresponding FAQ page. If you have any other questions, reach out to us via the in-app chat in the Revolut app.</p>
+        <p>Revolut Bank UK Ltd is registered in England and Wales (Registered No. 12871051). Registered address: 30 South Colonnade, London, E14 5HX. Authorised by the Prudential Regulation Authority and regulated by the Financial Conduct Authority and Prudential Regulation Authority (Financial Services Register No. 981170).</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* mobile nav */
+const burger=document.getElementById('burger'),mnav=document.getElementById('mnav');
+burger.addEventListener('click',()=>{burger.classList.toggle('x');mnav.classList.toggle('open');});
+mnav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{burger.classList.remove('x');mnav.classList.remove('open');}));
+/* reveal on scroll */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),{threshold:.14});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+/* parallax */
+const paras=[...document.querySelectorAll('[data-para]')];
+let cur=scrollY,target=scrollY;
+addEventListener('scroll',()=>target=scrollY,{passive:true});
+(function loop(){
+  cur+=(target-cur)*.08;
+  const vh=innerHeight;
+  paras.forEach(el=>{
+    const r=el.getBoundingClientRect();
+    if(r.bottom<-100||r.top>vh+100)return;
+    const sp=parseFloat(el.dataset.para);
+    el.style.transform=`translate3d(0,${(r.top+r.height/2-vh/2)*sp}px,0)`;
+  });
+  requestAnimationFrame(loop);
+})();
+/* image fallback (placeholder safety) */
+document.querySelectorAll('img').forEach(img=>{
+  img.addEventListener('error',()=>{img.style.display='none';img.parentElement.style.background='linear-gradient(135deg,#5b8ec7,#9db8d6)';},{once:true});
+});
+</script>
+</body>
+</html>

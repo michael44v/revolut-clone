@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Revolut",
-    "slug": "revolut",
+    "slug": "revolut-clone",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.michael47009.revolut"
+      "package": "com.revolut.revolut"
     },
     "web": {
       "output": "static",
@@ -30,8 +30,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#0C0B1E",
-          "image": "./src/app/assets/images/splash.png",
-          "imageWidth": 200
+          "image": "./src/app/assets/images/splh.jpg",
+          "imageWidth": 500
         }
       ],
       "expo-secure-store",
