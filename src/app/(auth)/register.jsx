@@ -13,7 +13,7 @@ import {
   FlatList,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -29,21 +29,39 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
-import OtpVerifyStep from '../../components/OtpVerifyStep';
 import { resolveGoogleClientId } from '../../services/googleAuth';
 import TermsCheckbox from '../../components/TermsCheckbox';
 import { COUNTRIES, DEFAULT_COUNTRY } from '../../utils/countries';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams();
   const { colors } = useTheme();
-  const { register, loginWithGoogle, sendOtp, verifyOtp } = useAuth();
+  const { register, loginWithGoogle, sendOtp } = useAuth();
 
   // 'phone' | 'email'
   const [mode, setMode] = useState('phone');
-  // phone mode only: 'identifier' (phone field) -> 'details' -> 'otp'
+  // phone mode steps: 'identifier' (phone field) -> 'details' (after the
+  // phone code page verifies the number and returns a ticket).
   const [step, setStep] = useState('identifier');
   const [registerTicket, setRegisterTicket] = useState('');
+  const [verifiedPhone, setVerifiedPhone] = useState('');
+  const [error, setError] = useState('');
+
+  // The phone-verify page returns here with the ticket after the code
+  // is verified. Then the user enters name and password and signs up.
+  // Derived from route params during render (no effect) so the back
+  // stack stays clean after the replace.
+  const ticketParam = Array.isArray(params.registerTicket)
+    ? params.registerTicket[0]
+    : params.registerTicket;
+  const phoneParam = Array.isArray(params.verifiedPhone)
+    ? params.verifiedPhone[0]
+    : params.verifiedPhone;
+  const isVerifiedReturn = Boolean(ticketParam);
+  const effectiveTicket = isVerifiedReturn ? ticketParam : registerTicket;
+  const effectiveVerifiedPhone = isVerifiedReturn ? String(phoneParam || '') : verifiedPhone;
+  const effectiveStep = isVerifiedReturn ? 'details' : step;
 
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -52,7 +70,6 @@ export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
@@ -66,21 +83,20 @@ export default function RegisterScreen() {
   const phoneDigits = phone.replace(/\D/g, '').replace(/^0+/, '');
   const fullPhone = `${country.dial}${phoneDigits}`;
   const phoneValid = phoneDigits.length >= 7;
-  const identifier = mode === 'phone' ? fullPhone : email.trim();
+  const identifier = mode === 'phone'
+    ? (effectiveVerifiedPhone || fullPhone)
+    : email.trim();
 
-  const showDetails = mode === 'email' || step === 'details';
-  const showOtpStep = step === 'otp';
-  const primaryDisabled = mode === 'phone' && step === 'identifier' && !phoneValid;
+  const showDetails = mode === 'email' || (mode === 'phone' && effectiveStep === 'details' && !!effectiveTicket);
+  const primaryDisabled = mode === 'phone' && effectiveStep === 'identifier' && !phoneValid;
   const fieldBg = colors.cardSecondary || colors.card;
 
   const subtitle =
     mode === 'email'
       ? 'Enter your details to open your account'
-      : step === 'otp'
-        ? 'Confirm your phone number to finish'
-        : step === 'details'
-          ? 'Tell us a bit about you to finish up'
-          : 'Enter your phone number to get started';
+      : effectiveStep === 'details' && effectiveTicket
+        ? 'Your number is verified. Finish your account'
+        : 'Enter your phone number to get started';
 
   const countryList = useMemo(() => {
     const q = countrySearch.trim().toLowerCase();
@@ -92,17 +108,18 @@ export default function RegisterScreen() {
     setMode(next);
     setStep('identifier');
     setRegisterTicket('');
+    setVerifiedPhone('');
     setError('');
     setTermsError(false);
   };
 
   const handleBack = () => {
-    if (mode === 'phone' && step === 'otp') {
-      setStep('details');
-      setError('');
+    if (mode === 'phone' && effectiveStep === 'details' && effectiveTicket) {
+      // Number is verified; back goes to the login page.
+      router.replace('/(auth)/login');
       return;
     }
-    if (mode === 'phone' && step === 'details') {
+    if (mode === 'phone' && effectiveStep === 'details') {
       setStep('identifier');
       setError('');
       return;
@@ -119,10 +136,25 @@ export default function RegisterScreen() {
     setTermsError(false);
   };
 
-  const handlePhoneContinue = () => {
-    if (!phoneValid) return;
+  // Phone mode, first Continue tap: send the WhatsApp code through the
+  // API now. Only when the API confirms the send do we open the new
+  // code page. If the send fails, the user stays here and sees the error.
+  const handlePhoneContinue = async () => {
+    if (!phoneValid || loading) return;
     setError('');
-    setStep('details');
+    setLoading(true);
+    try {
+      const sent = await sendOtp(fullPhone, 'register');
+      if (sent.success) {
+        router.push({ pathname: '/(auth)/phone-verify', params: { phone: fullPhone } });
+        return;
+      }
+      setError(sent.message || 'Could not send the code. Please try again.');
+    } catch (_e) {
+      setError('Could not send the code. Please check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleRegister = async () => {
@@ -141,24 +173,11 @@ export default function RegisterScreen() {
     setError('');
     setLoading(true);
     try {
-      // Phone mode with the code sender on: first send the WhatsApp code, then show
-      // the code step. The account is created only after verification.
-      // If the backend answers without requiresOtp (email mode, or sender
-      // off), fall through to the normal register call below.
-      if (mode === 'phone') {
-        const sent = await sendOtp(fullPhone, 'register');
-        if (sent.success) {
-          setStep('otp');
-          setError('');
-          return;
-        }
-        // Sender unreachable / not configured: try password-only register.
-        // The backend still refuses it while SMS_OTP_REQUIRED=1, and its
-        // message explains the code step is required.
-      }
       // identifier is either the email or the full international phone number;
-      // authService decides which field to send.
-      const res = await register(name.trim(), identifier, password, registerTicket);
+      // authService decides which field to send. In phone mode the ticket
+      // from the verified code page is required by the backend.
+      const ticketToUse = mode === 'phone' ? effectiveTicket : '';
+      const res = await register(name.trim(), identifier, password, ticketToUse);
       if (res.success) {
         router.replace('/(tabs)');
       } else {
@@ -193,35 +212,6 @@ export default function RegisterScreen() {
       setGoogleLoading(false);
     }
   };
-
-  const handleVerifyRegisterOtp = async (code) => {
-    const res = await verifyOtp(fullPhone, 'register', code);
-    if (!res?.success) {
-      return { success: false, message: res?.message || 'That code is not correct.' };
-    }
-    const ticket = res.data?.registerTicket;
-    if (!ticket) {
-      return { success: false, message: 'Verification expired. Please request a new code.' };
-    }
-    setRegisterTicket(ticket);
-    setLoading(true);
-    try {
-      const created = await register(name.trim(), identifier, password, ticket);
-      if (created.success) {
-        router.replace('/(tabs)');
-        return { success: true };
-      }
-      setError(created.message || 'Unable to create your account. Please try again.');
-      return { success: false, message: created.message };
-    } catch (_e) {
-      setError('Unable to create your account. Please check your connection and try again.');
-      return { success: false, message: 'Unable to create your account. Please check your connection and try again.' };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResendRegisterOtp = async () => sendOtp(fullPhone, 'register');
 
   const pillBtn = (children, onPress) => (
     <TouchableOpacity
@@ -266,7 +256,7 @@ export default function RegisterScreen() {
 
           <View style={styles.form}>
             {/* Phone mode: phone row */}
-            {mode === 'phone' && step === 'identifier' ? (
+            {mode === 'phone' && step === 'identifier' && !isVerifiedReturn ? (
               <View style={styles.phoneRow}>
                 <TouchableOpacity
                   style={[styles.countryBtn, { backgroundColor: fieldBg }]}
@@ -292,18 +282,15 @@ export default function RegisterScreen() {
               </View>
             ) : null}
 
-            {/* Phone mode, step 2: show the number being used */}
-            {mode === 'phone' && step === 'details' ? (
-              <TouchableOpacity
-                style={[styles.fieldWrap, { backgroundColor: fieldBg }]}
-                onPress={() => setStep('identifier')}
-                activeOpacity={0.8}
-              >
+            {/* Phone mode, after verification: show the verified number */}
+            {mode === 'phone' && effectiveStep === 'details' && effectiveTicket ? (
+              <View style={[styles.fieldWrap, { backgroundColor: fieldBg }]}>
                 <Smartphone size={18} color={colors.textSecondary} style={styles.fieldIcon} />
                 <Text style={[styles.fieldText, { color: colors.text }]}>
-                  {country.flag} {country.dial} {phoneDigits}
+                  {effectiveVerifiedPhone}
                 </Text>
-              </TouchableOpacity>
+                <Check size={16} color={colors.success} />
+              </View>
             ) : null}
 
             {/* Email mode: email field */}
@@ -367,21 +354,7 @@ export default function RegisterScreen() {
               </>
             ) : null}
 
-            {/* OTP step: shown after details when the code sender is on.
-                The account is created only after this code verifies. */}
-            {showOtpStep ? (
-              <OtpVerifyStep
-                colors={colors}
-                fieldBg={fieldBg}
-                phoneLabel={fullPhone}
-                onVerify={handleVerifyRegisterOtp}
-                onResend={handleResendRegisterOtp}
-                onCodeChange={() => setError('')}
-              />
-            ) : null}
-
-            {/* Primary action (hidden on the OTP step; OtpVerifyStep has its own button) */}
-            {showOtpStep ? null : (
+            {/* Primary action */}
             <TouchableOpacity
               style={[
                 styles.primaryBtn,
@@ -390,7 +363,7 @@ export default function RegisterScreen() {
                   opacity: primaryDisabled ? 0.7 : 1,
                 },
               ]}
-              onPress={mode === 'phone' && step === 'identifier' ? handlePhoneContinue : handleRegister}
+              onPress={mode === 'phone' && effectiveStep === 'identifier' ? handlePhoneContinue : handleRegister}
               disabled={loading || primaryDisabled}
               activeOpacity={0.85}
             >
@@ -407,10 +380,9 @@ export default function RegisterScreen() {
                 </Text>
               )}
             </TouchableOpacity>
-            )}
 
             {/* Alternatives (hidden on the details step of phone mode) */}
-            {mode === 'email' || step === 'identifier' ? (
+            {mode === 'email' || (step === 'identifier' && !isVerifiedReturn) ? (
               <>
                 <View style={styles.orRow}>
                   <View style={[styles.orLine, { backgroundColor: colors.border }]} />

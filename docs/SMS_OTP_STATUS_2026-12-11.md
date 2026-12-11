@@ -27,9 +27,10 @@ Nothing to build in the app. The sender change is in
    - `SMS_OTP_HASH_KEY=<long random secret, at least 32 characters>`
    - `SMS_OTP_REQUIRED=1`
 3. Restart PHP / clear the cache on the server.
-4. Test: register with a real phone number that has WhatsApp, check the
-   code arrives on WhatsApp, enter the code. The code screen now also
-   has Paste code and Copy code buttons.
+4. Test: register with a real phone number that has WhatsApp, follow the
+   new phone flow (enter number, Continue -> code page -> details),
+   check the code arrives on WhatsApp first, then enter the code.
+   The code screen also has Paste code and Copy code buttons.
 
 ## Run the migration with curl (one-time file)
 
