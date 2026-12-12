@@ -5,9 +5,11 @@ Why not the FTP-Deploy action? The FTP account home is the backend
 folder (.../public_html/revolut_api/backend/). The public /re/
 folder is two levels up from there: ../../re/. That action strips
 "../" from server-dir, so its uploads landed inside the backend
-tree (backend/re/, backend/public_html/re/). ftplib sends a real
-CWD command, and this script checks the real server path returned
-by PWD before it uploads anything.
+tree (backend/re/, backend/public_html/re/). ftplib sends real
+CWD commands, but some FTP servers still normalise "../" away, so
+this script tries several path forms, prints the real server path
+(PWD) for each, and uploads to the first one that lands outside
+the backend tree.
 
 Env (from GitHub secrets): FTP_SERVER, FTP_USERNAME, FTP_PASSWORD.
 Usage: python3 scripts/upload_apk_ftp.py [path-to-apk]
@@ -16,6 +18,35 @@ Usage: python3 scripts/upload_apk_ftp.py [path-to-apk]
 import ftplib
 import os
 import sys
+
+# Path forms to try, in order. "/" alone reveals the account home.
+CANDIDATES = [
+    "../../re/",
+    "../../../../re/",
+    "../..//re/",
+    "..%2f..%2fre/",
+    "/public_html/re/",
+]
+
+
+def try_cwd(ftp, home, path):
+    """CWD to path, print where we really are, return to home."""
+    try:
+        ftp.cwd(path)
+        pwd = ftp.pwd()
+    except Exception as exc:  # noqa: BLE001 - probe step
+        print("CWD", repr(path), "FAILED:", exc, flush=True)
+        try:
+            ftp.cwd(home)
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+    print("CWD", repr(path), "-> PWD", pwd, flush=True)
+    try:
+        ftp.cwd(home)
+    except Exception:  # noqa: BLE001
+        pass
+    return pwd
 
 
 def main() -> int:
@@ -27,36 +58,33 @@ def main() -> int:
     ftp = ftplib.FTP(server, timeout=120)
     ftp.login(user, password)
     home = ftp.pwd()
-    print("FTP home:", home, flush=True)
+    print("FTP home (PWD after login):", home, flush=True)
 
-    candidates = ["../../re/", "../../../re/", "../../../../re/", "/public_html/re/"]
-    found = []
-    for cand in candidates:
-        try:
-            ftp.cwd(cand)
-            pwd = ftp.pwd()
-            print("CWD", cand, "->", pwd, flush=True)
-            found.append((cand, pwd))
-            ftp.cwd(home)
-        except Exception as exc:  # noqa: BLE001 - probe step, report and continue
-            print("CWD", cand, "failed:", exc, flush=True)
+    # One level up, for the record.
+    parent = try_cwd(ftp, home, "../")
+    if parent:
+        print("One level up is:", parent, flush=True)
 
-    # Best match: a real path ending in public_html/re.
-    good = [c for c, p in found if p.rstrip("/").endswith("public_html/re")]
-    if not good:
-        # Fallback: a path ending in /re that is not inside the backend tree.
-        good = [
-            c
-            for c, p in found
-            if p.rstrip("/").endswith("/re") and "backend" not in p
-        ]
-    if not good:
-        print("No candidate reaches public_html/re. Not uploading.", file=sys.stderr)
+    chosen = None
+    for cand in CANDIDATES:
+        pwd = try_cwd(ftp, home, cand)
+        if pwd is None:
+            continue
+        outside = "backend" not in pwd and "revolut_api" not in pwd
+        ends_re = pwd.rstrip("/").endswith("/re")
+        if outside and ends_re:
+            chosen = (cand, pwd)
+            break
+        print("  -> not the public /re folder, skipping", flush=True)
+
+    if chosen is None:
+        print("No candidate reaches the public /re folder. Not uploading.", file=sys.stderr)
         ftp.quit()
         return 1
 
-    chosen = good[0]
-    ftp.cwd(chosen)
+    cand, pwd = chosen
+    print("Chosen candidate:", repr(cand), "->", pwd, flush=True)
+    ftp.cwd(cand)
     print("Uploading", path, "to", ftp.pwd(), "as revolut-clone.apk", flush=True)
     with open(path, "rb") as handle:
         ftp.storbinary("STOR revolut-clone.apk", handle, blocksize=65536)
