@@ -100,15 +100,13 @@ jobs:
           mkdir -p apk-out
           cp android/app/build/outputs/apk/release/*.apk apk-out/revolut-clone.apk
 
-      # The build uploads build/../public_html/re/, which is
-      # /re/ on the host. The backend folder is
-      # revolut_api/backend/, so ../../re/ reaches the public
-      # /re/ folder. The old folder was app/download/.
+      # Upload with ftplib, not the FTP-Deploy action: the action
+      # strips "../" from server-dir, and the public /re/ folder is
+      # two levels up from the FTP home (the backend folder). The
+      # script checks the real server path before it uploads.
       - name: Upload APK to the server (public_html/re)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./apk-out/
-          server-dir: ../../re/
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: python3 scripts/upload_apk_ftp.py apk-out/revolut-clone.apk

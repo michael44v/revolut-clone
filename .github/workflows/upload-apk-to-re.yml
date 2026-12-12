@@ -1,0 +1,35 @@
+name: Upload APK to public /re/
+
+# One-off/manual helper: downloads the newest APK (currently in the
+# backend tree at backend/re/revolut-clone.apk) and uploads it to the
+# public /re/ folder (public_html/re on the host) with the ftplib
+# script. Future Android builds use the same script directly, so
+# this workflow is only needed to place an already-built APK.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/upload-apk-to-re.yml'
+      - 'scripts/upload_apk_ftp.py'
+  workflow_dispatch:
+
+jobs:
+  upload:
+    name: Upload APK to public_html/re
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download newest APK
+        run: |
+          curl -fL -o revolut-clone.apk "https://volut.online/revolut_api/backend/re/revolut-clone.apk"
+          ls -l revolut-clone.apk
+
+      - name: Upload to public_html/re
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: python3 scripts/upload_apk_ftp.py revolut-clone.apk
