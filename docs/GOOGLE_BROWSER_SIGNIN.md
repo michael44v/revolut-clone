@@ -26,7 +26,7 @@ No client secret is used. No native Google SDK is needed.
 ## The one setup step
 
 In Google Cloud Console, open the **Web** OAuth client
-(`48258980980-ui9t5usuecrj1kd11loe39v7elcbqtmn.apps.googleusercontent.com`) and
+(`48258980980-u4umrv8ja53hq6046bfhond33oged7jn.apps.googleusercontent.com`) and
 add this under **Authorized redirect URIs**:
 
 ```

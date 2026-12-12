@@ -13,5 +13,5 @@
  * To turn Google sign-in on, paste the Web client ID between the quotes.
  */
 if (!defined('GOOGLE_WEB_CLIENT_ID_FALLBACK')) {
-    define('GOOGLE_WEB_CLIENT_ID_FALLBACK', '48258980980-ui9t5usuecrj1kd11loe39v7elcbqtmn.apps.googleusercontent.com');
+    define('GOOGLE_WEB_CLIENT_ID_FALLBACK', '48258980980-u4umrv8ja53hq6046bfhond33oged7jn.apps.googleusercontent.com');
 }

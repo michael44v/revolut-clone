@@ -26,7 +26,7 @@ const BUILD_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').tri
 // The Web client ID is a public identifier (it appears in every web page that
 // uses Google sign-in), so it is safe to ship in the app as a fallback.
 const FALLBACK_CLIENT_ID =
-  '48258980980-ui9t5usuecrj1kd11loe39v7elcbqtmn.apps.googleusercontent.com';
+  '48258980980-u4umrv8ja53hq6046bfhond33oged7jn.apps.googleusercontent.com';
 
 /** Deep link the browser uses to hand the result back to the app. */
 export const GOOGLE_RETURN_URL = 'revolut://auth-callback';
