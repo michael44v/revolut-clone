@@ -1,3 +1,4 @@
+
 {
   "cli": {
     "appVersionSource": "remote"
@@ -21,8 +22,7 @@
       "autoIncrement": true,
       "credentialsSource": "remote",
       "android": {
-        "buildType": "apk",
-        "gradleCommand": ":app:assembleRelease"
+        "buildType": "apk"
       },
       "ios": {
         "resourceClass": "default"
