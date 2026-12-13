@@ -650,7 +650,10 @@ function LiveChats({ onUnread }) {
 
   function timeLabel(value) {
     if (!value) return '';
-    const parsed = new Date(String(value).replace(' ', 'T'));
+    // Database timestamps are UTC; date() values already carry a zone.
+    let text = String(value);
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(text)) text = text.replace(' ', 'T') + 'Z';
+    const parsed = new Date(text);
     return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString();
   }
 
@@ -711,9 +714,9 @@ function LiveChats({ onUnread }) {
                 {messages.map((m) => (
                   <div
                     key={m.message_uid || m.id}
-                    className={`chat-bubble ${m.sender === 'user' ? 'from-user' : m.sender === 'system' ? 'from-system' : 'from-agent'}`}
+                    className={`chat-bubble ${m.sender === 'user' ? 'from-user' : m.sender === 'system' ? 'from-system' : m.agent ? 'from-agent' : 'from-ai'}`}
                   >
-                    {m.sender === 'assistant' && (
+                    {m.agent && (
                       <div className="chat-bubble-label"><UserRound size={11} /> Support agent</div>
                     )}
                     <div>{m.content}</div>
