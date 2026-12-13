@@ -23,7 +23,11 @@ import {
   ChevronRight,
   X,
   LogOut,
+  Copy,
+  Check,
 } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -46,6 +50,7 @@ export default function ProfileSidebar({ visible, onClose }) {
   const drawerWidth = Math.min(340, Math.round(width * 0.84));
   const [slide] = useState(() => new Animated.Value(-drawerWidth));
   const [fade] = useState(() => new Animated.Value(0));
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -85,6 +90,19 @@ export default function ProfileSidebar({ visible, onClose }) {
   const name = user?.name || 'Alex Rivera';
   const email = user?.email || 'alex.rivera@example.com';
   const initial = name.charAt(0).toUpperCase();
+  const tag = user?.tag || '';
+
+  const copyTag = async () => {
+    if (!tag) return;
+    try {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch (_e) {}
+    try {
+      await Clipboard.setStringAsync(tag);
+    } catch (_e) {}
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1400);
+  };
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={() => close()}>
@@ -149,6 +167,32 @@ export default function ProfileSidebar({ visible, onClose }) {
                 </View>
               </View>
             </TouchableOpacity>
+
+            {tag ? (
+              <TouchableOpacity
+                style={[styles.tagRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}
+                onPress={copyTag}
+                activeOpacity={0.8}
+                accessibilityLabel={`Copy your tag ${tag}`}
+              >
+                <View style={styles.tagTextWrap}>
+                  <Text style={[styles.tagLabel, { color: colors.textSecondary }]}>YOUR TAG</Text>
+                  <Text style={[styles.tagValue, { color: colors.text }]} numberOfLines={1}>
+                    {tag}
+                  </Text>
+                </View>
+                <View style={[styles.copyBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  {copied ? (
+                    <Check size={14} color={colors.success} />
+                  ) : (
+                    <Copy size={14} color={colors.primary} />
+                  )}
+                  <Text style={[styles.copyText, { color: copied ? colors.success : colors.primary }]}>
+                    {copied ? 'Copied' : 'Copy'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ) : null}
 
             <View style={styles.menu}>
               {ITEMS.map((item, index) => {
@@ -270,6 +314,30 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
+  tagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingLeft: 12,
+    paddingRight: 8,
+    paddingVertical: 8,
+  },
+  tagTextWrap: { flex: 1, gap: 2 },
+  tagLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.8 },
+  tagValue: { fontSize: 14, fontWeight: '700' },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  copyText: { fontSize: 11.5, fontWeight: '700' },
+
   menu: {
     gap: 0,
   },
