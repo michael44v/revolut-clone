@@ -15,6 +15,12 @@
  *   MAIL_FROM_NAME=Revolut
  *   MAIL_CTA_LABEL=Login            (button in the mail; empty hides it)
  *   MAIL_CTA_URL=                   (button link; default app login page)
+ *   IMAP_HOST=                      (defaults to SMTP_HOST; read the admin mailbox)
+ *   IMAP_PORT=993
+ *   IMAP_SECURE=ssl|tls|none
+ *   IMAP_USER=                      (defaults to SMTP_USER)
+ *   IMAP_PASS=                      (defaults to SMTP_PASS)
+ *   IMAP_MAILBOX=INBOX
  *
  * With no SMTP_PASS the host's local mail program (Exim) is used instead, so
  * sending works before a mailbox password is added to the server .env.
@@ -135,6 +141,8 @@ function app_mail_html(string $text, string $subject = '', bool $hasImage = fals
  * Send one message.
  *
  * @param array|null $attachment ['path' => string, 'name' => string]
+ * @param string|null $inReplyTo Message-ID of the mail being replied to
+ * @param string|null $references Message-ID chain for threading
  * @return array{transport:string, message_id:string}
  */
 function send_app_mail(
@@ -142,7 +150,9 @@ function send_app_mail(
     string $toName,
     string $subject,
     string $bodyText,
-    ?array $attachment = null
+    ?array $attachment = null,
+    ?string $inReplyTo = null,
+    ?string $references = null
 ): array {
     $config = app_mail_config();
 
@@ -160,6 +170,16 @@ function send_app_mail(
     $mail->addReplyTo($config['from_email'], $config['from_name']);
     $mail->addAddress($toEmail, $toName);
     $mail->addCustomHeader('List-Unsubscribe', '<mailto:' . $config['from_email'] . '>');
+    // Threading headers, so the reply lands in the sender's mail thread.
+    foreach (['In-Reply-To' => $inReplyTo, 'References' => $references] as $header => $value) {
+        $value = trim((string) $value);
+        if ($value !== '') {
+            if (!str_starts_with($value, '<')) {
+                $value = '<' . trim($value, '<>') . '>';
+            }
+            $mail->addCustomHeader($header, $value);
+        }
+    }
 
     if ($config['transport'] === 'smtp') {
         if ($config['pass'] === '') {
@@ -337,6 +357,7 @@ function app_mail_env_diagnostics(): array
     $wanted = [
         'MAIL_TRANSPORT', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE',
         'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM', 'MAIL_FROM_NAME',
+        'IMAP_HOST', 'IMAP_PORT', 'IMAP_SECURE', 'IMAP_USER', 'IMAP_PASS', 'IMAP_MAILBOX',
     ];
 
     $lines = file($file, FILE_IGNORE_NEW_LINES);
@@ -370,6 +391,297 @@ function app_mail_env_diagnostics(): array
     }
 
     return $out;
+}
+
+/**
+ * IMAP settings for reading the admin mailbox (support@volut.online).
+ *
+ * Defaults to the SMTP mailbox on the same host (cPanel-style), so the inbox
+ * works with no new settings when local mail delivery is used. Set IMAP_HOST
+ * (e.g. imap.gmail.com) plus IMAP_USER/IMAP_PASS for a separate mailbox.
+ */
+function app_imap_config(): array
+{
+    $host = trim((string) get_env_var('IMAP_HOST', ''));
+    if ($host === '') {
+        $host = (string) get_env_var('SMTP_HOST', 'mail.volut.online');
+    }
+    $secure = strtolower(trim((string) get_env_var('IMAP_SECURE', 'ssl')));
+    if ($secure !== 'ssl' && $secure !== 'tls' && $secure !== 'novalidate-cert' && $secure !== 'none') {
+        $secure = 'ssl';
+    }
+    $port = (int) get_env_var('IMAP_PORT', 0);
+    if ($port <= 0) {
+        $port = $secure === 'tls' ? 143 : 993;
+    }
+    $user = trim((string) get_env_var('IMAP_USER', ''));
+    if ($user === '') {
+        $user = (string) get_env_var('SMTP_USER', 'support@volut.online');
+    }
+    $pass = (string) get_env_var('IMAP_PASS', '');
+    if ($pass === '') {
+        $pass = (string) get_env_var('SMTP_PASS', '');
+    }
+    $mailbox = trim((string) get_env_var('IMAP_MAILBOX', 'INBOX'));
+    return [
+        'host' => $host,
+        'port' => $port,
+        'secure' => $secure,
+        'user' => $user,
+        'pass' => $pass,
+        'mailbox' => $mailbox !== '' ? $mailbox : 'INBOX',
+        'has_pass' => $pass !== '',
+        'imap_available' => function_exists('imap_open'),
+    ];
+}
+
+function app_imap_mailbox_path(array $config): string
+{
+    $options = '';
+    if ($config['secure'] === 'ssl' || $config['secure'] === 'novalidate-cert') {
+        $options .= '/ssl';
+    }
+    if ($config['secure'] === 'tls') {
+        $options .= '/tls';
+    }
+    if ($config['secure'] === 'novalidate-cert') {
+        $options .= '/novalidate-cert';
+    }
+    return '{' . $config['host'] . ':' . $config['port'] . $options . '}' . $config['mailbox'];
+}
+
+/** Open the admin mailbox read-only. Returns [stream, error|null]. */
+function app_imap_open(array $config)
+{
+    if (!$config['imap_available']) {
+        return [null, 'The PHP imap extension is not installed on this server, so the inbox cannot be read. Ask the host to enable it (php-imap).'];
+    }
+    if ($config['host'] === '' || $config['user'] === '' || !$config['has_pass']) {
+        return [null, 'IMAP is not set up. Set IMAP_PASS (or SMTP_PASS) in backend/.env on the server.'];
+    }
+    $stream = @imap_open(app_imap_mailbox_path($config), $config['user'], $config['pass'], OP_READONLY);
+    if ($stream === false) {
+        return [null, 'Could not open the mailbox ' . $config['user'] . ' on ' . $config['host'] . ':' . $config['port'] . '. Check the IMAP settings in backend/.env on the server.'];
+    }
+    return [$stream, null];
+}
+
+/** Decode a possible MIME header (=?charset?B/Q?...?=) into UTF-8 text. */
+function app_mail_decode_header(?string $value): string
+{
+    $value = trim((string) $value);
+    if ($value === '') {
+        return '';
+    }
+    $out = '';
+    foreach (imap_mime_header_decode($value) as $part) {
+        $text = (string) $part->text;
+        $charset = strtolower((string) ($part->charset ?? 'utf-8'));
+        if ($charset !== '' && $charset !== 'utf-8' && $charset !== 'us-ascii') {
+            $converted = @iconv($charset, 'UTF-8//IGNORE', $text);
+            if (is_string($converted)) {
+                $text = $converted;
+            }
+        }
+        $out .= $text;
+    }
+    return trim($out);
+}
+
+/** Convert non-UTF-8 body text to UTF-8 when a charset is known. */
+function app_mail_to_utf8(string $text, string $charset): string
+{
+    $charset = strtolower(trim($charset));
+    if ($charset === '' || $charset === 'utf-8' || $charset === 'us-ascii') {
+        return $text;
+    }
+    if (function_exists('mb_convert_encoding')) {
+        $converted = @mb_convert_encoding($text, 'UTF-8', $charset);
+        if (is_string($converted) && $converted !== '') {
+            return $converted;
+        }
+    }
+    $converted = @iconv($charset, 'UTF-8//IGNORE', $text);
+    return is_string($converted) ? $converted : $text;
+}
+
+function app_mail_structure_param($structure, string $wanted): string
+{
+    foreach (array_merge($structure->parameters ?? [], $structure->dparameters ?? []) as $param) {
+        if (strtolower((string) ($param->attribute ?? '')) === strtolower($wanted)) {
+            return app_mail_decode_header((string) ($param->value ?? ''));
+        }
+    }
+    return '';
+}
+
+/**
+ * Fetch one MIME part as text. HTML-only mail is converted later by the
+ * caller. Attachments are reported by name only; their bytes stay on the
+ * mail server.
+ */
+function app_mail_part_text($stream, int $uid, $structure, string $part = '1', int $depth = 0): array
+{
+    $type = (int) ($structure->type ?? 0);
+    $subtype = strtoupper((string) ($structure->subtype ?? ''));
+    if ($type === 1) {
+        $plain = '';
+        $html = '';
+        $attachments = [];
+        foreach (($structure->parts ?? []) as $i => $sub) {
+            // IMAP part numbers: top-level parts are 1,2,...; nested parts are 2.1, 2.2,...
+            $childPart = $depth === 0 ? (string) ($i + 1) : $part . '.' . ($i + 1);
+            $subText = app_mail_part_text($stream, $uid, $sub, $childPart, $depth + 1);
+            $plain .= $subText['plain'];
+            $html .= $subText['html'];
+            $attachments = array_merge($attachments, $subText['attachments']);
+        }
+        return ['plain' => $plain, 'html' => $html, 'attachments' => $attachments];
+    }
+    if ($type === 2) {
+        return ['plain' => '', 'html' => '', 'attachments' => [['name' => 'message.eml', 'mime' => 'message/rfc822']]];
+    }
+    $raw = @imap_fetchbody($stream, $uid, $part, FT_UID);
+    $raw = $raw === false ? '' : (string) $raw;
+    $encoding = (int) ($structure->encoding ?? 0);
+    if ($encoding === 3) {
+        $decoded = base64_decode($raw, true);
+        $raw = $decoded === false ? '' : $decoded;
+    } elseif ($encoding === 4) {
+        $raw = quoted_printable_decode($raw);
+    }
+    $charset = app_mail_structure_param($structure, 'charset');
+    $raw = app_mail_to_utf8($raw, $charset);
+    $name = app_mail_structure_param($structure, 'filename');
+    if ($name === '') {
+        $name = app_mail_structure_param($structure, 'name');
+    }
+    if ($type === 0 && $name === '') {
+        if ($subtype === 'HTML') {
+            return ['plain' => '', 'html' => $raw, 'attachments' => []];
+        }
+        return ['plain' => $raw, 'html' => '', 'attachments' => []];
+    }
+    return [
+        'plain' => '',
+        'html' => '',
+        'attachments' => [[
+            'name' => $name !== '' ? $name : 'attachment',
+            'mime' => (['image', 'audio', 'video', 'application', 'model', 'message'][$type] ?? 'application')
+                . '/' . strtolower($subtype),
+        ]],
+    ];
+}
+
+/** Convert HTML mail to a readable plain-text body. */
+function app_mail_html_to_text(string $html): string
+{
+    $text = preg_replace('#<(script|style)[^>]*>.*?</\1>#is', '', $html) ?? $html;
+    $text = preg_replace('#<br\s*/?>|</(p|div|tr|li|h[1-6]|table)>#i', "\n\n", $text) ?? $text;
+    $text = strip_tags($text);
+    $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = preg_replace("/[ \t]+\n/", "\n", $text) ?? $text;
+    $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
+    return trim($text);
+}
+
+/** Read a full message by UID. Sender is used as the reply address. */
+function app_imap_fetch_message($stream, int $uid): ?array
+{
+    // imap_headerinfo() takes a sequence number, not a UID, and has no options arg.
+    $msgno = (int) @imap_msgno($stream, $uid);
+    $headers = $msgno > 0 ? @imap_headerinfo($stream, $msgno) : false;
+    $structure = @imap_fetchstructure($stream, $uid, FT_UID);
+    if ($headers === false && $structure === false) {
+        return null;
+    }
+    $fromName = '';
+    $fromEmail = '';
+    if (isset($headers->from[0])) {
+        $f = $headers->from[0];
+        $mailbox = (string) ($f->mailbox ?? '');
+        $host = (string) ($f->host ?? '');
+        $fromEmail = $mailbox !== '' && $host !== '' ? $mailbox . '@' . $host : $mailbox;
+        $fromName = app_mail_decode_header((string) ($f->personal ?? ''));
+    }
+    $subject = app_mail_decode_header((string) ($headers->subject ?? ''));
+    $body = '';
+    $attachments = [];
+    if ($structure !== false) {
+        $parts = app_mail_part_text($stream, $uid, $structure);
+        $body = trim($parts['plain']);
+        if ($body === '') {
+            $body = app_mail_html_to_text($parts['html']);
+        }
+        $attachments = $parts['attachments'];
+    }
+    $date = '';
+    if (!empty($headers->date)) {
+        $ts = @strtotime((string) $headers->date);
+        $date = $ts === false ? (string) $headers->date : gmdate('c', $ts);
+    }
+    $previewSource = str_replace(["\r", "\n"], ' ', $body);
+    return [
+        'uid' => $uid,
+        'from' => $fromEmail,
+        'fromName' => $fromName,
+        'subject' => $subject !== '' ? $subject : '(no subject)',
+        'date' => $date,
+        'body' => $body,
+        'preview' => function_exists('mb_substr') ? mb_substr($previewSource, 0, 160) : substr($previewSource, 0, 160),
+        'attachments' => $attachments,
+        'messageId' => trim((string) ($headers->message_id ?? ''), " \t<>"),
+        'unseen' => false,
+    ];
+}
+
+/** Mark a message as seen. Uses a second, writable connection. */
+function app_imap_mark_seen(array $config, int $uid): bool
+{
+    if (!$config['imap_available']) {
+        return false;
+    }
+    $stream = @imap_open(app_imap_mailbox_path($config), $config['user'], $config['pass'], 0);
+    if ($stream === false) {
+        return false;
+    }
+    $ok = @imap_setflag_full($stream, (string) $uid, '\\Seen', ST_UID);
+    @imap_close($stream);
+    return $ok !== false;
+}
+
+/** Diagnostics for the inbox: extension, host and unseen count. */
+function app_imap_status(array $config): array
+{
+    $base = [
+        'imap_available' => $config['imap_available'],
+        'host' => $config['host'],
+        'port' => $config['port'],
+        'secure' => $config['secure'],
+        'user' => $config['user'],
+        'mailbox' => $config['mailbox'],
+        'has_pass' => $config['has_pass'],
+        'configured' => $config['imap_available'] && $config['host'] !== '' && $config['user'] !== '' && $config['has_pass'],
+        'total' => null,
+        'unseen' => null,
+    ];
+    if (!$base['configured']) {
+        return $base;
+    }
+    [$stream, $error] = app_imap_open($config);
+    if ($stream === null) {
+        $base['error'] = $error;
+        $base['configured'] = false;
+        return $base;
+    }
+    $info = @imap_check($stream);
+    if ($info !== false) {
+        $base['total'] = (int) ($info->Nmsgs ?? 0);
+        $search = @imap_search($stream, 'UNSEEN', SE_UID);
+        $base['unseen'] = is_array($search) ? count($search) : (int) ($info->Recent ?? 0);
+    }
+    @imap_close($stream);
+    return $base;
 }
 
 /** Appends one line per mail attempt to backend/logs/mail.log. */

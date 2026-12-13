@@ -7,6 +7,8 @@
  *   subject     message subject
  *   body        plain text message
  *   attachment  optional image file (jpeg, png, gif or webp, max 5 MB)
+ *   inReplyTo   Message-ID of the mail being answered (threading)
+ *   references  Message-ID chain; defaults to inReplyTo
  */
 require_once __DIR__ . '/../../../config/cors.php';
 handle_cors();
@@ -24,6 +26,11 @@ $email = sanitize_email((string) ($input['email'] ?? ''));
 $userId = (int) ($input['userId'] ?? $input['user_id'] ?? 0);
 $subject = trim(str_replace(["\r", "\n"], ' ', (string) ($input['subject'] ?? '')));
 $body = trim((string) ($input['body'] ?? ''));
+$inReplyTo = trim((string) ($input['inReplyTo'] ?? $input['in_reply_to'] ?? ''));
+$references = trim((string) ($input['references'] ?? ''));
+if ($references === '' && $inReplyTo !== '') {
+    $references = $inReplyTo;
+}
 
 if ($email === '' && $userId > 0) {
     $conn = get_db_connection();
@@ -100,7 +107,7 @@ if (!empty($_FILES['attachment']) && is_array($_FILES['attachment'])) {
 }
 
 try {
-    $result = send_app_mail($email, $toName, $subject, $body, $attachment);
+    $result = send_app_mail($email, $toName, $subject, $body, $attachment, $inReplyTo !== '' ? $inReplyTo : null, $references !== '' ? $references : null);
 } catch (Throwable $e) {
     log_mail_attempt([
         'admin_id' => (int) $admin['id'],
@@ -109,6 +116,7 @@ try {
         'attachment' => $attachmentName,
         'success' => false,
         'transport' => app_mail_config()['transport'],
+        'in_reply_to' => $inReplyTo,
         'error' => $e->getMessage(),
     ]);
     json_error('The mail was not sent: ' . $e->getMessage(), 502);
@@ -121,6 +129,7 @@ log_mail_attempt([
     'attachment' => $attachmentName,
     'success' => true,
     'transport' => $result['transport'],
+    'in_reply_to' => $inReplyTo,
     'message_id' => $result['message_id'],
 ]);
 

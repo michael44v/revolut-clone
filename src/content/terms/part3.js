@@ -82,6 +82,6 @@ export const PART3 = [
   {
     title: '42. Contact Information',
     body:
-      'You can contact us through the in-app chat in the Revolut mobile application, by calling +1 559 741 3428, by mail at 107 Greenwich Street, Floor 20, New York, NY 10006, by email at support@re.volut.online, or at www.revolut.com.',
+      'You can contact us through the in-app chat in the Revolut mobile application, by calling {{SUPPORT_PHONE}}, by mail at 107 Greenwich Street, Floor 20, New York, NY 10006, by email at support@re.volut.online, or at www.revolut.com.',
   },
 ];

@@ -32,9 +32,18 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { storage } from '../../utils/storage';
 import { cardService } from '../../services/dashboardService';
+import { walletService } from '../../services/walletService';
+import { supportService } from '../../services/supportService';
+import {
+  CARDHOLDER_AGREEMENT,
+  CARDHOLDER_INTRO,
+  DEFAULT_SUPPORT_PHONE,
+  withSupportPhone,
+} from '../../content/terms';
 import TopBar from '../../components/TopBar';
 
 const FALLBACK_GRADIENT = ['#635BFF', '#3F2CD1'];
+const TERMS_STORAGE_KEY = 'cards_terms_accepted_v2';
 
 function cardGradient(card) {
   return Array.isArray(card?.colorGradient) && card.colorGradient.length === 2
@@ -58,6 +67,7 @@ export default function CardsScreen({ embedded = false } = {}) {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsVisible, setTermsVisible] = useState(false);
   const [termsChecked, setTermsChecked] = useState(false);
+  const [supportPhone, setSupportPhone] = useState(DEFAULT_SUPPORT_PHONE);
 
   const load = useCallback(async () => {
     try {
@@ -91,15 +101,65 @@ export default function CardsScreen({ embedded = false } = {}) {
     await load();
     setRefreshing(false);
   };
-
   useEffect(() => {
     (async () => {
-      const v = await storage.getItem('cards_terms_accepted');
+      const v = await storage.getItem(TERMS_STORAGE_KEY);
       if (v === '1') setTermsAccepted(true);
+    })();
+    // The agreement names the support number in several sections. Fetch the
+    // live one (admin-configurable) so it matches the Support screen.
+    (async () => {
+      try {
+        const res = await supportService.getPhone();
+        const phone = res?.data?.phone;
+        if (res?.success && phone) setSupportPhone(String(phone));
+      } catch (_e) {
+        // Keep the default number when the fetch fails.
+      }
     })();
   }, []);
 
-  const createCard = () => {
+  // Agreement with the live support number substituted in. Recomputed only
+  // when the fetched number changes.
+  const agreement = React.useMemo(
+    () => withSupportPhone(CARDHOLDER_AGREEMENT, supportPhone),
+    [supportPhone]
+  );
+
+  const createCard = async () => {
+    if (creating) return;
+
+    // No money in the account: do not even open the terms. Check the live
+    // wallet total first; the backend repeats this check on create.
+    setCreating(true);
+    let hasFunds = null;
+    try {
+      const res = await walletService.getWallets();
+      const wallets = Array.isArray(res?.data?.wallets) ? res.data.wallets : null;
+      if (wallets) {
+        hasFunds = wallets.some(
+          (w) =>
+            Number(w?.minorUnits ?? Number(w?.balance || 0) * 100) > 0 &&
+            (!w?.status || w.status === 'active')
+        );
+      }
+    } catch (_e) {
+      // Balance unknown: let the backend decide.
+    }
+    setCreating(false);
+
+    if (hasFunds === false) {
+      Alert.alert(
+        'Add money first',
+        'You need money in your account before you can create a card. Add funds to your wallet, then try again.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Add money', onPress: () => router.push('/(tabs)') },
+        ]
+      );
+      return;
+    }
+
     if (!termsAccepted) {
       setTermsChecked(false);
       setTermsVisible(true);
@@ -131,6 +191,18 @@ export default function CardsScreen({ embedded = false } = {}) {
       Alert.alert(
         'Card created',
         `${card.brand || 'Visa'} card ending ${String(card.cardNumberMasked || '').slice(-4)} is ready to use.`
+      );
+      return;
+    }
+
+    if (res?.data?.needsFunds) {
+      Alert.alert(
+        'Add money first',
+        res.message || 'Add money to your account before creating a card.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Add money', onPress: () => router.push('/(tabs)') },
+        ]
       );
       return;
     }
@@ -502,13 +574,33 @@ export default function CardsScreen({ embedded = false } = {}) {
                 <X size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator>
-              <Text style={[styles.sectionBody, { color: colors.textSecondary }]}>
-                By creating a card you agree to the Revolut Prepaid Visa and Revolut Prepaid
-                Mastercard Cardholder Agreement. You confirm that you have read and accept the
-                terms, including fees, limits, and liability provisions. Cards are provided for
-                demo use only; no real money is held or transferred.
+            <ScrollView style={styles.termsScroll} showsVerticalScrollIndicator>
+              <Text style={[styles.termsDocTitle, { color: colors.text }]}>
+                Revolut Prepaid Visa and Revolut Prepaid Mastercard Cardholder Agreement
               </Text>
+              <Text style={[styles.termsIntro, { color: colors.text }]}>{CARDHOLDER_INTRO}</Text>
+              {agreement.map((section) => (
+                <View key={section.title} style={styles.termsSection}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
+                  {Array.isArray(section.rows)
+                    ? section.rows.map((row) => (
+                        <Text key={row} style={[styles.sectionBody, styles.termsBullet, { color: colors.textSecondary }]}>
+                          • {row}
+                        </Text>
+                      ))
+                    : null}
+                  {Array.isArray(section.bullets)
+                    ? section.bullets.map((bullet) => (
+                        <Text key={bullet} style={[styles.sectionBody, styles.termsBullet, { color: colors.textSecondary }]}>
+                          • {bullet}
+                        </Text>
+                      ))
+                    : null}
+                  {section.body ? (
+                    <Text style={[styles.sectionBody, { color: colors.textSecondary }]}>{section.body}</Text>
+                  ) : null}
+                </View>
+              ))}
             </ScrollView>
             <TouchableOpacity
               style={styles.termsRow}
@@ -524,7 +616,7 @@ export default function CardsScreen({ embedded = false } = {}) {
                 {termsChecked ? <Check size={12} color="#FFFFFF" strokeWidth={3.5} /> : null}
               </View>
               <Text style={[styles.termsText, { color: colors.textSecondary }]}>
-                I have read and accept the Terms & Conditions
+                I have read and agree to the Cardholder Agreement. By opening an account I agree to our terms and conditions.
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -532,7 +624,7 @@ export default function CardsScreen({ embedded = false } = {}) {
               disabled={!termsChecked}
               onPress={async () => {
                 setTermsAccepted(true);
-                await storage.setItem('cards_terms_accepted', '1');
+                await storage.setItem(TERMS_STORAGE_KEY, '1');
                 setTermsVisible(false);
                 performCreateCard();
               }}
@@ -745,6 +837,7 @@ const styles = StyleSheet.create({
   },
   detailSheet: {
     width: '100%',
+    maxHeight: '90%',
     borderRadius: 24,
     borderWidth: 1,
     padding: 22,
@@ -778,6 +871,13 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: { fontSize: 13, fontWeight: '700', lineHeight: 19 },
   detailActions: { flexDirection: 'row', gap: 10 },
+  termsScroll: { maxHeight: 380 },
+  termsDocTitle: { fontSize: 15, fontWeight: '700', lineHeight: 21, marginBottom: 8 },
+  termsIntro: { fontSize: 12.5, fontWeight: '700', lineHeight: 19, marginBottom: 14 },
+  termsSection: { marginBottom: 14 },
+  sectionTitle: { fontSize: 13.5, fontWeight: '700', lineHeight: 19, marginBottom: 6 },
+  sectionBody: { fontSize: 12.5, lineHeight: 19 },
+  termsBullet: { marginBottom: 4 },
   termsRow: {
     flexDirection: 'row',
     alignItems: 'center',

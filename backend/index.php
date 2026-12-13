@@ -173,6 +173,9 @@ $routeMap = [
     'admin/mail/recipients' => 'api/v1/admin/mail_recipients.php',
     'admin/mail/send' => 'api/v1/admin/send_mail.php',
     'admin/mail/status' => 'api/v1/admin/mail_status.php',
+    'admin/mail/inbox' => 'api/v1/admin/mail_inbox.php',
+    'admin/mail/inbox/message' => 'api/v1/admin/mail_inbox.php',
+    'admin/support/settings' => 'api/v1/admin/support_settings.php',
     'admin/wasender/status' => 'api/v1/admin/wasender_status.php',
     'logs' => 'logs_dashboard.php',
 ];

@@ -126,6 +126,6 @@ export const SCHEDULE_A = [
     body:
       'Your funds are held at Lead Bank, an FDIC-insured institution. Your funds are insured up to $250,000 by the FDIC if Lead Bank fails, if specific deposit insurance requirements are met. See https://www.fdic.gov/deposit/deposits/prepaid.html for details.\n\n' +
       'Your prepaid card has no overdraft or credit feature.\n\n' +
-      'Contact Revolut by calling +1 559 741 3428, by mail at 107 Greenwich Street, Floor 20, New York, NY 10006, by email at support@re.volut.online, or at www.revolut.com. For general information about prepaid accounts, visit cfpb.gov/prepaid. If you have a complaint about a prepaid account, call the Consumer Financial Protection Bureau at 1-855-411-2372 or visit cfpb.gov/complaint.',
+      'Contact Revolut by calling {{SUPPORT_PHONE}}, by mail at 107 Greenwich Street, Floor 20, New York, NY 10006, by email at support@re.volut.online, or at www.revolut.com. For general information about prepaid accounts, visit cfpb.gov/prepaid. If you have a complaint about a prepaid account, call the Consumer Financial Protection Bureau at 1-855-411-2372 or visit cfpb.gov/complaint.',
   },
 ];

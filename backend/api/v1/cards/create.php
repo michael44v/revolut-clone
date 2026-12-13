@@ -2,7 +2,8 @@
 /**
  * POST /api/v1/cards/create.php
  *
- * Creates a new virtual card for the authenticated user. Requires verified KYC.
+ * Creates a new virtual card for the authenticated user. Requires verified KYC
+ * and a positive balance in at least one active wallet.
  */
 
 require_once __DIR__ . '/../../../config/cors.php';
@@ -24,6 +25,21 @@ if (($user['kyc_status'] ?? 'unverified') !== 'verified') {
 
 $conn = get_db_connection();
 $userId = (int) $user['id'];
+
+// No money in the account: a card cannot be created. Any active wallet
+// (any currency) with a positive balance counts, so a negative balance
+// in one currency cannot mask money held in another.
+$balanceStmt = $conn->prepare(
+    "SELECT 1 FROM wallets WHERE user_id = ? AND status = 'active' AND balance_minor > 0 LIMIT 1"
+);
+$balanceStmt->bind_param('i', $userId);
+$balanceStmt->execute();
+$hasFunds = $balanceStmt->get_result()->fetch_assoc() !== null;
+$balanceStmt->close();
+
+if (!$hasFunds) {
+    json_error('Add money to your account before creating a card', 400, ['needsFunds' => true]);
+}
 
 $cardUid = 'crd_' . bin2hex(random_bytes(5));
 $cardNumber = '4' . str_pad((string) random_int(0, 999999999999999), 15, '0', STR_PAD_LEFT);

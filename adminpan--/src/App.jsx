@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Users, TableProperties, Activity, IdCard, Bitcoin, CreditCard, ScrollText,
   Shield, Menu, X, LogOut, Bell, Wallet, Pencil, Trash2, Ban, RefreshCw, CircleCheck,
-  CircleX, Plus, Undo2, CircleAlert, RadioTower, Database, Mail, Send, Paperclip,
+  CircleX, Plus, Undo2, CircleAlert, RadioTower, Database, Mail, Send, Paperclip, Phone, MessageCircle,
+  Inbox as InboxIcon, Reply, ArrowLeft,
 } from 'lucide-react';
 import { api, apiUpload, getToken, setToken } from './api';
 import './App.css';
@@ -16,6 +17,8 @@ const TABS = [
   { key: 'Crypto Deposits', icon: Bitcoin },
   { key: 'Transactions', icon: CreditCard },
   { key: 'Mailer', icon: Mail },
+  { key: 'Inbox', icon: InboxIcon },
+  { key: 'Support settings', icon: Phone },
   { key: 'Logs', icon: ScrollText },
 ];
 
@@ -357,6 +360,10 @@ export default function App() {
 
         {tab === 'Mailer' && <Mailer users={users} />}
 
+        {tab === 'Inbox' && <Inbox />}
+
+        {tab === 'Support settings' && <SupportSettings />}
+
         {tab === 'Logs' && (
           <div className="fade-in">
             <div className="filters">
@@ -507,6 +514,307 @@ function Mailer({ users }) {
     </div>
   );
 }
+
+function Inbox() {
+  const [messages, setMessages] = useState([]);
+  const [mailbox, setMailbox] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [reading, setReading] = useState(false);
+  const [replyBody, setReplyBody] = useState('');
+  const [replyFile, setReplyFile] = useState(null);
+  const [replyPreview, setReplyPreview] = useState('');
+  const [replyFileKey, setReplyFileKey] = useState(0);
+  const [sending, setSending] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await api('admin/mail/inbox?limit=30');
+      setMailbox(data.mailbox || '');
+      setMessages(data.messages || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const unread = messages.filter((m) => m.unseen).length;
+
+  function replySubject(message) {
+    const subject = (message?.subject || '').trim();
+    return /^re:/i.test(subject) ? subject : `Re: ${subject || '(no subject)'}`;
+  }
+
+  async function openMessage(message) {
+    setError('');
+    setNotice('');
+    setReading(true);
+    try {
+      const data = await api(`admin/mail/inbox/message?uid=${encodeURIComponent(message.uid)}`);
+      const full = data.message || message;
+      setSelected(full);
+      setReplyBody('');
+      setReplyFile(null);
+      setReplyPreview('');
+      setReplyFileKey((k) => k + 1);
+      setMessages((prev) => prev.map((m) => (m.uid === full.uid ? { ...m, unseen: false } : m)));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function pickReplyFile(e) {
+    const next = e.target.files?.[0] || null;
+    setReplyFile(next);
+    setReplyPreview(next ? URL.createObjectURL(next) : '');
+  }
+
+  async function sendReply(e) {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    if (!selected?.from) {
+      setError('This message has no sender address to reply to.');
+      return;
+    }
+    if (!replyBody.trim()) {
+      setError('Write the reply message first.');
+      return;
+    }
+    setSending(true);
+    try {
+      const form = new FormData();
+      form.append('email', selected.from);
+      form.append('subject', replySubject(selected));
+      form.append('body', replyBody);
+      if (selected.messageId) {
+        form.append('inReplyTo', selected.messageId);
+        form.append('references', selected.messageId);
+      }
+      if (replyFile) form.append('attachment', replyFile);
+      const res = await apiUpload('admin/mail/send', form);
+      setNotice(
+        `Reply sent to ${res.to} with the mail template` +
+          `${res.attachment ? ` and ${res.attachment}` : ''}.`
+      );
+      setReplyBody('');
+      setReplyFile(null);
+      setReplyPreview('');
+      setReplyFileKey((k) => k + 1);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function dateLabel(message) {
+    if (!message?.date) return '—';
+    const parsed = new Date(message.date);
+    return Number.isNaN(parsed.getTime()) ? message.date : parsed.toLocaleString();
+  }
+
+  return (
+    <div className="fade-in">
+      <p className="muted">
+        Mail sent to {mailbox || 'support@volut.online'} appears here. Open a message to read it,
+        then reply — the reply uses the same mail template as the Mailer page.
+      </p>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+      <div className="filters">
+        <button type="button" onClick={load} disabled={loading}>
+          {loading ? <><RefreshCw size={14} /> Loading…</> : <><RefreshCw size={14} /> Refresh inbox</>}
+        </button>
+        <span className="muted inbox-count">{unread > 0 ? `${unread} unread` : 'No unread mail'}</span>
+      </div>
+      {loading && <Skeleton height={120} />}
+      {!loading && !selected && messages.length === 0 && (
+        <div className="table-wrap"><p className="muted inbox-empty">No messages in the inbox yet.</p></div>
+      )}
+      {!selected && messages.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr><th>From</th><th>Subject</th><th>Date</th><th>Status</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              {messages.map((m) => (
+                <tr key={m.uid} className={m.unseen ? 'inbox-unread' : ''}>
+                  <td>{m.fromName ? `${m.fromName} — ${m.from}` : m.from}</td>
+                  <td>{m.subject}</td>
+                  <td>{dateLabel(m)}</td>
+                  <td>{m.unseen ? <span className="badge pending">Unread</span> : <span className="badge verified">Read</span>}</td>
+                  <td className="actions">
+                    <button type="button" onClick={() => openMessage(m)} disabled={reading}>
+                      {reading ? 'Opening…' : <><Mail size={14} /> Read</>}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {selected && (
+        <div className="inbox-detail">
+          <button type="button" className="btn-with-icon inbox-back" onClick={() => setSelected(null)}>
+            <ArrowLeft size={16} /> Back to inbox
+          </button>
+          <div className="mailer-grid">
+            <div className="mailer-card">
+              <h3><Mail size={18} /> {selected.subject}</h3>
+              <p className="muted">
+                From {selected.fromName ? `${selected.fromName} — ${selected.from}` : selected.from} · {dateLabel(selected)}
+              </p>
+              {selected.attachments?.length > 0 && (
+                <p className="muted">
+                  Attachments: {selected.attachments.map((a) => a.name).join(', ')}
+                </p>
+              )}
+              <div className="inbox-body">{selected.body || '(empty message)'}</div>
+            </div>
+            <form className="mailer-card" onSubmit={sendReply}>
+              <h3><Reply size={18} /> Reply with the mail template</h3>
+              <label htmlFor="reply-to">To</label>
+              <input id="reply-to" type="text" value={selected.from || ''} readOnly />
+              <label htmlFor="reply-subject">Subject</label>
+              <input id="reply-subject" type="text" value={replySubject(selected)} readOnly />
+              <label htmlFor="reply-body">Message</label>
+              <textarea
+                id="reply-body"
+                value={replyBody}
+                onChange={(e) => setReplyBody(e.target.value)}
+                placeholder="Write the reply here…"
+                required
+              />
+              <label htmlFor="reply-file">Image (optional)</label>
+              <input id="reply-file" key={replyFileKey} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={pickReplyFile} />
+              {replyPreview && (
+                <div className="mailer-preview">
+                  <img src={replyPreview} alt="Selected reply attachment" />
+                  <p className="muted">{replyFile?.name}</p>
+                </div>
+              )}
+              <div className="mailer-actions">
+                <button type="submit" className="btn-with-icon" disabled={sending || !selected.from}>
+                  {sending ? <><RefreshCw size={16} /> Sending…</> : <><Send size={16} /> Send reply</>}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SupportSettings() {
+  const [phone, setPhone] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await api('admin/support/settings');
+      setPhone(data.phone || '');
+      setWhatsapp(data.whatsapp || '');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const data = await api('admin/support/settings', {
+        method: 'POST',
+        body: { phone: phone.trim(), whatsapp: whatsapp.trim() },
+      });
+      setPhone(data.phone || '');
+      setWhatsapp(data.whatsapp || '');
+      setNotice(`Saved. The app now shows ${data.phone} as the support number.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fade-in">
+      <p className="muted">
+        These numbers are shown in the app on the Support screen, in the support chat, and in the
+        Cardholder Agreement. A change here is live in the app on its next fetch.
+      </p>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+      <form className="settings-grid" onSubmit={save}>
+        <div className="settings-card">
+          <h3><Phone size={18} /> Contact numbers</h3>
+          <label htmlFor="support-phone">Support phone number</label>
+          <input
+            id="support-phone"
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+1 559 741 3428"
+            disabled={loading}
+          />
+          <label htmlFor="support-whatsapp">WhatsApp number</label>
+          <input
+            id="support-whatsapp"
+            type="tel"
+            value={whatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)}
+            placeholder="+1 559 741 3428"
+            disabled={loading}
+          />
+          <div className="mailer-actions">
+            <button type="submit" className="btn-with-icon" disabled={busy || loading}>
+              {busy ? <><RefreshCw size={16} /> Saving…</> : <><CircleCheck size={16} /> Save numbers</>}
+            </button>
+          </div>
+        </div>
+        <div className="settings-card">
+          <h3><MessageCircle size={18} /> Where it appears</h3>
+          <p className="muted">Support screen — the number users tap to call.</p>
+          <p className="muted">Support chat — appended to assistant replies and escalation messages.</p>
+          <p className="muted">Cardholder Agreement — every “call …” instruction in the terms shown before creating a card.</p>
+          <p className="muted">Leave a field empty to fall back to the built-in default number.</p>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 
 function UserTable({ users, onRefresh, onDelete, loading }) {
   const [fundsUser, setFundsUser] = useState(null);
