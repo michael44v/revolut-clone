@@ -60,7 +60,8 @@ try {
         'support',
         'Support agent',
         $preview,
-        'MessageCircle'
+        'MessageCircle',
+        ['chatUid' => $chatUid, 'sound' => 'default']
     );
 } catch (Throwable $e) {
     // A failed notification must not stop the reply.

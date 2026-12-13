@@ -53,13 +53,31 @@ export const AuthProvider = ({ children }) => {
     restoreSession();
   }, []);
 
-  // Ask for notification permission once, then save the phone push token, so a
-  // support agent reply reaches the phone. Web has no Expo push token.
+  // Save the phone push token before asking for permission, so a support
+  // agent reply reaches the phone when the app is closed. Re-register when
+  // the app returns to the front, in case the token changed.
   useEffect(() => {
-    if (!user?.id || Platform.OS === 'web') return;
-    import('../services/pushNotificationService')
-      .then((m) => m.pushNotificationService.register())
-      .catch(() => {});
+    if (!user?.id || Platform.OS === 'web') return undefined;
+    let stopWatch = null;
+    let cancelled = false;
+    (async () => {
+      try {
+        const m = await import('../services/pushNotificationService');
+        if (cancelled) return;
+        await m.pushNotificationService.register();
+        if (!cancelled) {
+          stopWatch = m.pushNotificationService.watchForeground(() =>
+            m.pushNotificationService.register()
+          );
+        }
+      } catch (_e) {
+        // Push registration must never break sign-in.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (stopWatch) stopWatch();
+    };
     // Only re-register when the signed-in user changes.
   }, [user?.id]);
 

@@ -36,9 +36,23 @@ function isCancelOrAbort(err) {
   );
 }
 
-function networkFailure(err, url) {
+function networkFailure(err, url, method) {
   const cancelled = isCancelOrAbort(err);
   const raw = `${err?.name || 'Error'}: ${err?.message || 'Network request failed'}`;
+  // A POST that times out may still have completed on the server. Say so
+  // plainly instead of claiming it failed.
+  if (method !== 'GET') {
+    return {
+      success: false,
+      message: cancelled
+        ? 'The server took too long to answer. Check your transactions before you send again — this payment may already have gone through.'
+        : 'Unable to reach the server. Check your transactions before you send again — this payment may already have gone through.',
+      data: null,
+      isNetworkError: true,
+      uncertain: true,
+      debug: raw,
+    };
+  }
   return {
     success: false,
     message: cancelled
@@ -158,14 +172,14 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
       // usually what pushes a shared host into its resource limit (empty 508).
       const canRetry = method === 'GET' && attempt < ATTEMPT_TIMEOUTS_MS.length - 1;
       if (!canRetry) {
-        return networkFailure(err, fullUrl);
+        return networkFailure(err, fullUrl, method);
       }
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
 
   if (!response) {
-    return networkFailure(lastError, fullUrl);
+    return networkFailure(lastError, fullUrl, method);
   }
 
   const rawText = response.text || '';
@@ -182,6 +196,7 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
         : `The server returned an empty response (${response.status}). Please try again.`,
       data: null,
       isNetworkError: true,
+      uncertain: method !== 'GET',
     };
   }
 

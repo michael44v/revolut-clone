@@ -57,7 +57,11 @@ export const walletService = {
   async addFunds(currency, amount) {
     const res = await apiRequest('/wallets', {
       method: 'POST',
-      body: { currency, amount },
+      body: {
+        currency,
+        amount,
+        idempotencyKey: `dep_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
+      },
     });
 
     if (res?.success && res?.data) {
@@ -65,20 +69,26 @@ export const walletService = {
       return res;
     }
 
+    if (!res?.success || !res?.data) {
+      // The server may still have taken the deposit. Do not add it again
+      // locally — the screen refresh shows the true balance.
+      return {
+        success: false,
+        uncertain: Boolean(res?.uncertain),
+        message: res?.message || 'Failed to add funds',
+      };
+    }
+
     try {
       const result = await financialStore.addFunds(currency, amount);
-
       return {
         success: true,
         message: `Added ${result.wallet.symbol}${Number(amount).toFixed(2)} successfully`,
         data: result.wallet,
       };
-    } catch (err) {
-      return {
-        success: false,
-        message: err.message || 'Failed to add funds',
-        errors: [err.message],
-      };
+    } catch (_e) {
+      // Server already credited the wallet; local cache failure is not a failure.
+      return res;
     }
   },
 

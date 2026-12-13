@@ -2,6 +2,13 @@
 import { apiRequest } from './api';
 import { financialStore } from './financialStore';
 
+// One key per transfer tap. If the first call times out after the server
+// already moved the money, a retry with the same key returns the first
+// transfer instead of paying twice.
+function makeIdempotencyKey(prefix) {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export const transactionService = {
   async getTransactions(limit = 20, category = '', search = '') {
     const params = new URLSearchParams();
@@ -82,18 +89,25 @@ export const transactionService = {
     const body = { recipientName, amount, currency, reference };
     if (totpCode) body.totpCode = totpCode;
     if (pin) body.pin = pin;
+    if (!body.idempotencyKey) body.idempotencyKey = makeIdempotencyKey('trf');
     const res = await apiRequest('/transfers/send', {
       method: 'POST',
       body,
     });
 
     if (res?.success && res?.data) {
-      await financialStore.sendTransfer({
-        recipientName,
-        amount,
-        currency,
-        reference,
-      });
+      // The server moved the money. The local mirror is only a cache, so a
+      // failure there must never turn a good transfer into "failed".
+      try {
+        await financialStore.sendTransfer({
+          recipientName,
+          amount,
+          currency,
+          reference,
+        });
+      } catch (_e) {
+        // Ignore: the balance refresh below shows the true server balance.
+      }
       return res;
     }
 
@@ -103,6 +117,7 @@ export const transactionService = {
       success: false,
       message: res?.message || 'Transfer failed',
       data: null,
+      uncertain: Boolean(res?.uncertain),
       needsPin: Boolean(res?.needsPin || res?.data?.needsPin),
       needsPinSetup: Boolean(res?.needsPinSetup || res?.data?.needsPinSetup),
     };

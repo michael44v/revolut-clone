@@ -5,7 +5,7 @@
 
 require_once __DIR__ . '/../config/database.php';
 
-function create_notification(int $userId, string $type, string $title, string $message, string $icon = 'Bell'): string {
+function create_notification(int $userId, string $type, string $title, string $message, string $icon = 'Bell', array $extraData = []): string {
     $conn = get_db_connection();
     $notifUid = 'notif_' . time() . '_' . bin2hex(random_bytes(3));
 
@@ -26,17 +26,21 @@ function create_notification(int $userId, string $type, string $title, string $m
         }
         $stmtT->close();
 
+        $payload = [];
         if (!empty($tokens)) {
-            $payload = [];
             foreach ($tokens as $t) {
+                if (strpos($t, 'ExponentPushToken') !== 0 && strpos($t, 'ExpoPushToken') !== 0) {
+                    continue;
+                }
                 $payload[] = [
                     'to' => $t,
                     'title' => $title,
                     'body' => $message,
-                    'data' => ['type' => $type, 'notificationUid' => $notifUid],
+                    'data' => array_merge(['type' => $type, 'notificationUid' => $notifUid], $extraData),
                     'sound' => 'default',
                     'channelId' => 'default',
                     'priority' => 'high',
+                    'ttl' => 3600,
                 ];
             }
 
@@ -44,6 +48,7 @@ function create_notification(int $userId, string $type, string $title, string $m
             // a slow link). Defer it until after the JSON response has been
             // flushed, so a buy/send request does not sit in the PHP worker long
             // enough for the host to hit its resource limit (508).
+            if (!empty($payload)) {
             $pushBody = json_encode($payload);
             register_shutdown_function(static function () use ($pushBody): void {
                 if (!function_exists('curl_init')) {
@@ -54,11 +59,12 @@ function create_notification(int $userId, string $type, string $title, string $m
                 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Accept: application/json']);
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $pushBody);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
-                curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 10);
                 @curl_exec($ch);
                 curl_close($ch);
             });
+            }
         }
     } catch (Throwable $e) {
         // Never fail the request because push delivery failed

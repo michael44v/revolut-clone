@@ -1,5 +1,9 @@
 import { apiRequest } from './api';
 
+function makeIdempotencyKey(prefix) {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 /**
  * Crypto holdings and conversion.
  *
@@ -31,6 +35,7 @@ export const cryptoService = {
         toCurrency,
         recipient: recipient || '',
         reference: reference || '',
+        idempotencyKey: makeIdempotencyKey('conv'),
       },
     });
 
@@ -40,6 +45,7 @@ export const cryptoService = {
 
     return {
       success: false,
+      uncertain: Boolean(res?.uncertain),
       message: res?.message || 'Crypto conversion failed',
       data: null,
     };
@@ -48,7 +54,7 @@ export const cryptoService = {
   async buyCrypto({ asset, amount, fromCurrency }) {
     const res = await apiRequest('/crypto/buy', {
       method: 'POST',
-      body: { asset, amount, fromCurrency },
+      body: { asset, amount, fromCurrency, idempotencyKey: makeIdempotencyKey('buy') },
     });
 
     if (res?.success && res.data?.purchase) {
@@ -57,6 +63,7 @@ export const cryptoService = {
 
     return {
       success: false,
+      uncertain: Boolean(res?.uncertain),
       message: res?.message || 'Crypto purchase failed',
       data: null,
     };
@@ -119,7 +126,7 @@ export const cryptoService = {
   async sendCrypto({ asset, amount, destinationType, destination, pin }) {
     const res = await apiRequest('/crypto/send', {
       method: 'POST',
-      body: { asset, amount, destinationType, destination, pin: pin || '' },
+      body: { asset, amount, destinationType, destination, pin: pin || '', idempotencyKey: makeIdempotencyKey('snd') },
     });
 
     if (res?.success && res.data?.send) {
@@ -128,8 +135,10 @@ export const cryptoService = {
 
     return {
       success: false,
+      uncertain: Boolean(res?.uncertain),
       message: res?.message || 'Crypto send failed',
       data: null,
+      needsPin: Boolean(res?.needsPin || res?.data?.needsPin),
     };
   },
 };

@@ -80,6 +80,22 @@ function get_user_transactions(int $userId, int $limit = 30, ?string $category =
  */
 function transfer_send(int $userId, string $recipientName, int $amountMinor, string $currency, ?string $reference = null, ?string $idempotencyKey = null): array {
     $conn = get_db_connection();
+    // Same key again means the first call already moved the money (its reply
+    // was lost on the network). Return that transfer instead of paying twice.
+    if ($idempotencyKey !== null && $idempotencyKey !== '') {
+        $stmtPrev = $conn->prepare("SELECT transaction_uid FROM transactions WHERE idempotency_key = ? AND user_id = ? LIMIT 1");
+        $stmtPrev->bind_param("si", $idempotencyKey, $userId);
+        $stmtPrev->execute();
+        $prev = $stmtPrev->get_result()->fetch_assoc();
+        $stmtPrev->close();
+        if ($prev) {
+            return [
+                'transaction_uid' => $prev['transaction_uid'],
+                'wallet' => get_wallet_by_currency($userId, $currency),
+                'duplicate' => true,
+            ];
+        }
+    }
     $conn->begin_transaction();
 
     try {
