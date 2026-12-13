@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
-import { Phone, MessageCircle, History, Plus } from 'lucide-react-native';
+import { Phone, MessageCircle, History, Plus, Headset, UserRound } from 'lucide-react-native';
 import { supportService } from '../services/supportService';
 import TopBar from '../components/TopBar';
 
@@ -46,6 +46,25 @@ export default function SupportScreen() {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [agentMode, setAgentMode] = useState(false);
+  const [agentBusy, setAgentBusy] = useState(false);
+  const lastIdRef = useRef(0);
+
+  function trackIds(list) {
+    (list || []).forEach((m) => {
+      if (m.id) lastIdRef.current = Math.max(lastIdRef.current, m.id);
+    });
+  }
+
+  function appendNew(list) {
+    if (!Array.isArray(list) || list.length === 0) return;
+    setMessages((prev) => {
+      const seen = new Set(prev.map((m) => m.message_uid));
+      const fresh = list.filter((m) => m.message_uid && !seen.has(m.message_uid));
+      return fresh.length ? [...prev, ...fresh] : prev;
+    });
+    trackIds(list);
+  }
 
   async function refreshChats() {
     const res = await supportService.listChats();
@@ -56,7 +75,11 @@ export default function SupportScreen() {
     const res = await supportService.getHistory(uid);
     if (res?.success) {
       setChatUid(uid);
-      setMessages(res.data?.messages || []);
+      const list = res.data?.messages || [];
+      setMessages(list);
+      setAgentMode(Boolean(res.data?.agentMode));
+      lastIdRef.current = 0;
+      trackIds(list);
       setShowChats(false);
     } else if (!res?.isNetworkError) {
       Alert.alert('Error', res?.message || 'Could not load this chat.');
@@ -69,6 +92,8 @@ export default function SupportScreen() {
       const greeting = res.data?.message;
       setChatUid(res.data?.chatUid || null);
       setMessages(greeting ? [greeting] : []);
+      setAgentMode(false);
+      lastIdRef.current = 0;
       setShowChats(false);
       refreshChats();
     } else {
@@ -136,6 +161,11 @@ export default function SupportScreen() {
     setSending(true);
     const res = await supportService.sendMessage(chatUid, trimmed, topicId);
     setSending(false);
+    if (res?.success && (res.data?.agentMode || agentMode)) {
+      // A human answers in the admin panel. The poll below picks it up.
+      refreshChats();
+      return;
+    }
     if (res?.success) {
       setMessages((m) => [
         ...m,
@@ -157,6 +187,42 @@ export default function SupportScreen() {
       Alert.alert('Error', res?.message || 'Message failed. Please try again.');
     }
   }
+
+  async function requestLiveAgent() {
+    if (!chatUid || agentBusy) return;
+    setAgentBusy(true);
+    const res = await supportService.requestLiveAgent(chatUid);
+    setAgentBusy(false);
+    if (res?.success) {
+      setAgentMode(true);
+      const history = await supportService.getHistory(chatUid, lastIdRef.current);
+      if (history?.success) appendNew(history.data?.messages);
+      refreshChats();
+    } else {
+      Alert.alert('Live chat', res?.message || 'Could not start the live chat. Please try again.');
+    }
+  }
+
+  // Live chat poll: while a human is on the chat, ask for new messages every
+  // 2.5 seconds so replies show up almost at once.
+  useEffect(() => {
+    if (!agentMode || !chatUid) return undefined;
+    let stopped = false;
+    const tick = async () => {
+      const res = await supportService.getHistory(chatUid, lastIdRef.current);
+      if (!stopped && res?.success) {
+        appendNew(res.data?.messages);
+        if (res.data?.agentMode === false) setAgentMode(false);
+      }
+    };
+    const timer = setInterval(tick, 2500);
+    tick();
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentMode, chatUid]);
 
   function callSupport() {
     const number = String(contact.phone || '').replace(/[^\d+]/g, '');
@@ -243,7 +309,35 @@ export default function SupportScreen() {
               {showChats ? 'Hide chats' : `Past chats${chats.length ? ` (${chats.length})` : ''}`}
             </Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.toolBtn,
+              styles.agentBtn,
+              {
+                backgroundColor: agentMode ? colors.primary : colors.primary + '22',
+                borderColor: colors.primary,
+              },
+            ]}
+            onPress={requestLiveAgent}
+            disabled={!chatUid || agentBusy || agentMode}
+            activeOpacity={0.8}
+          >
+            <Headset size={14} color={agentMode ? '#fff' : colors.primary} />
+            <Text style={[styles.toolText, { color: agentMode ? '#fff' : colors.primary }]}>
+              {agentMode ? 'Live agent' : agentBusy ? 'Connecting…' : 'Live agent'}
+            </Text>
+          </TouchableOpacity>
         </View>
+
+        {agentMode ? (
+          <View style={[styles.agentBanner, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <UserRound size={14} color={colors.primary} />
+            <Text style={[styles.agentBannerText, { color: colors.textSecondary }]}>
+              You are chatting with a live support agent.
+            </Text>
+          </View>
+        ) : null}
+
 
         {showChats ? (
           <ScrollView contentContainerStyle={styles.chatList} keyboardShouldPersistTaps="handled">
@@ -296,6 +390,13 @@ export default function SupportScreen() {
             {loading ? <ActivityIndicator style={styles.loader} /> : null}
 
             {visibleMessages.map((m, i) => {
+              if (m.sender === 'system') {
+                return (
+                  <View key={m.message_uid || `s-${i}`} style={styles.systemRow}>
+                    <Text style={[styles.systemText, { color: colors.textSecondary }]}>{m.content}</Text>
+                  </View>
+                );
+              }
               const isUser = m.sender === 'user';
               const showCatalog =
                 !isUser &&
@@ -313,6 +414,10 @@ export default function SupportScreen() {
                   >
                     <Text style={{ color: isUser ? '#fff' : colors.text }}>{m.content}</Text>
                   </View>
+
+                  {!isUser && m.agent ? (
+                    <Text style={[styles.agentLabel, { color: colors.textSecondary }]}>Support agent</Text>
+                  ) : null}
 
                   {showCatalog ? (
                     <View style={styles.catalog}>
@@ -438,6 +543,22 @@ const styles = StyleSheet.create({
   chatRowText: { gap: 2 },
   chatRowTitle: { fontSize: 13, fontWeight: '600' },
   chatRowMeta: { fontSize: 11 },
+  agentBtn: { marginLeft: 'auto' },
+  agentBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: 16,
+    marginBottom: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
+  agentBannerText: { fontSize: 12, flex: 1 },
+  systemRow: { alignItems: 'center', paddingVertical: 4 },
+  systemText: { fontSize: 11, textAlign: 'center' },
+  agentLabel: { fontSize: 10, fontWeight: '600', marginBottom: 2 },
   chipRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   chipText: { fontSize: 12, fontWeight: '600' },

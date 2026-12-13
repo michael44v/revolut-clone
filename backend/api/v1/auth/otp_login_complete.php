@@ -51,6 +51,26 @@ if (user_is_suspended($conn, (int) $user['id'])) {
     json_error('Your account has been suspended. Please contact support.', 403);
 }
 
+// Google Authenticator is enforced here too: the code check happens before any
+// session is issued, so the SMS step alone never signs in a 2FA account.
+if (user_2fa_enabled((int) $user['id'])) {
+    $totpCode = trim((string) ($input['totpCode'] ?? $input['code'] ?? ''));
+    if ($totpCode === '') {
+        json_error('Enter the 6-digit code from your Authenticator app', 401, [
+            'requires2fa' => true,
+            'ticket' => auth_2fa_create_ticket((int) $user['id']),
+            'expiresInSeconds' => AUTH_2FA_TICKET_TTL,
+        ]);
+    }
+    if (!verify_user_totp_code((int) $user['id'], $totpCode)) {
+        json_error('That Authenticator code is not correct. Try the next code.', 401, [
+            'requires2fa' => true,
+            'ticket' => auth_2fa_create_ticket((int) $user['id']),
+            'expiresInSeconds' => AUTH_2FA_TICKET_TTL,
+        ]);
+    }
+}
+
 $mark = $conn->prepare("UPDATE users SET phone_verified_at = COALESCE(phone_verified_at, NOW()) WHERE id = ?");
 $mark->bind_param('i', $user['id']);
 $mark->execute();

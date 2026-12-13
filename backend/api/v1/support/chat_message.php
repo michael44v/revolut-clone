@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/validation.php';
 require_once __DIR__ . '/../../../includes/support_catalog.php';
+require_once __DIR__ . '/../../../includes/live_chat.php';
 
 $user = require_authenticated_user();
 $conn = get_db_connection();
@@ -16,13 +17,27 @@ $topicId = sanitize_string($input['topicId'] ?? '');
 $topicGiven = $topicId !== '';
 if (!$chatUid || $message === '') json_error('chatUid and message required', 400);
 
-$stmt = $conn->prepare("SELECT id, status FROM support_chats WHERE chat_uid = ? AND user_id = ? LIMIT 1");
+$stmt = $conn->prepare("SELECT id, status, escalation_reason FROM support_chats WHERE chat_uid = ? AND user_id = ? LIMIT 1");
 $stmt->bind_param("si", $chatUid, $user['id']);
 $stmt->execute();
 $row = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 if (!$row) json_error('Chat not found', 404);
 $chatId = (int) $row['id'];
+
+// A live agent chat is not answered by the AI. The message is stored, the
+// admin panel gets an unread badge, and the agent replies in their own time.
+if (live_chat_is_agent_mode((string) $row['status'], $row['escalation_reason'] ?? null)) {
+    $saved = live_chat_insert($conn, $chatId, 'user', $message);
+    json_success('Message sent to the support team', [
+        'reply' => '',
+        'agentMode' => true,
+        'escalated' => true,
+        'message' => $saved,
+        'topic' => null,
+        'options' => [],
+    ]);
+}
 
 $details = support_contact_details($conn);
 
@@ -139,6 +154,7 @@ $stmt->close();
 json_success('Reply', [
     'reply' => $reply,
     'escalated' => $escalate,
+    'agentMode' => false,
     'phone' => $details['phone'],
     'whatsapp' => $details['whatsapp'],
     'topic' => $topicId !== '' ? $topicId : null,

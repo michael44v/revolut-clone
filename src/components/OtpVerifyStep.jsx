@@ -22,8 +22,8 @@ const setClipboardString = async (value) => {
 
 /**
  * Shared verification code step for login and registration.
- * Code arrives on WhatsApp (Wasender). Copy button copies the typed
- * code; Paste button fills the field from the clipboard (web + native).
+ * The code arrives by SMS. Copy button copies the typed code; the Paste
+ * button fills the field from the clipboard (web + native).
  *
  * The backend owns all rules: 5-minute expiry, 5 wrong-try limit, 60s
  * resend cooldown. This component only shows the countdown from the
@@ -123,7 +123,7 @@ export default function OtpVerifyStep({ colors, fieldBg, phoneLabel, onVerify, o
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: 12 }}>
         <MessageSquare size={18} color={colors.primary} />
         <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>
-          We sent a 6-digit code on WhatsApp to {phoneLabel}. It expires in 5 minutes.
+          A 6-digit code has been sent to your SMS at {phoneLabel}. It expires in 5 minutes.
         </Text>
       </View>
 

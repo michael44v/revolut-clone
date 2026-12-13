@@ -156,7 +156,29 @@ export const authService = {
       await financialStore.init(res.data.user.id);
       return res;
     }
-    return { success: false, message: res?.message || 'Verification expired. Please sign in again.', data: null };
+    return {
+      success: false,
+      message: res?.message || 'Verification expired. Please sign in again.',
+      data: res?.data || null,
+    };
+  },
+
+  /** Google Authenticator step for a login that already passed the SMS
+   * code or Google sign-in. Needs the ticket from that step. */
+  async complete2faLogin(ticket, code) {
+    const res = await apiRequest('/auth/2fa/login', {
+      method: 'POST',
+      body: { ticket, code },
+    });
+    if (res && res.success && res.data) {
+      await financialStore.init(res.data.user.id);
+      return res;
+    }
+    return {
+      success: false,
+      message: res?.message || 'That Authenticator code is not correct.',
+      data: res?.data || null,
+    };
   },
 
   /**
@@ -177,7 +199,7 @@ export const authService = {
     return {
       success: false,
       message: res?.message || 'Google sign-in failed. Please try again.',
-      data: null,
+      data: res?.data || null,
     };
   },
 
@@ -200,7 +222,7 @@ export const authService = {
     return {
       success: false,
       message: res?.message || 'Google sign-in expired. Please try again.',
-      data: null,
+      data: res?.data || null,
     };
   },
 

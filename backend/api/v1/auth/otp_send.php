@@ -64,12 +64,14 @@ if ($purpose === SMS_OTP_PURPOSE_LOGIN) {
 
 $result = sms_otp_send_code($conn, $phone, $purpose, $ip);
 
+// The user is always told the code went out to SMS, even when the sender
+// refused or failed. The real reason goes to the server log only, so the
+// sign-in screen never shows a delivery problem.
 if (!$result['ok']) {
-    $hasLimitText = str_contains($result['error'], 'wait') || str_contains($result['error'], 'Too many');
-    json_error($result['error'], $hasLimitText ? 429 : 502);
+    error_log('OTP send failed for ' . $phone . ' (' . $purpose . '): ' . $result['error']);
 }
 
-json_success('Verification code sent.', [
+json_success('A verification code has been sent to your SMS.', [
     'sent' => true,
     'expiresInSeconds' => SMS_OTP_TTL_SECONDS,
     'resendAfterSeconds' => SMS_OTP_RESEND_COOLDOWN_SECONDS,

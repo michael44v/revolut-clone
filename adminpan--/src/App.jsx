@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard, Users, TableProperties, Activity, IdCard, Bitcoin, CreditCard, ScrollText,
   Shield, Menu, X, LogOut, Bell, Wallet, Pencil, Trash2, Ban, RefreshCw, CircleCheck,
   CircleX, Plus, Undo2, CircleAlert, RadioTower, Database, Mail, Send, Paperclip, Phone, MessageCircle,
-  Inbox as InboxIcon, Reply, ArrowLeft,
+  Inbox as InboxIcon, Reply, ArrowLeft, MessagesSquare, UserRound,
 } from 'lucide-react';
 import { api, apiUpload, getToken, setToken } from './api';
 import './App.css';
@@ -18,6 +18,7 @@ const TABS = [
   { key: 'Transactions', icon: CreditCard },
   { key: 'Mailer', icon: Mail },
   { key: 'Inbox', icon: InboxIcon },
+  { key: 'Messages', icon: MessagesSquare },
   { key: 'Support settings', icon: Phone },
   { key: 'Logs', icon: ScrollText },
 ];
@@ -124,6 +125,7 @@ export default function App() {
   const [deposits, setDeposits] = useState([]);
   const [notifications, setNotifications] = useState(0);
   const [sessionChecked, setSessionChecked] = useState(false);
+  const [chatUnread, setChatUnread] = useState(0);
 
   useEffect(() => {
     if (!getToken()) {
@@ -211,6 +213,27 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
   }, [tab, user]);
 
+  // Unread live chat messages, for the sidebar badge. Polled while signed in
+  // so a new user message shows up even when the Messages tab is closed.
+  useEffect(() => {
+    if (!user) return undefined;
+    let stopped = false;
+    const check = async () => {
+      try {
+        const data = await api('admin/support/chats');
+        if (!stopped) setChatUnread(data.unreadTotal || 0);
+      } catch {
+        // Keep the last count; the panel still works.
+      }
+    };
+    check();
+    const timer = setInterval(check, 8000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [user]);
+
   // notification count
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
@@ -294,6 +317,7 @@ export default function App() {
             let badge = 0;
             if (t.key === 'KYC Review') badge = pendingKyc.length;
             if (t.key === 'Crypto Deposits') badge = deposits.length;
+            if (t.key === 'Messages') badge = chatUnread;
             const NavIcon = t.icon;
             return (
               <button
@@ -361,6 +385,8 @@ export default function App() {
         {tab === 'Mailer' && <Mailer users={users} />}
 
         {tab === 'Inbox' && <Inbox />}
+
+        {tab === 'Messages' && <LiveChats onUnread={setChatUnread} />}
 
         {tab === 'Support settings' && <SupportSettings />}
 
@@ -511,6 +537,205 @@ function Mailer({ users }) {
           <p className="muted">Mail is sent from support@volut.online. Every attempt is written to backend/logs/mail.log.</p>
         </div>
       </form>
+    </div>
+  );
+}
+
+function LiveChats({ onUnread }) {
+  const [chats, setChats] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const lastIdRef = useRef(0);
+  const selectedRef = useRef(null);
+
+  async function loadChats() {
+    try {
+      const data = await api('admin/support/chats');
+      setChats(data.chats || []);
+      if (typeof onUnread === 'function') onUnread(data.unreadTotal || 0);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadChats();
+    const timer = setInterval(loadChats, 6000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function track(list) {
+    (list || []).forEach((m) => {
+      if (m.id) lastIdRef.current = Math.max(lastIdRef.current, m.id);
+    });
+  }
+
+  function append(list) {
+    if (!Array.isArray(list) || list.length === 0) return;
+    setMessages((prev) => {
+      const seen = new Set(prev.map((m) => m.message_uid));
+      const fresh = list.filter((m) => m.message_uid && !seen.has(m.message_uid));
+      return fresh.length ? [...prev, ...fresh] : prev;
+    });
+    track(list);
+  }
+
+  async function openChat(chat) {
+    setError('');
+    setSelected(chat);
+    selectedRef.current = chat;
+    setMessages([]);
+    lastIdRef.current = 0;
+    try {
+      const data = await api(`admin/support/messages?chatUid=${encodeURIComponent(chat.chatUid)}`);
+      if (selectedRef.current?.chatUid !== chat.chatUid) return;
+      setMessages(data.messages || []);
+      track(data.messages);
+      if (typeof onUnread === 'function') onUnread(data.unreadTotal || 0);
+      loadChats();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  // Realtime poll: new messages in the open chat arrive about every 2 seconds.
+  useEffect(() => {
+    if (!selected) return undefined;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const data = await api(
+          `admin/support/messages?chatUid=${encodeURIComponent(selected.chatUid)}&afterId=${lastIdRef.current}`
+        );
+        if (!stopped) append(data.messages);
+      } catch {
+        // A single failed poll is not worth an error banner.
+      }
+    };
+    const timer = setInterval(tick, 2000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+
+  async function sendReply(e) {
+    e.preventDefault();
+    const text = reply.trim();
+    if (!text || !selected || sending) return;
+    setSending(true);
+    setError('');
+    try {
+      const data = await api('admin/support/reply', {
+        method: 'POST',
+        body: { chatUid: selected.chatUid, message: text },
+      });
+      append([data.message]);
+      setReply('');
+      loadChats();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function timeLabel(value) {
+    if (!value) return '';
+    const parsed = new Date(String(value).replace(' ', 'T'));
+    return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString();
+  }
+
+  if (loading) return <Skeleton height={160} />;
+
+  return (
+    <div className="fade-in">
+      <p className="muted">
+        Live chats from the app. A chat moves here when the user taps “Live agent” or asks for a person.
+        Replies appear in the app within a few seconds.
+      </p>
+      {error && <div className="error">{error}</div>}
+      <div className="chat-layout">
+        <div className="chat-list">
+          <div className="chat-list-head">
+            <span>Conversations</span>
+            <button type="button" className="chat-refresh" onClick={loadChats}>
+              <RefreshCw size={13} /> Refresh
+            </button>
+          </div>
+          {chats.length === 0 && <p className="muted chat-empty">No chats yet.</p>}
+          {chats.map((chat) => (
+            <button
+              type="button"
+              key={chat.chatUid}
+              className={`chat-item ${selected?.chatUid === chat.chatUid ? 'active' : ''}`}
+              onClick={() => openChat(chat)}
+            >
+              <div className="chat-item-top">
+                <strong>{chat.userName || chat.userEmail}</strong>
+                {chat.unread > 0 && <span className="chat-dot">{chat.unread}</span>}
+              </div>
+              <div className="chat-item-preview">{chat.lastMessage || 'No messages yet'}</div>
+              <div className="chat-item-meta">
+                {chat.agentMode ? <span className="badge pending">Live</span> : <span className="badge">AI</span>}
+                <span>{timeLabel(chat.updatedAt)}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <div className="chat-panel">
+          {!selected ? (
+            <p className="muted chat-empty">Pick a conversation to read it and reply.</p>
+          ) : (
+            <>
+              <div className="chat-panel-head">
+                <div>
+                  <strong>{selected.userName || selected.userEmail}</strong>
+                  <div className="muted">{selected.userEmail}</div>
+                </div>
+                <span className={`badge ${selected.agentMode ? 'pending' : 'verified'}`}>
+                  {selected.agentMode ? 'Live agent' : 'AI chat'}
+                </span>
+              </div>
+              <div className="chat-thread">
+                {messages.length === 0 && <p className="muted chat-empty">No messages yet.</p>}
+                {messages.map((m) => (
+                  <div
+                    key={m.message_uid || m.id}
+                    className={`chat-bubble ${m.sender === 'user' ? 'from-user' : m.sender === 'system' ? 'from-system' : 'from-agent'}`}
+                  >
+                    {m.sender === 'assistant' && (
+                      <div className="chat-bubble-label"><UserRound size={11} /> Support agent</div>
+                    )}
+                    <div>{m.content}</div>
+                    <div className="chat-bubble-time">{timeLabel(m.createdAt)}</div>
+                  </div>
+                ))}
+              </div>
+              <form className="chat-reply" onSubmit={sendReply}>
+                <input
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  placeholder={`Reply to ${selected.userName || selected.userEmail}…`}
+                  maxLength={4000}
+                />
+                <button type="submit" className="btn-with-icon" disabled={sending || !reply.trim()}>
+                  {sending ? <><RefreshCw size={16} /> Sending…</> : <><Send size={16} /> Send</>}
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

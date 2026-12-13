@@ -10,8 +10,14 @@ export const supportService = {
       body: topicId ? { chatUid, message, topicId } : { chatUid, message },
     });
   },
-  async getHistory(chatUid) {
-    return await apiRequest('/support/chat/history', { method: 'POST', body: { chatUid } });
+  async getHistory(chatUid, afterId = 0) {
+    return await apiRequest('/support/chat/history', {
+      method: 'POST',
+      body: afterId > 0 ? { chatUid, afterId } : { chatUid },
+    });
+  },
+  async requestLiveAgent(chatUid) {
+    return await apiRequest('/support/chat/live-agent', { method: 'POST', body: { chatUid } });
   },
   async listChats() {
     return await apiRequest('/support/chat/list');

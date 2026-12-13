@@ -294,7 +294,7 @@ const DEFAULT_COUNTRY = COUNTRIES.find((c) => c.code === 'US');
 export default function LoginScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { login, loginWithGoogle, sendOtp, verifyOtp, completeOtpLogin } = useAuth();
+  const { login, loginWithGoogle, sendOtp, verifyOtp, completeOtpLogin, complete2faLogin } = useAuth();
 
   // 'phone' | 'email'
   const [mode, setMode] = useState('phone');
@@ -310,6 +310,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [requires2fa, setRequires2fa] = useState(false);
+  const [twoFaTicket, setTwoFaTicket] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -345,11 +346,19 @@ export default function LoginScreen() {
     setPassword('');
     setTotpCode('');
     setRequires2fa(false);
+    setTwoFaTicket('');
     setOtpPhone('');
     setError('');
   };
 
   const handleBack = () => {
+    if (step === '2fa') {
+      setTwoFaTicket('');
+      setTotpCode('');
+      setStep('identifier');
+      setError('');
+      return;
+    }
     if (mode === 'phone' && step === 'otp') {
       setStep('password');
       setError('');
@@ -414,7 +423,30 @@ export default function LoginScreen() {
     }
   };
 
+  const handleTwoFaSubmit = async () => {
+    if (totpCode.length !== 6 || loading) return;
+    setError('');
+    setLoading(true);
+    try {
+      const res = await complete2faLogin(twoFaTicket, totpCode);
+      if (res.success) {
+        router.replace('/(tabs)');
+      } else {
+        setError(res.message || 'That Authenticator code is not correct.');
+        setTotpCode('');
+      }
+    } catch (_e) {
+      setError('Could not check the code. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLogin = async () => {
+    if (twoFaTicket) {
+      await handleTwoFaSubmit();
+      return;
+    }
     if (mode === 'email' && !email.trim()) {
       setError('Please enter your email');
       return;
@@ -478,6 +510,14 @@ export default function LoginScreen() {
       const res = await loginWithGoogle();
       if (res?.success) {
         router.replace('/(tabs)');
+      } else if (res?.requires2fa && res?.ticket) {
+        // Google proved the account. The Authenticator code is still needed.
+        setMode('email');
+        setStep('2fa');
+        setRequires2fa(false);
+        setTwoFaTicket(res.ticket);
+        setTotpCode('');
+        setError('');
       } else if (res?.message) {
         setError(res.message);
       }
@@ -488,8 +528,9 @@ export default function LoginScreen() {
     }
   };
 
-  const showPasswordFields = mode === 'email' || step === 'password';
+  const showPasswordFields = (mode === 'email' || step === 'password') && step !== '2fa';
   const showOtpStep = step === 'otp';
+  const show2faStep = step === '2fa';
 
   const handleVerifyLoginOtp = async (code) => {
     const res = await verifyOtp(otpPhone || identifier, 'login', code);
@@ -501,6 +542,15 @@ export default function LoginScreen() {
       return { success: false, message: 'Verification expired. Please sign in again.' };
     }
     const done = await completeOtpLogin(ticket);
+    if (!done?.success && done?.requires2fa && done?.ticket) {
+      // The SMS code was right; the Authenticator code comes next.
+      setTwoFaTicket(done.ticket);
+      setRequires2fa(false);
+      setTotpCode('');
+      setStep('2fa');
+      setError('');
+      return { success: true };
+    }
     if (done?.success) {
       if (biometricAvailable) {
         SecureStore.setItemAsync(
@@ -521,8 +571,10 @@ export default function LoginScreen() {
     mode === 'email'
       ? 'Enter the email address associated with your account'
       : step === 'otp'
-        ? 'Confirm it is you with the WhatsApp code'
-        : step === 'password'
+        ? 'Confirm it is you with the SMS code'
+        : step === '2fa'
+          ? 'Enter the code from your Authenticator app'
+          : step === 'password'
           ? 'Enter your password to continue'
           : 'Enter the phone number associated with your account';
 
@@ -664,6 +716,52 @@ export default function LoginScreen() {
               />
             ) : null}
 
+            {show2faStep ? (
+              <View style={{ gap: 12 }}>
+                <Text style={{ fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>
+                  Your account uses Google Authenticator. Open the app and enter the 6-digit code it shows.
+                </Text>
+                <View style={[styles.fieldWrap, { backgroundColor: fieldBg }]}>
+                  <Lock size={18} color={colors.textSecondary} style={styles.fieldIcon} />
+                  <TextInput
+                    style={[styles.fieldInput, { color: colors.text }]}
+                    placeholder="123456"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="number-pad"
+                    value={totpCode}
+                    onChangeText={setTotpCode}
+                    maxLength={6}
+                    autoFocus
+                  />
+                </View>
+                <TouchableOpacity
+                  style={[
+                    styles.primaryBtn,
+                    {
+                      backgroundColor: totpCode.length === 6 ? colors.primary : colors.card,
+                      opacity: loading ? 0.7 : 1,
+                    },
+                  ]}
+                  onPress={handleTwoFaSubmit}
+                  disabled={loading || totpCode.length !== 6}
+                  activeOpacity={0.85}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text
+                      style={[
+                        styles.primaryText,
+                        { color: totpCode.length === 6 ? '#FFFFFF' : colors.textSecondary },
+                      ]}
+                    >
+                      Verify code
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
             {showPasswordFields && requires2fa ? (
               <View style={[styles.fieldWrap, { backgroundColor: fieldBg }]}>
                 <Lock size={18} color={colors.textSecondary} style={styles.fieldIcon} />
@@ -688,7 +786,7 @@ export default function LoginScreen() {
             ) : null}
 
             {/* Primary action (hidden on the OTP step; OtpVerifyStep has its own button) */}
-            {showOtpStep ? null : (
+            {showOtpStep || show2faStep ? null : (
             <TouchableOpacity
               style={[
                 styles.primaryBtn,
@@ -717,7 +815,7 @@ export default function LoginScreen() {
             )}
 
             {/* Alternatives (hidden on the password step) */}
-            {mode === 'email' || step === 'identifier' ? (
+            {(mode === 'email' || step === 'identifier') && !show2faStep ? (
               <>
                 <View style={styles.orRow}>
                   <View style={[styles.orLine, { backgroundColor: colors.border }]} />

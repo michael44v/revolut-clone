@@ -19,6 +19,7 @@ const AuthContext = createContext({
   sendOtp: async () => {},
   verifyOtp: async () => {},
   completeOtpLogin: async () => {},
+  complete2faLogin: async () => {},
   logout: async () => {},
   updateUser: () => {},
   refreshUser: async () => null,
@@ -86,6 +87,8 @@ export const AuthProvider = ({ children }) => {
       return {
         success: false,
         pending: Boolean(result?.pending),
+        requires2fa: Boolean(result?.data?.requires2fa),
+        ticket: result?.data?.ticket || '',
         message: result?.message || 'Google sign-in failed',
       };
     } catch (_e) {
@@ -130,7 +133,25 @@ export const AuthProvider = ({ children }) => {
     if (response.success && response.data) {
       return applySession(response);
     }
-    return { success: false, message: response.message || 'Verification expired. Please sign in again.' };
+    return {
+      success: false,
+      message: response.message || 'Verification expired. Please sign in again.',
+      requires2fa: Boolean(response?.data?.requires2fa),
+      ticket: response?.data?.ticket || '',
+    };
+  };
+
+  // Second step for a 2FA account after the SMS code or Google sign-in.
+  const complete2faLogin = async (ticket, code) => {
+    const response = await authService.complete2faLogin(ticket, code);
+    if (response.success && response.data) {
+      return applySession(response);
+    }
+    return {
+      success: false,
+      message: response.message || 'That Authenticator code is not correct.',
+      requires2fa: Boolean(response?.data?.requires2fa ?? true),
+    };
   };
 
   const logout = async () => {
@@ -200,6 +221,7 @@ export const AuthProvider = ({ children }) => {
         sendOtp,
         verifyOtp,
         completeOtpLogin,
+        complete2faLogin,
         logout,
         updateUser,
         refreshUser,
