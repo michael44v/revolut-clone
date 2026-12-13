@@ -107,6 +107,7 @@ export default function SupportScreen() {
   const [agentMode, setAgentMode] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
   const [agentReadAt, setAgentReadAt] = useState('');
+  const [livePrompt, setLivePrompt] = useState(false);
   const lastIdRef = useRef(0);
 
   function trackIds(list) {
@@ -164,6 +165,7 @@ export default function SupportScreen() {
       setMessages(greeting ? [greeting] : []);
       setAgentMode(false);
       setAgentReadAt('');
+      setLivePrompt(false);
       lastIdRef.current = 0;
       setShowChats(false);
       refreshChats();
@@ -285,6 +287,7 @@ export default function SupportScreen() {
     setAgentBusy(false);
     if (res?.success) {
       setAgentMode(true);
+      setLivePrompt(false);
       const history = await supportService.getHistory(chatUid, lastIdRef.current);
       if (history?.success) {
         appendNew(history.data?.messages);
@@ -325,6 +328,13 @@ export default function SupportScreen() {
     } else {
       Alert.alert('Support', 'Support phone number is not available yet.');
     }
+  }
+
+  // The user picked a topic. Offer the live agent right away, so they know a
+  // real person can take over the chat.
+  function chooseTopic(text, topicId) {
+    setLivePrompt(true);
+    send(text, topicId);
   }
 
   function openWhatsApp() {
@@ -610,7 +620,7 @@ export default function SupportScreen() {
                                   borderColor: colors.border,
                                 },
                               ]}
-                              onPress={() => send(option.prompt || option.label, option.topic)}
+                              onPress={() => chooseTopic(option.prompt || option.label, option.topic)}
                               disabled={sending}
                               activeOpacity={0.8}
                             >
@@ -635,6 +645,39 @@ export default function SupportScreen() {
           </ScrollView>
         )}
 
+        {livePrompt && !agentMode && !showChats ? (
+          <View
+            style={[
+              styles.liveCard,
+              { backgroundColor: colors.primary + '12', borderColor: colors.primary },
+            ]}
+          >
+            <View style={styles.liveCardText}>
+              <Text style={[styles.liveCardTitle, { color: colors.text }]}>
+                Want a real person?
+              </Text>
+              <Text style={[styles.liveCardSub, { color: colors.textSecondary }]}>
+                Switch to live support. A support agent will answer you here.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.liveCardBtn, { backgroundColor: colors.primary }]}
+              onPress={requestLiveAgent}
+              disabled={agentBusy}
+              activeOpacity={0.85}
+            >
+              {agentBusy ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Headset size={14} color="#fff" />
+              )}
+              <Text style={styles.liveCardBtnText}>
+                {agentBusy ? 'Connecting…' : 'Go live'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {topics.length > 0 && !showChats && !agentMode ? (
           <View>
             <ScrollView
@@ -647,7 +690,7 @@ export default function SupportScreen() {
                 <TouchableOpacity
                   key={topic.id}
                   style={[styles.chip, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  onPress={() => send(`I need help with ${String(topic.label).toLowerCase()}.`, topic.id)}
+                  onPress={() => chooseTopic(`I need help with ${String(topic.label).toLowerCase()}.`, topic.id)}
                   disabled={!chatUid || sending}
                   activeOpacity={0.8}
                 >
@@ -789,6 +832,30 @@ const styles = StyleSheet.create({
   chatRowText: { gap: 2 },
   chatRowTitle: { fontSize: 13.5, fontWeight: '600' },
   chatRowMeta: { fontSize: 11 },
+
+  liveCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 14,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+  },
+  liveCardText: { flex: 1, gap: 2 },
+  liveCardTitle: { fontSize: 13, fontWeight: '700' },
+  liveCardSub: { fontSize: 11.5, lineHeight: 15 },
+  liveCardBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  liveCardBtnText: { fontSize: 12, fontWeight: '700', color: '#fff' },
 
   chipRow: { gap: 8, paddingHorizontal: 14, paddingVertical: 8 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
