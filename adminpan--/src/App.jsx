@@ -85,6 +85,33 @@ function Skeleton({ width = '100%', height = 16, style }) {
   return <div className="skeleton" style={{ width, height, ...style }} />;
 }
 
+// Shared pager bar: "Page X of Y · N items · [per page]  [Previous] [Next]"
+function Pager({ page, totalPages, total, perPage, onPage, onPerPage, busy }) {
+  return (
+    <div className="pagination">
+      <span className="muted">
+        Page {page} of {totalPages} · {total} item{total === 1 ? '' : 's'}
+      </span>
+      <select
+        value={perPage}
+        onChange={(e) => onPerPage(Number(e.target.value))}
+        disabled={busy}
+        aria-label="Rows per page"
+      >
+        {[10, 25, 50, 100].map((n) => (
+          <option key={n} value={n}>{n} per page</option>
+        ))}
+      </select>
+      <button type="button" onClick={() => onPage(page - 1)} disabled={busy || page <= 1}>
+        Previous
+      </button>
+      <button type="button" onClick={() => onPage(page + 1)} disabled={busy || page >= totalPages}>
+        Next
+      </button>
+    </div>
+  );
+}
+
 function readableValue(col, val) {
   const c = String(col || '').toLowerCase();
   if (val === null || val === undefined || val === '') return '—';
@@ -115,10 +142,22 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('Dashboard');
   const [users, setUsers] = useState([]);
+  const [usersTotal, setUsersTotal] = useState(0);
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersPerPage, setUsersPerPage] = useState(25);
+  const [userQuery, setUserQuery] = useState('');
+  const [usersTotalPages, setUsersTotalPages] = useState(1);
+  const [pendingKycTotal, setPendingKycTotal] = useState(0);
+  const [allUsersTotal, setAllUsersTotal] = useState(0);
+  const [allLogsTotal, setAllLogsTotal] = useState(0);
   const [transactions, setTransactions] = useState([]);
   const [logs, setLogs] = useState([]);
   const [logQuery, setLogQuery] = useState('');
   const [logStatus, setLogStatus] = useState('');
+  const [logPage, setLogPage] = useState(1);
+  const [logPerPage, setLogPerPage] = useState(25);
+  const [logsTotal, setLogsTotal] = useState(0);
+  const [logsTotalPages, setLogsTotalPages] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -145,16 +184,36 @@ export default function App() {
       .finally(() => setSessionChecked(true));
   }, []);
 
-  async function loadUsers() {
+  async function loadUsers(page = usersPage, perPage = usersPerPage, query = userQuery) {
     setLoading(true);
     setError('');
     try {
-      const data = await api('admin/users');
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('perPage', String(perPage));
+      if (query) params.set('q', query);
+      const data = await api(`admin/users?${params.toString()}`);
       setUsers(data.users || []);
+      setUsersTotal(data.total ?? (data.users || []).length);
+      setUsersTotalPages(data.totalPages || 1);
+      if (typeof data.pendingKyc === 'number') setPendingKycTotal(data.pendingKyc);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  // Small one-shot loads for the dashboard counts and the KYC/mailer lists.
+  // These keep the Users-page pager untouched.
+  async function loadStats() {
+    try {
+      const data = await api('admin/users?page=1&perPage=100');
+      setUsers(data.users || []);
+      if (typeof data.total === 'number') setAllUsersTotal(data.total);
+      if (typeof data.pendingKyc === 'number') setPendingKycTotal(data.pendingKyc);
+    } catch {
+      // Counters are best effort; a failed load just leaves the old numbers.
     }
   }
 
@@ -171,16 +230,21 @@ export default function App() {
     }
   }
 
-  async function loadLogs() {
+  async function loadLogs(page = logPage, perPage = logPerPage, query = logQuery, status = logStatus) {
     setLoading(true);
     setError('');
     try {
       const params = new URLSearchParams();
-      if (logQuery) params.set('q', logQuery);
-      if (logStatus) params.set('status', logStatus);
+      if (query) params.set('q', query);
+      if (status) params.set('status', status);
       params.set('format', 'json');
+      params.set('page', String(page));
+      params.set('perPage', String(perPage));
       const data = await api(`admin/logs?${params.toString()}`);
       setLogs(data.entries || []);
+      setLogsTotal(data.total ?? (data.entries || []).length);
+      setLogsTotalPages(data.totalPages || 1);
+      if (typeof data.total === 'number') setAllLogsTotal(data.total);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -200,14 +264,15 @@ export default function App() {
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     if (!user) return;
-    if (tab === 'Users' || tab === 'KYC Review' || tab === 'Mailer') loadUsers();
+    if (tab === 'Users') loadUsers();
+    if (tab === 'KYC Review' || tab === 'Mailer') loadStats();
     if (tab === 'Transactions') loadTransactions();
     if (tab === 'Logs') loadLogs();
     if (tab === 'Crypto Deposits') loadDeposits();
     if (tab === 'Dashboard') {
-      loadUsers();
+      loadStats();
       loadTransactions();
-      loadLogs();
+      loadLogs(1);
       loadDeposits();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
@@ -248,7 +313,7 @@ export default function App() {
         method: 'POST',
         body: { userId, status, tier },
       });
-      await loadUsers();
+      await loadStats();
     } catch (err) {
       setError(err.message);
     }
@@ -289,6 +354,10 @@ export default function App() {
     (u) => u.kyc_status !== 'verified' || !u.kyc_document_url
   );
 
+  // The sidebar/dashboard badge needs the true total across all pages,
+  // not just the current page, so prefer the server count when present.
+  const pendingKycCount = pendingKycTotal || pendingKyc.length;
+
   function navigate(t) {
     setTab(t);
     setSidebarOpen(false);
@@ -315,7 +384,7 @@ export default function App() {
         <div className="nav-section">
           {TABS.map((t) => {
             let badge = 0;
-            if (t.key === 'KYC Review') badge = pendingKyc.length;
+            if (t.key === 'KYC Review') badge = pendingKycCount;
             if (t.key === 'Crypto Deposits') badge = deposits.length;
             if (t.key === 'Messages') badge = chatUnread;
             const NavIcon = t.icon;
@@ -352,10 +421,10 @@ export default function App() {
         {tab === 'Dashboard' && (
           <div className="fade-in">
             <div className="stats-grid">
-              <StatCard label="Users" value={users.length} icon={<Users size={24} />} accent />
+              <StatCard label="Users" value={allUsersTotal} icon={<Users size={24} />} accent />
               <StatCard label="Transactions" value={transactions.length} icon={<CreditCard size={24} />} />
-              <StatCard label="Pending KYC" value={pendingKyc.length} icon={<IdCard size={24} />} accent />
-              <StatCard label="Log entries" value={logs.length} icon={<ScrollText size={24} />} />
+              <StatCard label="Pending KYC" value={pendingKycTotal} icon={<IdCard size={24} />} accent />
+              <StatCard label="Log entries" value={allLogsTotal} icon={<ScrollText size={24} />} />
               <StatCard label="Pending deposits" value={deposits.length} icon={<Bitcoin size={24} />} />
             </div>
             <h3>Recent transactions</h3>
@@ -363,7 +432,31 @@ export default function App() {
           </div>
         )}
 
-        {tab === 'Users' && <UserTable users={users} onRefresh={loadUsers} onDelete={deleteUser} loading={loading} />}
+        {tab === 'Users' && (
+          <div className="fade-in">
+            <div className="filters">
+              <input
+                placeholder="Search name / email / phone / tag"
+                value={userQuery}
+                onChange={(e) => {
+                  setUserQuery(e.target.value);
+                  setUsersPage(1);
+                  loadUsers(1, usersPerPage, e.target.value);
+                }}
+              />
+            </div>
+            <UserTable users={users} onRefresh={() => loadUsers()} onDelete={deleteUser} loading={loading} />
+            <Pager
+              page={usersPage}
+              totalPages={usersTotalPages}
+              total={usersTotal}
+              perPage={usersPerPage}
+              busy={loading}
+              onPage={(p) => { setUsersPage(p); loadUsers(p); }}
+              onPerPage={(n) => { setUsersPerPage(n); setUsersPage(1); loadUsers(1, n); }}
+            />
+          </div>
+        )}
 
         {tab === 'Crypto Deposits' && <DepositTable />}
 
@@ -394,11 +487,19 @@ export default function App() {
           <div className="fade-in">
             <div className="filters">
               <input
-                placeholder="Search route / message / UA"
+                placeholder="Search route / message / device / country / city / IP"
                 value={logQuery}
-                onChange={(e) => setLogQuery(e.target.value)}
+                onChange={(e) => {
+                  setLogQuery(e.target.value);
+                  setLogPage(1);
+                  loadLogs(1, logPerPage, e.target.value, logStatus);
+                }}
               />
-              <select value={logStatus} onChange={(e) => setLogStatus(e.target.value)}>
+              <select value={logStatus} onChange={(e) => {
+                setLogStatus(e.target.value);
+                setLogPage(1);
+                loadLogs(1, logPerPage, logQuery, e.target.value);
+              }}>
                 <option value="">All statuses</option>
                 {['200', '400', '401', '404', '500'].map((s) => (
                   <option key={s} value={s}>
@@ -406,9 +507,18 @@ export default function App() {
                   </option>
                 ))}
               </select>
-              <button onClick={loadLogs}>Filter</button>
+              <button onClick={() => { setLogPage(1); loadLogs(1); }}>Filter</button>
             </div>
             <LogTable rows={logs} loading={loading} />
+            <Pager
+              page={logPage}
+              totalPages={logsTotalPages}
+              total={logsTotal}
+              perPage={logPerPage}
+              busy={loading}
+              onPage={(p) => { setLogPage(p); loadLogs(p); }}
+              onPerPage={(n) => { setLogPerPage(n); setLogPage(1); loadLogs(1, n); }}
+            />
           </div>
         )}
       </main>
