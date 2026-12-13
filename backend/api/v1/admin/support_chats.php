@@ -22,7 +22,7 @@ if (($_GET['markSeen'] ?? '') === '1') {
 $seen = live_chat_admin_seen_at($conn, (int) $admin['id']);
 
 $sql = "SELECT c.id, c.chat_uid, c.status, c.escalation_reason, c.created_at, c.updated_at,
-               u.name AS user_name, u.email AS user_email,
+               u.name AS user_name, u.email AS user_email, u.kyc_status,
                (SELECT m.content FROM support_messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
                (SELECT m.sender FROM support_messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_sender,
                (SELECT COUNT(*) FROM support_messages m WHERE m.chat_id = c.id) AS message_count,
@@ -47,6 +47,7 @@ while ($r = $res->fetch_assoc()) {
         'agentMode' => live_chat_is_agent_mode((string) $r['status'], $r['escalation_reason'] ?? null),
         'userName' => (string) ($r['user_name'] ?? ''),
         'userEmail' => (string) ($r['user_email'] ?? ''),
+        'verified' => (string) ($r['kyc_status'] ?? '') === 'verified',
         'lastMessage' => (string) ($r['last_message'] ?? ''),
         'lastSender' => (string) ($r['last_sender'] ?? ''),
         'messageCount' => (int) $r['message_count'],

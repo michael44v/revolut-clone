@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Users, TableProperties, Activity, IdCard, Bitcoin, CreditCard, ScrollText,
   Shield, Menu, X, LogOut, Bell, Wallet, Pencil, Trash2, Ban, RefreshCw, CircleCheck,
   CircleX, Plus, Undo2, CircleAlert, RadioTower, Database, Mail, Send, Paperclip, Phone, MessageCircle,
-  Inbox as InboxIcon, Reply, ArrowLeft, MessagesSquare, UserRound,
+  Inbox as InboxIcon, Reply, ArrowLeft, MessagesSquare, UserRound, BadgeCheck,
 } from 'lucide-react';
 import { api, apiUpload, getToken, setToken } from './api';
 import './App.css';
@@ -683,7 +683,14 @@ function LiveChats({ onUnread }) {
               onClick={() => openChat(chat)}
             >
               <div className="chat-item-top">
-                <strong>{chat.userName || chat.userEmail}</strong>
+                <strong className="chat-name">
+                  {chat.userName || chat.userEmail}
+                  {chat.verified && (
+                    <span className="verified-badge" title="Verified user">
+                      <BadgeCheck size={13} /> Verified
+                    </span>
+                  )}
+                </strong>
                 {chat.unread > 0 && <span className="chat-dot">{chat.unread}</span>}
               </div>
               <div className="chat-item-preview">{chat.lastMessage || 'No messages yet'}</div>
@@ -702,7 +709,14 @@ function LiveChats({ onUnread }) {
             <>
               <div className="chat-panel-head">
                 <div>
-                  <strong>{selected.userName || selected.userEmail}</strong>
+                  <strong className="chat-name">
+                    {selected.userName || selected.userEmail}
+                    {selected.verified && (
+                      <span className="verified-badge" title="Verified user">
+                        <BadgeCheck size={13} /> Verified
+                      </span>
+                    )}
+                  </strong>
                   <div className="muted">{selected.userEmail}</div>
                 </div>
                 <span className={`badge ${selected.agentMode ? 'pending' : 'verified'}`}>

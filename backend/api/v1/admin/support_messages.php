@@ -24,7 +24,7 @@ if ($chatUid === '') {
 }
 
 $stmt = $conn->prepare(
-    "SELECT c.id, c.chat_uid, c.status, c.escalation_reason, u.name AS user_name, u.email AS user_email
+    "SELECT c.id, c.chat_uid, c.status, c.escalation_reason, u.name AS user_name, u.email AS user_email, u.kyc_status
      FROM support_chats c JOIN users u ON u.id = c.user_id
      WHERE c.chat_uid = ? LIMIT 1"
 );
@@ -65,6 +65,7 @@ json_success('Conversation', [
         'agentMode' => live_chat_is_agent_mode((string) $chat['status'], $chat['escalation_reason'] ?? null),
         'userName' => (string) ($chat['user_name'] ?? ''),
         'userEmail' => (string) ($chat['user_email'] ?? ''),
+        'verified' => (string) ($chat['kyc_status'] ?? '') === 'verified',
     ],
     'messages' => $messages,
     'unreadTotal' => live_chat_unread_for_admin($conn, (int) $admin['id']),
