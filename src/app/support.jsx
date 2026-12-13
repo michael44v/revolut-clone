@@ -447,7 +447,7 @@ export default function SupportScreen() {
           </ScrollView>
         )}
 
-        {topics.length > 0 && !showChats ? (
+        {topics.length > 0 && !showChats && !agentMode ? (
           <View>
             <ScrollView
               horizontal
