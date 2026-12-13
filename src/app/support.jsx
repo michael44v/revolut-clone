@@ -152,6 +152,7 @@ export default function SupportScreen() {
       lastIdRef.current = 0;
       trackIds(list);
       setShowChats(false);
+      setLivePrompt(false);
     } else if (!res?.isNetworkError) {
       Alert.alert('Error', res?.message || 'Could not load this chat.');
     }
@@ -333,9 +334,10 @@ export default function SupportScreen() {
   // The user picked a topic. Offer the live agent right away, so they know a
   // real person can take over the chat.
   function chooseTopic(text, topicId) {
-    setLivePrompt(true);
-    send(text, topicId);
-  }
+  if (livePrompt) return;
+  setLivePrompt(true);
+  send(text, topicId);
+}
 
   function openWhatsApp() {
     const digits = String(contact.whatsapp || contact.phone || '').replace(/[^\d]/g, '');
@@ -518,11 +520,11 @@ export default function SupportScreen() {
 
               const isUser = m.sender === 'user';
               const read = isUser && isRead(m);
-              const showCatalog =
-                !isUser &&
-                i === lastAssistantIndex &&
-                Array.isArray(m.options) &&
-                m.options.length > 0;
+             const showCatalog =
+  !isUser &&
+  i === lastAssistantIndex &&
+  Array.isArray(m.options) &&
+  m.options.length > 0;
 
               return (
                 <View key={key}>
@@ -611,19 +613,20 @@ export default function SupportScreen() {
                       {showCatalog ? (
                         <View style={styles.catalog}>
                           {m.options.map((option) => (
-                            <TouchableOpacity
-                              key={option.id || option.label}
-                              style={[
-                                styles.catalogBtn,
-                                {
-                                  backgroundColor: colors.cardSecondary,
-                                  borderColor: colors.border,
-                                },
-                              ]}
-                              onPress={() => chooseTopic(option.prompt || option.label, option.topic)}
-                              disabled={sending}
-                              activeOpacity={0.8}
-                            >
+                           <TouchableOpacity
+  key={option.id || option.label}
+  style={[
+    styles.catalogBtn,
+    {
+      backgroundColor: colors.cardSecondary,
+      borderColor: colors.border,
+      opacity: livePrompt ? 0.4 : 1,
+    },
+  ]}
+  onPress={() => chooseTopic(option.prompt || option.label, option.topic)}
+  disabled={sending || livePrompt}
+  activeOpacity={0.8}
+>
                               <Text style={[styles.catalogText, { color: colors.text }]}>
                                 {option.label}
                               </Text>
@@ -653,12 +656,12 @@ export default function SupportScreen() {
             ]}
           >
             <View style={styles.liveCardText}>
-              <Text style={[styles.liveCardTitle, { color: colors.text }]}>
-                Want a real person?
-              </Text>
-              <Text style={[styles.liveCardSub, { color: colors.textSecondary }]}>
-                Switch to live support. A support agent will answer you here.
-              </Text>
+            <Text style={[styles.liveCardTitle, { color: colors.text }]}>
+  Chat with live support
+</Text>
+<Text style={[styles.liveCardSub, { color: colors.textSecondary }]}>
+  Please chat with live support to continue. A support agent will answer you here.
+</Text>
             </View>
             <TouchableOpacity
               style={[styles.liveCardBtn, { backgroundColor: colors.primary }]}
@@ -678,7 +681,7 @@ export default function SupportScreen() {
           </View>
         ) : null}
 
-        {topics.length > 0 && !showChats && !agentMode ? (
+      {topics.length > 0 && !showChats && !agentMode ? (
           <View>
             <ScrollView
               horizontal
@@ -688,12 +691,19 @@ export default function SupportScreen() {
             >
               {topics.map((topic) => (
                 <TouchableOpacity
-                  key={topic.id}
-                  style={[styles.chip, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  onPress={() => chooseTopic(`I need help with ${String(topic.label).toLowerCase()}.`, topic.id)}
-                  disabled={!chatUid || sending}
-                  activeOpacity={0.8}
-                >
+  key={topic.id}
+  style={[
+    styles.chip,
+    {
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      opacity: livePrompt ? 0.4 : 1,
+    },
+  ]}
+  onPress={() => chooseTopic(`I need help with ${String(topic.label).toLowerCase()}.`, topic.id)}
+  disabled={!chatUid || sending || livePrompt}
+  activeOpacity={0.8}
+>
                   <Text style={[styles.chipText, { color: colors.text }]}>{topic.label}</Text>
                 </TouchableOpacity>
               ))}
