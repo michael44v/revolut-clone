@@ -549,6 +549,8 @@ function LiveChats({ onUnread }) {
   const [messages, setMessages] = useState([]);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
+  // The user's last seen time powers the read receipts on agent replies.
+  const [userReadAt, setUserReadAt] = useState('');
   const lastIdRef = useRef(0);
   const selectedRef = useRef(null);
 
@@ -597,6 +599,7 @@ function LiveChats({ onUnread }) {
       const data = await api(`admin/support/messages?chatUid=${encodeURIComponent(chat.chatUid)}`);
       if (selectedRef.current?.chatUid !== chat.chatUid) return;
       setMessages(data.messages || []);
+      setUserReadAt(data.userReadAt || '');
       track(data.messages);
       if (typeof onUnread === 'function') onUnread(data.unreadTotal || 0);
       loadChats();
@@ -614,7 +617,10 @@ function LiveChats({ onUnread }) {
         const data = await api(
           `admin/support/messages?chatUid=${encodeURIComponent(selected.chatUid)}&afterId=${lastIdRef.current}`
         );
-        if (!stopped) append(data.messages);
+        if (!stopped) {
+          append(data.messages);
+          if (typeof data.userReadAt === 'string') setUserReadAt(data.userReadAt);
+        }
       } catch {
         // A single failed poll is not worth an error banner.
       }
@@ -646,6 +652,14 @@ function LiveChats({ onUnread }) {
     } finally {
       setSending(false);
     }
+  }
+
+  // "Read" under a user message means the team has seen it. Under an agent
+  // message it means the user has opened the chat since the reply.
+  function readLabel(m) {
+    if (m.sender === 'system') return '';
+    const read = m.read || (m.sender !== 'user' && !!userReadAt && String(m.createdAt) <= userReadAt);
+    return read ? ' · Read' : ' · Sent';
   }
 
   function timeLabel(value) {
@@ -742,7 +756,12 @@ function LiveChats({ onUnread }) {
                       </div>
                     )}
                     <div>{m.content}</div>
-                    <div className="chat-bubble-time">{timeLabel(m.createdAt)}</div>
+                    <div className="chat-bubble-time">
+                      {timeLabel(m.createdAt)}
+                      <span className={`chat-read ${readLabel(m) === ' · Read' ? 'is-read' : ''}`}>
+                        {readLabel(m)}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>

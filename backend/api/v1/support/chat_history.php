@@ -39,11 +39,16 @@ if ($afterId > 0) {
 } else {
     $stmt->bind_param("i", $chatId);
 }
+// The user reads the chat on every history call and on every poll, so the
+// support team sees "Read" and the user gets read receipts on own messages.
+live_chat_mark_user_read($conn, $chatId);
+$agentReadAt = live_chat_agent_read_at($conn, $chatId);
+
 $stmt->execute();
 $res = $stmt->get_result();
 $rows = [];
 while ($r = $res->fetch_assoc()) {
-    $rows[] = live_chat_message_row($r);
+    $rows[] = live_chat_message_row($r, date('Y-m-d H:i:s'), $agentReadAt);
 }
 $stmt->close();
 
@@ -51,4 +56,5 @@ json_success('Chat history', [
     'messages' => $rows,
     'agentMode' => $agentMode,
     'status' => $chat['status'],
+    'agentReadAt' => $agentReadAt,
 ]);

@@ -23,11 +23,13 @@ function live_chat_seen_key(int $adminId): string
     return 'ADMIN_CHAT_SEEN_' . $adminId;
 }
 
-/** Timestamp up to which this admin has already seen user messages. */
-function live_chat_admin_seen_at(mysqli $conn, int $adminId): string
+/** Reads a stored timestamp, or the epoch when it is still empty. */
+function live_chat_seen_value(mysqli $conn, string $key): string
 {
-    $key = live_chat_seen_key($adminId);
     $stmt = $conn->prepare("SELECT config_value FROM app_config WHERE config_key = ? LIMIT 1");
+    if (!$stmt) {
+        return '1970-01-01 00:00:00';
+    }
     $stmt->bind_param('s', $key);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -36,10 +38,9 @@ function live_chat_admin_seen_at(mysqli $conn, int $adminId): string
     return $value !== '' ? $value : '1970-01-01 00:00:00';
 }
 
-/** Marks every user message up to now as seen for this admin. */
-function live_chat_mark_seen(mysqli $conn, int $adminId): void
+/** Saves a seen timestamp. */
+function live_chat_set_seen(mysqli $conn, string $key): void
 {
-    $key = live_chat_seen_key($adminId);
     // Two seconds in the future, so the next poll does not re-mark a message
     // that arrived in the same second as the last one read.
     $now = date('Y-m-d H:i:s', time() + 2);
@@ -53,6 +54,42 @@ function live_chat_mark_seen(mysqli $conn, int $adminId): void
     $stmt->bind_param('ss', $key, $now);
     $stmt->execute();
     $stmt->close();
+}
+
+/** Timestamp up to which this admin has already seen user messages. */
+function live_chat_admin_seen_at(mysqli $conn, int $adminId): string
+{
+    return live_chat_seen_value($conn, live_chat_seen_key($adminId));
+}
+
+/** Marks every user message up to now as seen for this admin. */
+function live_chat_mark_seen(mysqli $conn, int $adminId): void
+{
+    live_chat_set_seen($conn, live_chat_seen_key($adminId));
+}
+
+/** Timestamp up to which the support team has read one chat. */
+function live_chat_agent_read_at(mysqli $conn, int $chatId): string
+{
+    return live_chat_seen_value($conn, 'CHAT_AGENT_READ_' . $chatId);
+}
+
+/** The support team opened this chat, so the user's messages are read. */
+function live_chat_mark_agent_read(mysqli $conn, int $chatId): void
+{
+    live_chat_set_seen($conn, 'CHAT_AGENT_READ_' . $chatId);
+}
+
+/** Timestamp up to which the user has read one chat. */
+function live_chat_user_read_at(mysqli $conn, int $chatId): string
+{
+    return live_chat_seen_value($conn, 'CHAT_USER_READ_' . $chatId);
+}
+
+/** The user has this chat open, so the agent replies are read. */
+function live_chat_mark_user_read(mysqli $conn, int $chatId): void
+{
+    live_chat_set_seen($conn, 'CHAT_USER_READ_' . $chatId);
 }
 
 /** Number of user messages this admin has not seen yet. */
@@ -123,8 +160,13 @@ function live_chat_insert(mysqli $conn, int $chatId, string $sender, string $con
     ];
 }
 
-/** Shapes one support_messages row for the API. */
-function live_chat_message_row(array $row): array
+/**
+ * Shapes one support_messages row for the API.
+ *
+ * `read` tells the app whether the other side has read this message: the
+ * support team for a user message, the user for an agent reply.
+ */
+function live_chat_message_row(array $row, string $userReadAt = '', string $agentReadAt = ''): array
 {
     $meta = null;
     if (!empty($row['metadata_json'])) {
@@ -133,11 +175,21 @@ function live_chat_message_row(array $row): array
             $meta = $decoded;
         }
     }
+    $sender = (string) ($row['sender'] ?? '');
+    $createdAt = (string) ($row['created_at'] ?? '');
+    $read = false;
+    if ($sender === 'user' && $agentReadAt !== '') {
+        $read = $createdAt <= $agentReadAt;
+    } elseif ($sender === 'assistant' && $userReadAt !== '') {
+        $read = $createdAt <= $userReadAt;
+    }
+
     return [
         'id' => (int) $row['id'],
         'message_uid' => $row['message_uid'],
-        'sender' => $row['sender'],
+        'sender' => $sender,
         'content' => $row['content'],
+        'read' => $read,
         'agent' => !empty($meta['agent']),
         'topic' => $meta['topic'] ?? null,
         'options' => isset($meta['options']) && is_array($meta['options']) ? $meta['options'] : [],

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { storage } from '../utils/storage';
 import { authService, normalizeAvatarUrl } from '../services/authService';
 import { signInWithGoogle as runGoogleFlow } from '../services/googleAuth';
@@ -51,6 +52,16 @@ export const AuthProvider = ({ children }) => {
     }
     restoreSession();
   }, []);
+
+  // Ask for notification permission once, then save the phone push token, so a
+  // support agent reply reaches the phone. Web has no Expo push token.
+  useEffect(() => {
+    if (!user?.id || Platform.OS === 'web') return;
+    import('../services/pushNotificationService')
+      .then((m) => m.pushNotificationService.register())
+      .catch(() => {});
+    // Only re-register when the signed-in user changes.
+  }, [user?.id]);
 
   const login = async (email, password, totpCode = '', otpCode = '') => {
     const response = await authService.login(email, password, totpCode, otpCode);

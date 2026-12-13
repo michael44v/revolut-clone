@@ -4,6 +4,19 @@ import { AndroidImportance } from 'expo-notifications';
 import * as Device from 'expo-device';
 import { apiRequest } from './api';
 
+// Show a notification even while the app is open, so a support reply is never
+// missed.
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
+
 export const pushNotificationService = {
   async register() {
     if (!Device.isDevice) return { success: false, message: 'Not a physical device' };
@@ -22,6 +35,13 @@ export const pushNotificationService = {
     const token = tokenData?.data;
     if (!token) return { success: false, message: 'No push token' };
 
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'default',
+        importance: AndroidImportance.MAX,
+      });
+    }
+
     try {
       await apiRequest('/notifications/register_token', {
         method: 'POST',
@@ -29,13 +49,6 @@ export const pushNotificationService = {
       });
     } catch (_e) {
       // ignore
-    }
-
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'default',
-        importance: AndroidImportance.MAX,
-      });
     }
 
     return { success: true, token };

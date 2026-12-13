@@ -51,8 +51,12 @@ if ($afterId > 0) {
 $stmt->execute();
 $res = $stmt->get_result();
 $messages = [];
+// Opening the chat reads the user messages. The user's own seen time tells the
+// admin which agent replies the user has already read.
+live_chat_mark_agent_read($conn, $chatId);
+$userReadAt = live_chat_user_read_at($conn, $chatId);
 while ($r = $res->fetch_assoc()) {
-    $messages[] = live_chat_message_row($r);
+    $messages[] = live_chat_message_row($r, $userReadAt, date('Y-m-d H:i:s'));
 }
 $stmt->close();
 
@@ -68,5 +72,6 @@ json_success('Conversation', [
         'verified' => (string) ($chat['kyc_status'] ?? '') === 'verified',
     ],
     'messages' => $messages,
+    'userReadAt' => $userReadAt,
     'unreadTotal' => live_chat_unread_for_admin($conn, (int) $admin['id']),
 ]);

@@ -35,6 +35,8 @@ function create_notification(int $userId, string $type, string $title, string $m
                     'body' => $message,
                     'data' => ['type' => $type, 'notificationUid' => $notifUid],
                     'sound' => 'default',
+                    'channelId' => 'default',
+                    'priority' => 'high',
                 ];
             }
 

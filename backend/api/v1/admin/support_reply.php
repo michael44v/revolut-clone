@@ -11,6 +11,7 @@ handle_cors();
 require_once __DIR__ . '/../../../includes/auth.php';
 require_once __DIR__ . '/../../../includes/response.php';
 require_once __DIR__ . '/../../../includes/live_chat.php';
+require_once __DIR__ . '/../../../includes/notification_functions.php';
 
 $admin = require_admin_user();
 $conn = get_db_connection();
@@ -28,7 +29,7 @@ if (mb_strlen($message) > 4000) {
     json_error('The message must be 4000 characters or less', 400);
 }
 
-$stmt = $conn->prepare("SELECT id, status, escalation_reason FROM support_chats WHERE chat_uid = ? LIMIT 1");
+$stmt = $conn->prepare("SELECT id, user_id, status, escalation_reason FROM support_chats WHERE chat_uid = ? LIMIT 1");
 $stmt->bind_param('s', $chatUid);
 $stmt->execute();
 $chat = $stmt->get_result()->fetch_assoc();
@@ -49,6 +50,21 @@ $stmt->execute();
 $stmt->close();
 
 $saved = live_chat_insert($conn, (int) $chat['id'], 'assistant', $message, ['agent' => true]);
+
+// Tell the user about the reply on their phone, and keep it in the app's
+// notification list. A short preview only.
+$preview = mb_strlen($message) > 120 ? mb_substr($message, 0, 117) . '...' : $message;
+try {
+    create_notification(
+        (int) $chat['user_id'],
+        'support',
+        'Support agent',
+        $preview,
+        'MessageCircle'
+    );
+} catch (Throwable $e) {
+    // A failed notification must not stop the reply.
+}
 
 json_success('Reply sent', [
     'chatUid' => $chatUid,

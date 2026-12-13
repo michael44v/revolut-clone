@@ -268,6 +268,7 @@ a { color: var(--primary); }
 .chat-bubble.from-system { align-self: center; background: transparent; color: var(--muted); font-size: 11px; text-align: center; }
 .chat-bubble-label { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
 .chat-bubble-time { font-size: 10px; color: var(--muted); margin-top: 4px; }
+.chat-read.is-read { color: var(--info); font-weight: 600; }
 .chat-reply { display: flex; gap: 8px; }
 .chat-reply input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
 .chat-reply input:focus { outline: none; border-color: var(--primary); }
