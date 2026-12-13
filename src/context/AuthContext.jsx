@@ -65,6 +65,14 @@ export const AuthProvider = ({ children }) => {
         const m = await import('../services/pushNotificationService');
         if (cancelled) return;
         await m.pushNotificationService.register();
+        // Ask for the location once, in the background, so the admin logs
+        // can show the device name and the exact GPS place.
+        try {
+          const location = await import('../services/deviceContextService');
+          location.refreshDeviceContext();
+        } catch (_e) {
+          // Location is optional.
+        }
         if (!cancelled) {
           stopWatch = m.pushNotificationService.watchForeground(() =>
             m.pushNotificationService.register()

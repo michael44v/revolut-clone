@@ -1,4 +1,5 @@
 import { storage } from '../utils/storage';
+import { deviceContextHeaders, getDeviceContext } from './deviceContextService';
 
 /**
  * Centralized API client for the procedural PHP backend.
@@ -153,6 +154,15 @@ export async function apiRequest(endpoint, { method = 'GET', body, token, header
 
   if (authToken) {
     requestHeaders.Authorization = `Bearer ${authToken}`;
+  }
+
+  // Device name and GPS place for the admin request logs. The cached place
+  // costs no time; a first request may take a moment while the phone works
+  // out its position, and the server logs what it gets.
+  try {
+    Object.assign(requestHeaders, deviceContextHeaders(await getDeviceContext()));
+  } catch (_e) {
+    // Device context must never break a request.
   }
 
   const fullUrl = buildRequestUrl(endpoint);

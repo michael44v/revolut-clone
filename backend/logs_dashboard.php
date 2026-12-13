@@ -27,7 +27,7 @@ $q = trim((string) ($_GET['q'] ?? ''));
 $statusFilter = trim((string) ($_GET['status'] ?? ''));
 $filtered = [];
 foreach ($entries as $e) {
-    if ($q !== '' && stripos(($e['route'] ?? '') . ' ' . ($e['message'] ?? '') . ' ' . ($e['ua'] ?? ''), $q) === false) {
+    if ($q !== '' && stripos(($e['route'] ?? '') . ' ' . ($e['message'] ?? '') . ' ' . ($e['ua'] ?? '') . ' ' . ($e['device'] ?? '') . ' ' . ($e['country'] ?? '') . ' ' . ($e['state'] ?? '') . ' ' . ($e['city'] ?? '') . ' ' . ($e['streetAddress'] ?? '') . ' ' . ($e['ip'] ?? ''), $q) === false) {
         continue;
     }
     if ($statusFilter !== '' && (string) ($e['status'] ?? '') !== $statusFilter) {
@@ -80,6 +80,8 @@ if (($_GET['format'] ?? '') === 'json') {
   .b4 { background:rgba(245,158,11,.15); color:var(--warn); }
   .b5 { background:rgba(239,68,68,.15); color:var(--danger); }
   .msg { color:var(--muted); max-width:320px; word-break:break-word; }
+  .loc { color:var(--muted); max-width:260px; word-break:break-word; }
+  .dev { max-width:200px; word-break:break-word; }
   .route { font-family:monospace; font-size:12px; }
   .empty { text-align:center; padding:40px; color:var(--muted); }
   .footer { margin-top:16px; color:var(--muted); font-size:11px; }
@@ -129,6 +131,13 @@ if (($_GET['format'] ?? '') === 'json') {
           <th>Status</th>
           <th>Message</th>
           <th>IP</th>
+          <th>Device</th>
+          <th>Country</th>
+          <th>State</th>
+          <th>City / exact place</th>
+          <th>Latitude</th>
+          <th>Longitude</th>
+          <th>Street address</th>
         </tr>
       </thead>
       <tbody>
@@ -144,6 +153,20 @@ if (($_GET['format'] ?? '') === 'json') {
             <td><span class="badge <?php echo $cls; ?>"><?php echo $code; ?></span></td>
             <td class="msg"><?php echo htmlspecialchars($e['message'] ?? '', ENT_QUOTES); ?></td>
             <td><?php echo htmlspecialchars($e['ip'] ?? '', ENT_QUOTES); ?></td>
+            <?php
+              $deviceText = trim((string) (($e['device'] ?? '') !== '' ? $e['device'] : 'Unknown device'));
+              $platformText = trim((string) (($e['platform'] ?? '') . (($e['osVersion'] ?? '') !== '' ? ' ' . $e['osVersion'] : '')));
+              $coords = (($e['latitude'] ?? null) !== null && ($e['longitude'] ?? null) !== null)
+                ? number_format((float) $e['latitude'], 6) . ', ' . number_format((float) $e['longitude'], 6)
+                : '—';
+            ?>
+            <td class="dev"><?php echo htmlspecialchars($deviceText, ENT_QUOTES); ?><?php if ($platformText !== ''): ?><br><span style="color:var(--muted)"><?php echo htmlspecialchars($platformText, ENT_QUOTES); ?></span><?php endif; ?></td>
+            <td><?php echo htmlspecialchars($e['country'] ?? '', ENT_QUOTES) !== '' ? htmlspecialchars(($e['country'] . ((($e['countryCode'] ?? '') !== '') ? ' (' . $e['countryCode'] . ')' : '')), ENT_QUOTES) : '—'; ?></td>
+            <td><?php echo htmlspecialchars($e['state'] ?? '', ENT_QUOTES) !== '' ? htmlspecialchars($e['state'], ENT_QUOTES) : '—'; ?></td>
+            <td class="loc"><?php echo htmlspecialchars($e['city'] ?? '', ENT_QUOTES) !== '' ? htmlspecialchars($e['city'], ENT_QUOTES) : '—'; ?></td>
+            <td><?php echo htmlspecialchars($coords, ENT_QUOTES); ?></td>
+            <td><?php echo htmlspecialchars($coords, ENT_QUOTES); ?></td>
+            <td class="loc"><?php echo htmlspecialchars($e['streetAddress'] ?? '', ENT_QUOTES) !== '' ? htmlspecialchars($e['streetAddress'], ENT_QUOTES) : '—'; ?><?php if (($e['postalCode'] ?? '') !== ''): ?><br><span style="color:var(--muted)"><?php echo htmlspecialchars($e['postalCode'], ENT_QUOTES); ?></span><?php endif; ?></td>
           </tr>
         <?php endforeach; ?>
       </tbody>

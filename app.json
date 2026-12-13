@@ -42,7 +42,13 @@
         }
       ],
       "@react-native-google-signin/google-signin",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Revolut to use your location so support can see your area when you need help."
+        }
+      ]
     ],
     "experiments": {
       "baseUrl": "/revolut_api/backend/app",

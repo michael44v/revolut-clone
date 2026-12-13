@@ -1767,18 +1767,25 @@ function LogTable({ rows, loading }) {
             <th>Status</th>
             <th>Message</th>
             <th>IP</th>
+            <th>Device</th>
+            <th>Country</th>
+            <th>State</th>
+            <th>City / exact place</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+            <th>Street address</th>
           </tr>
         </thead>
         <tbody>
           {loading && Array.from({ length: 6 }).map((_, i) => (
             <tr key={`sk-${i}`}>
-              {Array.from({ length: 6 }).map((__, j) => (
+              {Array.from({ length: 13 }).map((__, j) => (
                 <td key={j}><Skeleton height={14} width="70%" /></td>
               ))}
             </tr>
           ))}
           {!loading && rows.length === 0 && (
-            <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 24 }}>No log entries.</td></tr>
+            <tr><td colSpan={13} className="muted" style={{ textAlign: 'center', padding: 24 }}>No log entries.</td></tr>
           )}
           {!loading && rows.map((e, i) => (
             <tr key={i}>
@@ -1792,6 +1799,13 @@ function LogTable({ rows, loading }) {
               </td>
               <td className="msg">{e.message}</td>
               <td>{e.ip}</td>
+              <td>{[e.device || 'Unknown device', e.platform, e.osVersion].filter(Boolean).join(' · ')}</td>
+              <td>{[e.country, e.countryCode ? `(${e.countryCode})` : ''].filter(Boolean).join(' ') || '—'}</td>
+              <td>{e.state || '—'}</td>
+              <td>{e.city || '—'}</td>
+              <td>{e.latitude != null ? Number(e.latitude).toFixed(6) : '—'}</td>
+              <td>{e.longitude != null ? Number(e.longitude).toFixed(6) : '—'}</td>
+              <td>{[e.streetAddress, e.postalCode].filter(Boolean).join(' ') || '—'}</td>
             </tr>
           ))}
         </tbody>
