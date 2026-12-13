@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { ChevronRight, Plus } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
+import CardNetworkLogo, { detectCardNetwork } from './CardNetworkLogo';
 
 /** Turn a hex theme color into a faint rgba string (falls back to the original color). */
 const withAlpha = (color, alpha) => {
@@ -24,26 +25,6 @@ const withAlpha = (color, alpha) => {
   return color;
 };
 
-function VisaLogo({ color }) {
-  return <Text style={[styles.visaLogo, { color }]}>VISA</Text>;
-}
-
-function MastercardLogo() {
-  return (
-    <View style={styles.mcLogo}>
-      <View style={[styles.mcCircle, { backgroundColor: '#EB001B' }]} />
-      <View style={[styles.mcCircle, styles.mcCircleRight, { backgroundColor: '#F79E1B' }]} />
-    </View>
-  );
-}
-
-/** Mastercard when the network says so; Visa otherwise (including when no network is set). */
-function NetworkLogo({ network, colors }) {
-  const n = String(network || '').toLowerCase();
-  if (n.includes('master') || n === 'mc' || n.includes('maestro')) return <MastercardLogo />;
-  return <VisaLogo color={colors.text} />;
-}
-
 export default function CardSummary({
   title = 'Cards',
   cards = [],
@@ -51,7 +32,7 @@ export default function CardSummary({
   onAddCard,
   onCardPress,
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   return (
     <View style={styles.section}>
@@ -89,7 +70,7 @@ export default function CardSummary({
                 card.last4 ||
                 card.lastFour ||
                 (String(rawNumber).replace(/\D/g, '').slice(-4) || '0000');
-              const network = card.network || card.brand || card.scheme || '';
+              const network = detectCardNetwork(card);
               const label = card.name || card.label || card.type || `Card ${index + 1}`;
               return (
                 <TouchableOpacity
@@ -106,7 +87,9 @@ export default function CardSummary({
                       { backgroundColor: colors.card, borderColor: withAlpha(colors.border, 0.3) },
                     ]}
                   >
-                    <NetworkLogo network={network} colors={colors} />
+                    <View style={styles.logoRow}>
+                      <CardNetworkLogo network={network} size={16} tone={isDark ? 'light' : 'dark'} />
+                    </View>
                     <Text style={[styles.cardNumber, { color: colors.text }]}>
                       ••{String(last4).slice(-4)}
                     </Text>
@@ -167,24 +150,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'transparent',
   },
-  visaLogo: {
-    fontSize: 13,
-    fontWeight: '800',
-    fontStyle: 'italic',
-    letterSpacing: 0.4,
-  },
-  mcLogo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  mcCircle: {
-    width: 16,
+  logoRow: {
     height: 16,
-    borderRadius: 8,
-  },
-  mcCircleRight: {
-    marginLeft: -7,
-    opacity: 0.9,
+    justifyContent: 'center',
   },
   cardNumber: {
     fontSize: 11,
