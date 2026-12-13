@@ -61,7 +61,17 @@ export default function SupportScreen() {
     setMessages((prev) => {
       const seen = new Set(prev.map((m) => m.message_uid));
       const fresh = list.filter((m) => m.message_uid && !seen.has(m.message_uid));
-      return fresh.length ? [...prev, ...fresh] : prev;
+      if (!fresh.length) return prev;
+      // A message typed here shows at once, before the server answers. Drop the
+      // local copy when the saved copy arrives, so it never shows twice.
+      const kept = prev.filter(
+        (p) =>
+          p.message_uid ||
+          !fresh.some(
+            (f) => f.sender === p.sender && String(f.content).trim() === String(p.content).trim()
+          )
+      );
+      return [...kept, ...fresh];
     });
     trackIds(list);
   }
@@ -161,8 +171,22 @@ export default function SupportScreen() {
     setSending(true);
     const res = await supportService.sendMessage(chatUid, trimmed, topicId);
     setSending(false);
+    const saved = res?.data?.message;
+    if (saved?.message_uid) {
+      // Give the bubble that is already on screen the saved id, so the poll
+      // knows it and does not add a second copy.
+      setMessages((m) =>
+        m.map((x) =>
+          !x.message_uid && x.sender === 'user' && String(x.content).trim() === trimmed
+            ? { ...x, ...saved, sender: 'user' }
+            : x
+        )
+      );
+      lastIdRef.current = Math.max(lastIdRef.current, Number(saved.id) || 0);
+    }
     if (res?.success && (res.data?.agentMode || agentMode)) {
       // A human answers in the admin panel. The poll below picks it up.
+      if (res.data?.escalated) setAgentMode(true);
       refreshChats();
       return;
     }

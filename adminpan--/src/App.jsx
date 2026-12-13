@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Users, TableProperties, Activity, IdCard, Bitcoin, CreditCard, ScrollText,
   Shield, Menu, X, LogOut, Bell, Wallet, Pencil, Trash2, Ban, RefreshCw, CircleCheck,
   CircleX, Plus, Undo2, CircleAlert, RadioTower, Database, Mail, Send, Paperclip, Phone, MessageCircle,
-  Inbox as InboxIcon, Reply, ArrowLeft, MessagesSquare, UserRound, BadgeCheck,
+  Inbox as InboxIcon, Reply, ArrowLeft, MessagesSquare, UserRound, BadgeCheck, Bot,
 } from 'lucide-react';
 import { api, apiUpload, getToken, setToken } from './api';
 import './App.css';
@@ -730,8 +730,16 @@ function LiveChats({ onUnread }) {
                     key={m.message_uid || m.id}
                     className={`chat-bubble ${m.sender === 'user' ? 'from-user' : m.sender === 'system' ? 'from-system' : m.agent ? 'from-agent' : 'from-ai'}`}
                   >
-                    {m.agent && (
-                      <div className="chat-bubble-label"><UserRound size={11} /> Support agent</div>
+                    {m.sender !== 'system' && (
+                      <div className="chat-bubble-label">
+                        {m.sender === 'user' ? (
+                          <><UserRound size={11} /> User</>
+                        ) : m.agent ? (
+                          <><UserRound size={11} /> You · Support agent</>
+                        ) : (
+                          <><Bot size={11} /> AI assistant</>
+                        )}
+                      </div>
                     )}
                     <div>{m.content}</div>
                     <div className="chat-bubble-time">{timeLabel(m.createdAt)}</div>
