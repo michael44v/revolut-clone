@@ -1,9 +1,9 @@
 <?php
-require_once __DIR__ . '/../../../config/cors.php';
+require_once __DIR__ . '/../../../../config/cors.php';
 handle_cors();
-require_once __DIR__ . '/../../../includes/auth.php';
-require_once __DIR__ . '/../../../includes/response.php';
-require_once __DIR__ . '/../../../includes/transfer_approval_functions.php';
+require_once __DIR__ . '/../../../../includes/auth.php';
+require_once __DIR__ . '/../../../../includes/response.php';
+require_once __DIR__ . '/../../../../includes/transfer_approval_functions.php';
 
 $admin = require_admin_user();
 $input = get_json_input();
