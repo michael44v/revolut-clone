@@ -511,25 +511,6 @@ export default function HomeScreen() {
 
             <TouchableOpacity
               style={[styles.optionRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}
-              onPress={() => {
-                setSendSheetOpen(false);
-                setActiveModalAction('add');
-              }}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.optionIcon, { backgroundColor: colors.primaryLight }]}>
-                <Wallet size={18} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.optionTitle, { color: colors.text }]}>Deposit</Text>
-                <Text style={[styles.optionSub, { color: colors.textSecondary }]}>
-                  Add money to your {activeWallet?.currency || 'USD'} account
-                </Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.optionRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}
               onPress={() => openCrypto('convert')}
               activeOpacity={0.8}
             >

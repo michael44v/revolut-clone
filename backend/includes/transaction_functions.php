@@ -4,6 +4,28 @@
  * Double-Entry Accounting with strict atomicity and idempotency.
  */
 
+function ensure_pending_transfers_table(): void {
+    $conn = get_db_connection();
+    $conn->query("CREATE TABLE IF NOT EXISTS `pending_transfers` (
+        `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        `transfer_uid` VARCHAR(64) NOT NULL UNIQUE,
+        `sender_user_id` INT UNSIGNED NOT NULL,
+        `recipient_user_id` INT UNSIGNED NOT NULL,
+        `is_crypto` TINYINT(1) NOT NULL DEFAULT 0,
+        `asset` VARCHAR(8) NOT NULL,
+        `amount_minor` BIGINT NOT NULL,
+        `sender_tx_uid` VARCHAR(64) NOT NULL,
+        `recipient_tx_uid` VARCHAR(64) NOT NULL,
+        `status` ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        `decided_at` DATETIME DEFAULT NULL,
+        `admin_id` INT UNSIGNED DEFAULT NULL,
+        INDEX `idx_pt_status` (`status`),
+        INDEX `idx_pt_sender` (`sender_user_id`),
+        INDEX `idx_pt_recipient` (`recipient_user_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+}
+
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/wallet_functions.php';
@@ -144,7 +166,7 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
         $category = 'Transfer';
         $iconName = 'ArrowUpRight';
         $type = 'debit';
-        $status = 'completed';
+        $status = 'pending';
         $symbol = get_currency_symbol($currency);
         $ref = $reference ?: 'TRF-' . substr((string) time(), -6);
         $debitAmountMinor = -$amountMinor;
@@ -188,17 +210,9 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
                 $recipWallet = get_wallet_by_currency($recipUserId, $currency);
             }
             if ($recipWallet) {
-                $stmtRecipUpdate = $conn->prepare("UPDATE wallets SET balance_minor = balance_minor + ? WHERE id = ?");
-                $stmtRecipUpdate->bind_param("ii", $amountMinor, $recipWallet['internalId']);
-                $stmtRecipUpdate->execute();
-                $stmtRecipUpdate->close();
-
-                // Recipient ledger entry
-                $descCredit = "Transfer received credit from user #{$userId}";
-                $stmtL2 = $conn->prepare("INSERT INTO ledger_entries (transaction_id, wallet_id, entry_type, amount_minor, currency, description) VALUES (?, ?, 'credit', ?, ?, ?)");
-                $stmtL2->bind_param("iiiss", $txId, $recipWallet['internalId'], $amountMinor, $currency, $descCredit);
-                $stmtL2->execute();
-                $stmtL2->close();
+                // Money is NOT credited yet; the transfer stays pending until an
+                // admin approves it. The recipient wallet is ensured to exist so
+                // the credit can be applied on approval.
 
                 // Fetch sender identifier for counterparty
                 $stmtSender = $conn->prepare("SELECT revtag, name FROM users WHERE id = ? LIMIT 1");
@@ -215,7 +229,7 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
                 $rCategory = 'Transfer';
                 $rIcon = 'ArrowDownLeft';
                 $rType = 'credit';
-                $rStatus = 'completed';
+                $rStatus = 'pending';
                 $rRef = 'TRF-' . substr((string) time(), -6);
                 $stmtRTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                 $stmtRTx->bind_param("siisssssssssis", $recipTxUid, $recipUserId, $recipWallet['internalId'], $rTitle, $rSubtitle, $rCategory, $rIcon, $rType, $rStatus, $currency, $symbol, $amountMinor, $rRef, $senderLabel);
@@ -224,13 +238,23 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
             }
         }
 
+        // Record this transfer as pending admin approval.
+        if (!empty($recipUser) && isset($recipTxUid)) {
+            ensure_pending_transfers_table();
+            $transferUid = 'pt_' . time() . '_' . bin2hex(random_bytes(3));
+            $stmtPT = $conn->prepare("INSERT INTO pending_transfers (transfer_uid, sender_user_id, recipient_user_id, is_crypto, asset, amount_minor, sender_tx_uid, recipient_tx_uid, status) VALUES (?, ?, ?, 0, ?, ?, ?, ?, 'pending')");
+            $stmtPT->bind_param("siisiss", $transferUid, $userId, (int) $recipUser['id'], $currency, $amountMinor, $txUid, $recipTxUid);
+            $stmtPT->execute();
+            $stmtPT->close();
+        }
+
         $conn->commit();
 
         create_notification(
             $userId,
             'transfer',
-            'Transfer Sent',
-            "Sent {$symbol}" . number_format(minor_to_amount($amountMinor), 2) . " to {$recipientName}.",
+            'Transfer Sent (pending approval)',
+            "Sent {$symbol}" . number_format(minor_to_amount($amountMinor), 2) . " to {$recipientName}. Awaiting admin approval.",
             'ArrowUpRight'
         );
 
@@ -238,8 +262,8 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
             create_notification(
                 (int) $recipUser['id'],
                 'transfer',
-                'Money Received',
-                "Received {$symbol}" . number_format(minor_to_amount($amountMinor), 2) . " from {$senderLabel}.",
+                'Incoming Transfer (pending)',
+                "Incoming {$symbol}" . number_format(minor_to_amount($amountMinor), 2) . " from {$senderLabel}. Awaiting admin approval.",
                 'ArrowDownLeft'
             );
         }

@@ -404,7 +404,7 @@ function crypto_send(int $userId, string $asset, int $units, string $destination
         // transactions.type ENUM is debit/credit/exchange/fee; a crypto send
         // leaves the wallet, so it is a debit.
         $type = 'debit';
-        $status = 'completed';
+        $status = ($destinationType === 'tag') ? 'pending' : 'completed';
         $reference = 'SND-' . $asset . '-' . substr((string) time(), -6);
 
         $recipientUserId = null;
@@ -424,12 +424,8 @@ function crypto_send(int $userId, string $asset, int $units, string $destination
                 throw new Exception('Cannot send to yourself');
             }
 
-            // Credit recipient holding
-            $stmtUpsert = $conn->prepare("INSERT INTO crypto_holdings (user_id, asset, name, units) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE units = units + VALUES(units)");
-            $name = $asset === 'BTC' ? 'Bitcoin' : ($asset === 'ETH' ? 'Ethereum' : $asset);
-            $stmtUpsert->bind_param("issi", $recipientUserId, $asset, $name, $units);
-            $stmtUpsert->execute();
-            $stmtUpsert->close();
+            // Credit is deferred until an admin approves the transfer. Only the
+            // sender's holding is deducted now.
         }
 
         // Use a null wallet (crypto asset) for sender ledger debit
@@ -456,11 +452,32 @@ function crypto_send(int $userId, string $asset, int $units, string $destination
             $recipientTxId = $stmtRTx->insert_id;
             $stmtRTx->close();
 
-            $descCredit = "Crypto receive credit: {$asset} " . number_format($assetAmount, 8);
-            $stmtCreditLedger = $conn->prepare("INSERT INTO ledger_entries (transaction_id, wallet_id, entry_type, amount_minor, currency, description) VALUES (?, NULL, 'credit', ?, ?, ?)");
-            $stmtCreditLedger->bind_param("iiss", $recipientTxId, $units, $asset, $descCredit);
-            $stmtCreditLedger->execute();
-            $stmtCreditLedger->close();
+            // Credit ledger entry is deferred until admin approval.
+        }
+
+        // Record tag transfers as pending admin approval.
+        if ($destinationType === 'tag' && isset($recipientTxUid) && $recipientUserId !== null) {
+            $conn->query("CREATE TABLE IF NOT EXISTS `pending_transfers` (
+                `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `transfer_uid` VARCHAR(64) NOT NULL UNIQUE,
+                `sender_user_id` INT UNSIGNED NOT NULL,
+                `recipient_user_id` INT UNSIGNED NOT NULL,
+                `is_crypto` TINYINT(1) NOT NULL DEFAULT 0,
+                `asset` VARCHAR(8) NOT NULL,
+                `amount_minor` BIGINT NOT NULL,
+                `sender_tx_uid` VARCHAR(64) NOT NULL,
+                `recipient_tx_uid` VARCHAR(64) NOT NULL,
+                `status` ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+                `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+                `decided_at` DATETIME DEFAULT NULL,
+                `admin_id` INT UNSIGNED DEFAULT NULL,
+                INDEX `idx_pt_status` (`status`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $transferUid = 'pt_' . time() . '_' . bin2hex(random_bytes(3));
+            $stmtPT = $conn->prepare("INSERT INTO pending_transfers (transfer_uid, sender_user_id, recipient_user_id, is_crypto, asset, amount_minor, sender_tx_uid, recipient_tx_uid, status) VALUES (?, ?, ?, 1, ?, ?, ?, ?, 'pending')");
+            $stmtPT->bind_param("siisiss", $transferUid, $userId, $recipientUserId, $asset, $units, $txUid, $recipientTxUid);
+            $stmtPT->execute();
+            $stmtPT->close();
         }
 
         $conn->commit();
@@ -468,7 +485,7 @@ function crypto_send(int $userId, string $asset, int $units, string $destination
         create_notification(
             $userId,
             'transfer',
-            'Crypto Sent',
+            'Crypto Sent (pending approval)',
             "Sent " . number_format($assetAmount, 8) . " {$asset} to {$destination}.",
             'Send'
         );

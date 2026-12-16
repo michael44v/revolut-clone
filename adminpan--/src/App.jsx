@@ -15,6 +15,7 @@ const TABS = [
   { key: 'Metrics', icon: Activity },
   { key: 'KYC Review', icon: IdCard },
   { key: 'Crypto Deposits', icon: Bitcoin },
+  { key: 'Pending Transfers', icon: Send },
   { key: 'Transactions', icon: CreditCard },
   { key: 'Mailer', icon: Mail },
   { key: 'Inbox', icon: InboxIcon },
@@ -459,6 +460,7 @@ export default function App() {
         )}
 
         {tab === 'Crypto Deposits' && <DepositTable />}
+        {tab === 'Pending Transfers' && <TransferTable />}
 
         {tab === 'Tables' && <TablesExplorer />}
 
@@ -1613,6 +1615,96 @@ function DepositTable() {
     </div>
   );
 }
+
+
+function TransferTable() {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await api('admin/transfers/pending');
+      setRows(data.transfers || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function decide(row, decision) {
+    setError('');
+    setNotice('');
+    setBusyId(row.transferUid);
+    try {
+      const res = await api('admin/transfers/decide', {
+        method: 'POST',
+        body: { transferId: row.transferUid, decision },
+      });
+      setNotice(`Transfer ${res.status || decision}`);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="fade-in">
+      <p className="muted">Pending transfers between users. Approving credits the recipient; rejecting refunds the sender.</p>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+      {loading && <p className="muted">Loading…</p>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>From</th>
+              <th>To</th>
+              <th>Asset</th>
+              <th>Amount</th>
+              <th>Type</th>
+              <th>Created</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.transferUid}>
+                <td>{row.senderTag}</td>
+                <td>{row.recipientTag}</td>
+                <td>{row.asset}</td>
+                <td>{Number(row.amount).toFixed(row.isCrypto ? 8 : 2)}</td>
+                <td>{row.isCrypto ? 'Crypto' : 'Currency'}</td>
+                <td>{row.createdAt}</td>
+                <td className="actions">
+                  <button disabled={busyId === row.transferUid} onClick={() => decide(row, 'approve')}>
+                    {busyId === row.transferUid ? 'Saving…' : <><CircleCheck size={14} /> Approve</>}
+                  </button>
+                  <button className="danger" disabled={busyId === row.transferUid} onClick={() => decide(row, 'reject')}>
+                    <><CircleX size={14} /> Reject</>
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && !loading && (
+              <tr><td colSpan={7} className="muted">No pending transfers.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 
 function KycTable({ users, onDecide, loading }) {
   const [tiers, setTiers] = useState({});

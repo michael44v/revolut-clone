@@ -100,7 +100,14 @@ export default function PaymentsScreen({ embedded = false } = {}) {
 
     if (txRes.success) {
       const list = Array.isArray(txRes.data?.transactions) ? txRes.data.transactions : [];
-      const sorted = [...list].sort((a, b) => {
+      const filtered = list.filter((t) => {
+        const title = String(t?.title || '');
+        const subtitle = String(t?.subtitle || '');
+        if (subtitle === 'Simulated Card Deposit') return false;
+        if (title.startsWith('Deposit to ')) return false;
+        return true;
+      });
+      const sorted = [...filtered].sort((a, b) => {
         const ta = a?.timestamp ? new Date(a.timestamp).getTime() : 0;
         const tb = b?.timestamp ? new Date(b.timestamp).getTime() : 0;
         return tb - ta;
@@ -341,7 +348,6 @@ export default function PaymentsScreen({ embedded = false } = {}) {
           <View style={styles.actionsRow}>
             <ActionTile icon={Send} label="Transfer" colors={colors} onPress={() => setActiveModalAction('send')} />
             <ActionTile icon={ArrowDownLeft} label="Request" colors={colors} onPress={() => setActiveModalAction('request')} />
-            <ActionTile icon={Plus} label="Deposit" colors={colors} onPress={() => setActiveModalAction('add')} />
             <ActionTile icon={Coins} label="Crypto" colors={colors} onPress={() => setCryptoVisible(true)} />
           </View>
 
