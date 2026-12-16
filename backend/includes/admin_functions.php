@@ -112,7 +112,7 @@ function admin_adjust_wallet(int $adminId, int $userId, string $currency, int $a
         $metadata = json_encode(['adminId' => $adminId, 'note' => $note, 'source' => $source]);
 
         $stmtTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmtTx->bind_param("siisssssssisss", $txUid, $userId, $wallet['internalId'], $title, $subtitle, $category, $iconName, $type, $status, $currency, $symbol, $amountValue, $reference, $counterparty, $metadata);
+        $stmtTx->bind_param("siissssssssisss", $txUid, $userId, $wallet['internalId'], $title, $subtitle, $category, $iconName, $type, $status, $currency, $symbol, $amountValue, $reference, $counterparty, $metadata);
         $stmtTx->execute();
         $txId = $stmtTx->insert_id;
         $stmtTx->close();
