@@ -31,7 +31,7 @@ if (!$amount) {
 try {
     $result = admin_adjust_wallet((int) $admin['id'], $userId, $currency, amount_to_minor((float) $amount), $direction, $note);
     json_success(
-        $direction === 'debit' ? 'Funds deducted' : 'Funds added',
+        $direction === 'debit' ? 'Funds deducted' : 'Funds Deposited',
         $result
     );
 } catch (Throwable $e) {
