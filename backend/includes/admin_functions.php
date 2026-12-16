@@ -99,7 +99,7 @@ function admin_adjust_wallet(int $adminId, int $userId, string $currency, int $a
 
         $symbol = get_currency_symbol($currency);
         $txUid = 'tx_' . time() . '_' . bin2hex(random_bytes(3));
-        $title = $direction === 'credit' ? 'Funds added by admin' : 'Funds deducted by admin';
+        $title = $direction === 'credit' ? 'Funds Deposited' : 'Funds deducted by admin';
         $subtitle = $note !== '' ? $note : 'Manual adjustment by support';
         $category = 'Admin';
         $iconName = $direction === 'credit' ? 'ArrowDownLeft' : 'ArrowUpRight';
