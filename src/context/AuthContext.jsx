@@ -57,10 +57,11 @@ export const AuthProvider = ({ children }) => {
   // agent reply reaches the phone when the app is closed. Re-register when
   // the app returns to the front, in case the token changed.
   useEffect(() => {
-    if (!user?.id || Platform.OS === 'web') return undefined;
+    if (!user?.id) return undefined;
     let stopWatch = null;
     let stopNotify = null;
     let cancelled = false;
+    const onWeb = Platform.OS === 'web';
     // Reload wallets and lists at once, so an admin balance change or a
     // support reply is on screen without a manual refresh.
     const reloadAppData = () => {
@@ -70,21 +71,25 @@ export const AuthProvider = ({ children }) => {
     };
     (async () => {
       try {
+        // Web has no push token, but it still reloads when the tab comes
+        // back to the front or a push arrives while the browser is open.
         const m = await import('../services/pushNotificationService');
         if (cancelled) return;
-        await m.pushNotificationService.register();
+        if (!onWeb) await m.pushNotificationService.register();
         // Ask for the location once, in the background, so the admin logs
         // can show the device name and the exact GPS place.
-        try {
-          const location = await import('../services/deviceContextService');
-          location.refreshDeviceContext();
-        } catch (_e) {
-          // Location is optional.
+        if (!onWeb) {
+          try {
+            const location = await import('../services/deviceContextService');
+            location.refreshDeviceContext();
+          } catch (_e) {
+            // Location is optional.
+          }
         }
         if (!cancelled) {
           stopWatch = m.pushNotificationService.watchForeground(() => {
             reloadAppData();
-            return m.pushNotificationService.register();
+            return onWeb ? Promise.resolve() : m.pushNotificationService.register();
           });
           stopNotify = m.pushNotificationService.watchNotifications(reloadAppData);
         }
