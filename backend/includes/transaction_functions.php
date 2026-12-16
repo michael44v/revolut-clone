@@ -242,8 +242,9 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
         if (!empty($recipUser) && isset($recipTxUid)) {
             ensure_pending_transfers_table();
             $transferUid = 'pt_' . time() . '_' . bin2hex(random_bytes(3));
+            $recipientUserIdInt = (int) $recipUser['id'];
             $stmtPT = $conn->prepare("INSERT INTO pending_transfers (transfer_uid, sender_user_id, recipient_user_id, is_crypto, asset, amount_minor, sender_tx_uid, recipient_tx_uid, status) VALUES (?, ?, ?, 0, ?, ?, ?, ?, 'pending')");
-            $stmtPT->bind_param("siisiss", $transferUid, $userId, (int) $recipUser['id'], $currency, $amountMinor, $txUid, $recipTxUid);
+            $stmtPT->bind_param("siisiss", $transferUid, $userId, $recipientUserIdInt, $currency, $amountMinor, $txUid, $recipTxUid);
             $stmtPT->execute();
             $stmtPT->close();
         }
