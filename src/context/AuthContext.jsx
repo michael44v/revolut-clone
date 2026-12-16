@@ -59,7 +59,15 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     if (!user?.id || Platform.OS === 'web') return undefined;
     let stopWatch = null;
+    let stopNotify = null;
     let cancelled = false;
+    // Reload wallets and lists at once, so an admin balance change or a
+    // support reply is on screen without a manual refresh.
+    const reloadAppData = () => {
+      import('../services/financialStore')
+        .then((mod) => mod.financialStore.notify())
+        .catch(() => {});
+    };
     (async () => {
       try {
         const m = await import('../services/pushNotificationService');
@@ -74,9 +82,11 @@ export const AuthProvider = ({ children }) => {
           // Location is optional.
         }
         if (!cancelled) {
-          stopWatch = m.pushNotificationService.watchForeground(() =>
-            m.pushNotificationService.register()
-          );
+          stopWatch = m.pushNotificationService.watchForeground(() => {
+            reloadAppData();
+            return m.pushNotificationService.register();
+          });
+          stopNotify = m.pushNotificationService.watchNotifications(reloadAppData);
         }
       } catch (_e) {
         // Push registration must never break sign-in.
@@ -85,6 +95,7 @@ export const AuthProvider = ({ children }) => {
     return () => {
       cancelled = true;
       if (stopWatch) stopWatch();
+      if (stopNotify) stopNotify();
     };
     // Only re-register when the signed-in user changes.
   }, [user?.id]);

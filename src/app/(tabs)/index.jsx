@@ -126,9 +126,11 @@ export default function HomeScreen() {
       if (isMounted) await loadData();
     })();
 
+    // Short poll so a balance change made by an admin shows within seconds
+    // even when push is off. A push shows it at once.
     const interval = setInterval(() => {
       if (isMounted) loadData(true);
-    }, 8000);
+    }, 4000);
 
     const unsubscribe = financialStore.subscribe(() => {
       if (isMounted) loadData(true);

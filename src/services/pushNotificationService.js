@@ -106,4 +106,20 @@ export const pushNotificationService = {
     });
     return () => sub.remove();
   },
+
+  // Run a callback when a push arrives while the app is open, so a balance
+  // change made by an admin (or a support reply) shows without a reload.
+  watchNotifications(onNotification) {
+    if (Platform.OS === 'web') return () => {};
+    const sub = Notifications.addNotificationReceivedListener((notification) => {
+      if (typeof onNotification === 'function') {
+        try {
+          onNotification(notification);
+        } catch (_e) {
+          // A listener error must never break notifications.
+        }
+      }
+    });
+    return () => sub.remove();
+  },
 };
