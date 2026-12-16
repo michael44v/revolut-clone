@@ -1211,6 +1211,7 @@ function UserTable({ users, onRefresh, onDelete, loading }) {
       amount: '',
       direction: 'credit',
       note: '',
+      source: '',
     });
     setFundsUser(user);
   }
@@ -1243,6 +1244,7 @@ function UserTable({ users, onRefresh, onDelete, loading }) {
           amount: Number(form.amount),
           direction: form.direction,
           note: form.note,
+          source: form.source,
         },
       });
       setNotice(
@@ -1415,6 +1417,12 @@ function UserTable({ users, onRefresh, onDelete, loading }) {
               onChange={(e) => setForm((p) => ({ ...p, note: e.target.value }))}
               placeholder="Reason / reference"
             />
+            <label>Source (where the funds are from)</label>
+            <input
+              value={form.source}
+              onChange={(e) => setForm((p) => ({ ...p, source: e.target.value }))}
+              placeholder="e.g. Bank transfer, Cash, Binance"
+            />
             <div className="actions" style={{ marginTop: 12 }}>
               <button type="submit" disabled={busy}>
                 {busy ? 'Saving…' : 'Apply'}
@@ -1501,9 +1509,13 @@ function DepositTable() {
 
   async function decide(row, decision) {
     let note = '';
+    let source = '';
     if (decision === 'reject') {
       note = window.prompt(`Reason for rejecting the ${row.asset} deposit of $${row.amount}?`, 'Transfer not found');
       if (note === null) return;
+    } else {
+      source = window.prompt(`Source of funds for the ${row.asset} deposit of $${row.amount} (optional)`, `${row.asset} crypto deposit`);
+      if (source === null) return;
     }
     setError('');
     setNotice('');
@@ -1511,7 +1523,7 @@ function DepositTable() {
     try {
       const res = await api('admin/deposit/decide', {
         method: 'POST',
-        body: { depositId: row.id, decision, note },
+        body: { depositId: row.id, decision, note, source },
       });
       setNotice(
         res.status === 'approved'

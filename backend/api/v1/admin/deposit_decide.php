@@ -17,9 +17,10 @@ $input = get_json_input();
 $depositRef = (string) ($input['depositId'] ?? $input['deposit_uid'] ?? '');
 $decision = (string) ($input['decision'] ?? '');
 $note = (string) ($input['note'] ?? '');
+$source = (string) ($input['source'] ?? $input['from'] ?? $input['counterparty'] ?? '');
 
 try {
-    $result = admin_decide_crypto_deposit((int) $admin['id'], $depositRef, $decision, $note);
+    $result = admin_decide_crypto_deposit((int) $admin['id'], $depositRef, $decision, $note, $source);
 } catch (Throwable $e) {
     json_error($e->getMessage(), 400);
 }

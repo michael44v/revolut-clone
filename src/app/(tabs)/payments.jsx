@@ -283,7 +283,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
     const term = search.trim().toLowerCase();
     const matchesSearch =
       !term ||
-      `${item.title || ''} ${item.reference || ''} ${item.subtitle || ''}`.toLowerCase().includes(term);
+      `${item.title || ''} ${item.reference || ''} ${item.subtitle || ''} ${item.counterparty || ''}`.toLowerCase().includes(term);
 
     let matchesCategory = true;
     if (activeFilter === 'Income') {
@@ -482,7 +482,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                       {item.title}
                     </Text>
                     <Text style={[styles.txRef, { color: colors.textSecondary }]} numberOfLines={1}>
-                      {item.date} • {item.reference || item.subtitle}
+                      {item.date} • {item.counterparty || item.subtitle || item.reference}
                     </Text>
                   </View>
                   <View style={styles.txRight}>

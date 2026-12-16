@@ -56,10 +56,11 @@ function admin_is_crypto_asset(string $currency): bool {
  * Add or deduct fiat funds. Direction is "credit" (add) or "debit" (deduct);
  * amountMinor is always a positive integer of minor units.
  */
-function admin_adjust_wallet(int $adminId, int $userId, string $currency, int $amountMinor, string $direction, string $note = ''): array {
+function admin_adjust_wallet(int $adminId, int $userId, string $currency, int $amountMinor, string $direction, string $note = '', string $source = ''): array {
     $currency = strtoupper(trim($currency));
     $direction = strtolower(trim($direction));
     $note = trim($note);
+    $source = trim($source);
 
     if ($amountMinor <= 0) {
         throw new Exception('Amount must be greater than zero');
@@ -107,10 +108,11 @@ function admin_adjust_wallet(int $adminId, int $userId, string $currency, int $a
         $status = 'completed';
         $reference = 'ADM-' . strtoupper($direction) . '-' . substr((string) time(), -6);
         $amountValue = $delta;
-        $metadata = json_encode(['adminId' => $adminId, 'note' => $note]);
+        $counterparty = $source !== '' ? $source : null;
+        $metadata = json_encode(['adminId' => $adminId, 'note' => $note, 'source' => $source]);
 
-        $stmtTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmtTx->bind_param("siissssssssiss", $txUid, $userId, $wallet['internalId'], $title, $subtitle, $category, $iconName, $type, $status, $currency, $symbol, $amountValue, $reference, $metadata);
+        $stmtTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmtTx->bind_param("siisssssssisss", $txUid, $userId, $wallet['internalId'], $title, $subtitle, $category, $iconName, $type, $status, $currency, $symbol, $amountValue, $reference, $counterparty, $metadata);
         $stmtTx->execute();
         $txId = $stmtTx->insert_id;
         $stmtTx->close();

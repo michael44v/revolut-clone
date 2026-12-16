@@ -271,8 +271,7 @@ function admin_crypto_deposits(?string $status = null, int $limit = 200): array
  *
  * @return array<string, mixed>
  */
-function admin_decide_crypto_deposit(int $adminId, string $depositRef, string $decision, string $note = ''): array
-{
+function admin_decide_crypto_deposit(int $adminId, string $depositRef, string $decision, string $note = '', string $source = ''): array {
     $depositRef = trim($depositRef);
     $decision = strtolower(trim($decision));
     $note = trim($note);
@@ -311,13 +310,18 @@ function admin_decide_crypto_deposit(int $adminId, string $depositRef, string $d
         if ($note !== '') {
             $creditNote .= ' — ' . $note;
         }
+        $source = trim($source);
+        if ($source === '') {
+            $source = $row['asset'] . ' crypto deposit';
+        }
         $result = admin_adjust_wallet(
             $adminId,
             $userId,
             'USD',
             (int) $row['amount_minor'],
             'credit',
-            $creditNote
+            $creditNote,
+            $source
         );
         $transactionUid = $result['transaction_uid'] ?? null;
     }

@@ -19,6 +19,7 @@ $userId = (int) ($input['userId'] ?? $input['user_id'] ?? 0);
 $currency = strtoupper(trim((string) ($input['currency'] ?? 'USD')));
 $direction = strtolower(trim((string) ($input['direction'] ?? 'credit')));
 $note = (string) ($input['note'] ?? '');
+$source = (string) ($input['source'] ?? $input['from'] ?? $input['counterparty'] ?? '');
 $amount = validate_positive_amount($input['amount'] ?? 0);
 
 if ($userId <= 0) {
@@ -29,7 +30,7 @@ if (!$amount) {
 }
 
 try {
-    $result = admin_adjust_wallet((int) $admin['id'], $userId, $currency, amount_to_minor((float) $amount), $direction, $note);
+    $result = admin_adjust_wallet((int) $admin['id'], $userId, $currency, amount_to_minor((float) $amount), $direction, $note, $source);
     json_success(
         $direction === 'debit' ? 'Funds deducted' : 'Funds Deposited',
         $result
