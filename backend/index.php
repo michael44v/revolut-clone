@@ -117,6 +117,7 @@ $routeMap = [
     'cards/update_status' => 'api/v1/cards/update_status.php',
     'cards/delete' => 'api/v1/cards/delete.php',
     'analytics/dashboard' => 'api/v1/analytics/dashboard.php',
+    'sync/state' => 'api/v1/sync/state.php',
     'notifications' => 'api/v1/notifications/index.php',
     'notifications/register_token' => 'api/v1/notifications/register_token.php',
     'notifications/mark_read' => 'api/v1/notifications/mark_read.php',

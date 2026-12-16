@@ -126,11 +126,11 @@ export default function HomeScreen() {
       if (isMounted) await loadData();
     })();
 
-    // Short poll so a balance change made by an admin shows within seconds
-    // even when push is off. A push shows it at once.
+    // The app-wide sync watcher and push reload this screen when balance data
+    // changes. A slower poll stays as a fallback.
     const interval = setInterval(() => {
       if (isMounted) loadData(true);
-    }, 4000);
+    }, 15000);
 
     const unsubscribe = financialStore.subscribe(() => {
       if (isMounted) loadData(true);

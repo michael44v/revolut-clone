@@ -4,6 +4,7 @@ import { storage } from '../utils/storage';
 import { authService, normalizeAvatarUrl } from '../services/authService';
 import { signInWithGoogle as runGoogleFlow } from '../services/googleAuth';
 import { apiRequest } from '../services/api';
+import { realtimeSyncService } from '../services/realtimeSyncService';
 
 const AUTH_TOKEN_KEY = 'app_auth_jwt_token';
 const AUTH_USER_KEY = 'app_auth_user_data';
@@ -250,6 +251,20 @@ export const AuthProvider = ({ children }) => {
     }
     return null;
   }, []);
+
+  // Watch for server-side changes (for example an admin adding balance) on any
+  // screen. A push reloads at once on Android; this covers web and the time
+  // when push is off or not allowed.
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const stop = realtimeSyncService.watchChanges(() => {
+      import('../services/financialStore')
+        .then((mod) => mod.financialStore.notify())
+        .catch(() => {});
+      refreshUser();
+    });
+    return stop;
+  }, [user?.id, refreshUser]);
 
   const updateUser = (updater) => {
     setUser((prev) => {
