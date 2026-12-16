@@ -64,21 +64,28 @@ export default function CryptoScreen() {
   const [depositVisible, setDepositVisible] = useState(false);
   const [depositAsset, setDepositAsset] = useState('BTC');
   const [depositAssets, setDepositAssets] = useState([]);
+  const [deposits, setDeposits] = useState([]);
   const [copiedAsset, setCopiedAsset] = useState('');
   const [requestVisible, setRequestVisible] = useState(false);
   const [wallets, setWallets] = useState([]);
   const [pinSetupVisible, setPinSetupVisible] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await cryptoService.getHoldings();
-    if (res.success) {
-      setHoldings(Array.isArray(res.data?.holdings) ? res.data.holdings : []);
-      setRates(res.data?.rates || {});
+    const [holdRes, depRes] = await Promise.all([
+      cryptoService.getHoldings(),
+      cryptoService.listDeposits(),
+    ]);
+    if (holdRes.success) {
+      setHoldings(Array.isArray(holdRes.data?.holdings) ? holdRes.data.holdings : []);
+      setRates(holdRes.data?.rates || {});
       setError('');
     } else {
       setHoldings([]);
       setRates({});
-      setError(res.message || 'Crypto unavailable');
+      setError(holdRes.message || 'Crypto unavailable');
+    }
+    if (depRes.success) {
+      setDeposits(Array.isArray(depRes.data?.deposits) ? depRes.data.deposits : []);
     }
     setLoading(false);
   }, []);
@@ -328,6 +335,46 @@ export default function CryptoScreen() {
                   <Text style={[styles.rowValue, { color: colors.text }]}>{usd(holding.usdValue)}</Text>
                 </View>
               ))}
+            </View>
+          )}
+        </View>
+
+        {/* Your deposits */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Your deposits</Text>
+          {deposits.length === 0 ? (
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>
+              No crypto deposits yet.
+            </Text>
+          ) : (
+            <View style={[styles.ledger, { borderTopColor: colors.border }]}>
+              {deposits.map((item) => {
+                const statusColor =
+                  item.status === 'approved'
+                    ? colors.success
+                    : item.status === 'rejected'
+                    ? colors.danger
+                    : colors.textMuted;
+                return (
+                  <View
+                    key={item.id}
+                    style={[styles.row, { borderBottomColor: colors.borderSubtle }]}
+                  >
+                    <View style={styles.rowText}>
+                      <Text style={[styles.rowTitle, { color: colors.text }]}>
+                        ${Number(item.amount || 0).toFixed(2)} · {item.asset}
+                      </Text>
+                      <Text style={[styles.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                        {item.date}
+                        {item.txHash ? ` · ${String(item.txHash).slice(0, 12)}…` : ''}
+                      </Text>
+                    </View>
+                    <Text style={[styles.rowValue, { color: statusColor, textTransform: 'capitalize' }]}>
+                      {item.status}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           )}
         </View>
