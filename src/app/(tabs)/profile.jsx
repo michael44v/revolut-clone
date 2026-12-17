@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   KeyRound,
   Lock,
+  LockKeyhole,
   Moon,
   Sun,
   Smartphone,
@@ -114,6 +115,10 @@ export default function ProfileScreen() {
   const nameValue = nameDraft === null ? user?.name || '' : nameDraft;
   const [phoneDraft, setPhoneDraft] = useState(null);
   const [savingPhone, setSavingPhone] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
   const phoneValue = phoneDraft === null ? user?.phone || '' : phoneDraft;
 
   const toggle = (key) => setExpanded((prev) => (prev === key ? null : key));
@@ -197,6 +202,37 @@ export default function ProfileScreen() {
       Alert.alert('Error', 'Failed to set PIN');
     }
     setPinLoading(false);
+  };
+
+  const handleSavePassword = async () => {
+    if (!currentPassword) {
+      Alert.alert('Current password required', 'Enter your current password.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      Alert.alert('Password too short', 'New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert('Passwords do not match', 'Re-enter the new password to confirm.');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      const res = await authService.changePassword(currentPassword, newPassword);
+      if (res?.success) {
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        setExpanded(null);
+        Alert.alert('Saved', 'Your password has been changed.');
+      } else {
+        Alert.alert('Could not change password', res?.message || 'Please try again.');
+      }
+    } catch (_e) {
+      Alert.alert('Could not change password', 'Please try again.');
+    }
+    setSavingPassword(false);
   };
 
   const handlePickAvatar = async () => {
@@ -463,6 +499,56 @@ export default function ProfileScreen() {
           <Section title="Security" colors={colors}>
             <Row
               first
+              colors={colors}
+              icon={LockKeyhole}
+              title="Password"
+              subtitle="Change your sign-in password"
+              onPress={() => toggle('password')}
+              right={chevron('password')}
+            />
+            {expanded === 'password' ? (
+              <View style={styles.editor}>
+                <Text style={[styles.helper, { color: colors.textSecondary }]}>
+                  Enter your current password, then choose a new one.
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  placeholder="Current password"
+                  placeholderTextColor={colors.textMuted}
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
+                <TextInput
+                  style={inputStyle}
+                  placeholder="New password (at least 6 characters)"
+                  placeholderTextColor={colors.textMuted}
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
+                <TextInput
+                  style={inputStyle}
+                  placeholder="Confirm new password"
+                  placeholderTextColor={colors.textMuted}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: colors.primary, opacity: savingPassword || !currentPassword || newPassword.length < 6 ? 0.6 : 1 }]}
+                  disabled={savingPassword || !currentPassword || newPassword.length < 6}
+                  onPress={handleSavePassword}
+                >
+                  <Text style={styles.actionBtnText}>{savingPassword ? 'Saving…' : 'Change password'}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            <Row
               colors={colors}
               icon={ScanFace}
               title={biometricType}

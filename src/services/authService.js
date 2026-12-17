@@ -259,6 +259,15 @@ export const authService = {
     return await apiRequest('/auth/2fa/disable', { method: 'POST', body: { code } });
   },
 
+  async changePassword(currentPassword, newPassword) {
+    const res = await apiRequest('/auth/change_password', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+    });
+    if (res && res.success) return res;
+    return { success: false, message: res?.message || 'Could not change password', data: null };
+  },
+
   async updateAvatar(imageBase64OrUrl) {
     const isBase64 = imageBase64OrUrl.startsWith('data:') || imageBase64OrUrl.length > 500;
     const body = isBase64 ? { imageBase64: imageBase64OrUrl } : { avatarUrl: imageBase64OrUrl };

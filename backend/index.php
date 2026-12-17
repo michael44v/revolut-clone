@@ -77,6 +77,7 @@ $routeMap = [
     'auth/pin/status' => 'api/v1/auth/pin_status.php',
     'auth/pin/setup' => 'api/v1/auth/pin_setup.php',
     'auth/pin/verify' => 'api/v1/auth/pin_verify.php',
+    'auth/change_password' => 'api/v1/auth/change_password.php',
     'users/profile' => 'api/v1/users/profile.php',
     'users/lookup' => 'api/v1/users/lookup.php',
     'users/update_profile' => 'api/v1/users/update_profile.php',
