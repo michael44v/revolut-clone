@@ -115,7 +115,6 @@ export default function ProfileScreen() {
   const nameValue = nameDraft === null ? user?.name || '' : nameDraft;
   const [phoneDraft, setPhoneDraft] = useState(null);
   const [savingPhone, setSavingPhone] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
@@ -205,10 +204,6 @@ export default function ProfileScreen() {
   };
 
   const handleSavePassword = async () => {
-    if (!currentPassword) {
-      Alert.alert('Current password required', 'Enter your current password.');
-      return;
-    }
     if (newPassword.length < 6) {
       Alert.alert('Password too short', 'New password must be at least 6 characters.');
       return;
@@ -219,9 +214,8 @@ export default function ProfileScreen() {
     }
     setSavingPassword(true);
     try {
-      const res = await authService.changePassword(currentPassword, newPassword);
+      const res = await authService.changePassword(newPassword);
       if (res?.success) {
-        setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
         setExpanded(null);
@@ -509,17 +503,8 @@ export default function ProfileScreen() {
             {expanded === 'password' ? (
               <View style={styles.editor}>
                 <Text style={[styles.helper, { color: colors.textSecondary }]}>
-                  Enter your current password, then choose a new one.
+                  Choose a new password for your account.
                 </Text>
-                <TextInput
-                  style={inputStyle}
-                  placeholder="Current password"
-                  placeholderTextColor={colors.textMuted}
-                  value={currentPassword}
-                  onChangeText={setCurrentPassword}
-                  secureTextEntry
-                  autoCapitalize="none"
-                />
                 <TextInput
                   style={inputStyle}
                   placeholder="New password (at least 6 characters)"
@@ -539,8 +524,8 @@ export default function ProfileScreen() {
                   autoCapitalize="none"
                 />
                 <TouchableOpacity
-                  style={[styles.actionBtn, { backgroundColor: colors.primary, opacity: savingPassword || !currentPassword || newPassword.length < 6 ? 0.6 : 1 }]}
-                  disabled={savingPassword || !currentPassword || newPassword.length < 6}
+                  style={[styles.actionBtn, { backgroundColor: colors.primary, opacity: savingPassword || newPassword.length < 6 ? 0.6 : 1 }]}
+                  disabled={savingPassword || newPassword.length < 6}
                   onPress={handleSavePassword}
                 >
                   <Text style={styles.actionBtnText}>{savingPassword ? 'Saving…' : 'Change password'}</Text>
