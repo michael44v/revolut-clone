@@ -232,7 +232,7 @@ function transfer_send(int $userId, string $recipientName, int $amountMinor, str
                 $rStatus = 'pending';
                 $rRef = 'TRF-' . substr((string) time(), -6);
                 $stmtRTx = $conn->prepare("INSERT INTO transactions (transaction_uid, user_id, wallet_id, title, subtitle, category, icon_name, type, status, currency, symbol, amount_minor, reference, counterparty_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                $stmtRTx->bind_param("siisssssssssis", $recipTxUid, $recipUserId, $recipWallet['internalId'], $rTitle, $rSubtitle, $rCategory, $rIcon, $rType, $rStatus, $currency, $symbol, $amountMinor, $rRef, $senderLabel);
+                $stmtRTx->bind_param("siissssssssiss", $recipTxUid, $recipUserId, $recipWallet['internalId'], $rTitle, $rSubtitle, $rCategory, $rIcon, $rType, $rStatus, $currency, $symbol, $amountMinor, $rRef, $senderLabel);
                 $stmtRTx->execute();
                 $stmtRTx->close();
             }
