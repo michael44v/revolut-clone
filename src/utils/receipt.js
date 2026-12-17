@@ -166,21 +166,21 @@ export function buildTransactionReceipt(tx, user) {
       statusTitle = 'Transfer pending';
       steps = [
         ['Transfer submitted', eventTime, 'done'],
-        ['Awaiting comfirmation', '', 'current'],
-        ['Funds released', '', 'upcoming'],
+        ['Awaiting admin approval', '', 'current'],
+        ['Funds released to recipient', '', 'upcoming'],
       ];
     } else if (status === 'rejected') {
       statusTitle = 'Transfer declined';
       steps = [
         ['Transfer submitted', eventTime, 'done'],
-        ['Declined ', '', 'failed'],
+        ['Declined by admin', '', 'failed'],
         ['Refunded to sender', '', 'done'],
       ];
     } else if (status === 'cancelled') {
       statusTitle = 'Transfer declined';
       steps = [
         ['Transfer submitted', eventTime, 'done'],
-        ['Declined', '', 'failed'],
+        ['Declined by admin', '', 'failed'],
         ['Refunded to sender', '', 'done'],
       ];
     } else {
@@ -199,7 +199,7 @@ export function buildTransactionReceipt(tx, user) {
       statusTitle = 'Deposit pending';
       steps = [
         ['Deposit submitted', eventTime, 'done'],
-        ['Awaiting Comfirmation', '', 'current'],
+        ['Awaiting approval', '', 'current'],
         ['Credited to your wallet', '', 'upcoming'],
       ];
     } else {
@@ -235,14 +235,14 @@ export function buildTransactionReceipt(tx, user) {
       statusTitle = 'Crypto pending approval';
       steps = [
         ['Crypto transfer submitted', eventTime, 'done'],
-        ['Awaiting comfirmation', '', 'current'],
+        ['Awaiting admin approval', '', 'current'],
         ['Credited to recipient', '', 'upcoming'],
       ];
     } else {
       statusTitle = 'Crypto transfer declined';
       steps = [
         ['Crypto transfer submitted', eventTime, 'done'],
-        ['Declined', '', 'failed'],
+        ['Declined by admin', '', 'failed'],
         ['Refunded to sender', '', 'done'],
       ];
     }
@@ -283,21 +283,21 @@ export function buildCryptoDepositReceipt(deposit, user) {
     statusTitle = 'Crypto deposit approved';
     steps = [
       ['Deposit submitted', eventTime, 'done'],
-      ['Approved ', reviewedTime, 'done'],
+      ['Approved by admin', reviewedTime, 'done'],
       ['Credited to your wallet', reviewedTime, 'done'],
     ];
   } else if (status === 'pending') {
     statusTitle = 'Crypto deposit pending';
     steps = [
       ['Deposit submitted', eventTime, 'done'],
-      ['Awaiting review', '', 'current'],
+      ['Awaiting admin review', '', 'current'],
       ['Credited to your wallet', '', 'upcoming'],
     ];
   } else {
     statusTitle = 'Crypto deposit declined';
     steps = [
       ['Deposit submitted', eventTime, 'done'],
-      ['Declined', reviewedTime, 'failed'],
+      ['Declined by admin', reviewedTime, 'failed'],
     ];
   }
 
