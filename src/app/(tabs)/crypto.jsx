@@ -31,6 +31,8 @@ import FeatureGrid from '../../components/FeatureGrid';
 import CryptoConvertModal from '../../components/CryptoConvertModal';
 import CryptoDepositModal from '../../components/CryptoDepositModal';
 import ActionModal from '../../components/ActionModal';
+import ReceiptModal from '../../components/ReceiptModal';
+import { buildCryptoDepositReceipt } from '../../utils/receipt';
 import { walletService } from '../../services/walletService';
 import { transactionService } from '../../services/transactionService';
 
@@ -65,6 +67,7 @@ export default function CryptoScreen() {
   const [depositAsset, setDepositAsset] = useState('BTC');
   const [depositAssets, setDepositAssets] = useState([]);
   const [deposits, setDeposits] = useState([]);
+  const [selectedDeposit, setSelectedDeposit] = useState(null);
   const [copiedAsset, setCopiedAsset] = useState('');
   const [requestVisible, setRequestVisible] = useState(false);
   const [wallets, setWallets] = useState([]);
@@ -356,9 +359,11 @@ export default function CryptoScreen() {
                     ? colors.danger
                     : colors.textMuted;
                 return (
-                  <View
+                  <TouchableOpacity
                     key={item.id}
                     style={[styles.row, { borderBottomColor: colors.borderSubtle }]}
+                    onPress={() => setSelectedDeposit(item)}
+                    activeOpacity={0.7}
                   >
                     <View style={styles.rowText}>
                       <Text style={[styles.rowTitle, { color: colors.text }]}>
@@ -369,10 +374,13 @@ export default function CryptoScreen() {
                         {item.txHash ? ` · ${String(item.txHash).slice(0, 12)}…` : ''}
                       </Text>
                     </View>
-                    <Text style={[styles.rowValue, { color: statusColor, textTransform: 'capitalize' }]}>
-                      {item.status}
-                    </Text>
-                  </View>
+                    <View style={{ alignItems: 'flex-end', gap: 3 }}>
+                      <Text style={[styles.rowValue, { color: statusColor, textTransform: 'capitalize' }]}>
+                        {item.status}
+                      </Text>
+                      <Text style={[styles.rowSub, { color: colors.primary, fontWeight: '600' }]}>Receipt</Text>
+                    </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -394,6 +402,12 @@ export default function CryptoScreen() {
         visible={depositVisible}
         initialAsset={depositAsset}
         onClose={() => setDepositVisible(false)}
+      />
+
+      <ReceiptModal
+        visible={!!selectedDeposit}
+        receipt={buildCryptoDepositReceipt(selectedDeposit, user)}
+        onClose={() => setSelectedDeposit(null)}
       />
 
       {/* Request */}

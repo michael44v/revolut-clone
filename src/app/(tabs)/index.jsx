@@ -8,7 +8,6 @@ import {
   Modal,
   Text,
   TouchableOpacity,
-  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -39,7 +38,9 @@ import RecentTransactions from '../../components/RecentTransactions';
 import CardSummary from '../../components/CardSummary';
 import CryptoConvertModal from '../../components/CryptoConvertModal';
 import ActionModal from '../../components/ActionModal';
+import ReceiptModal from '../../components/ReceiptModal';
 import { DashboardSkeleton } from '../../components/SkeletonLoader';
+import { buildTransactionReceipt } from '../../utils/receipt';
 
 const FEATURES = [
   { id: 'send', label: 'Send', icon: Send },
@@ -67,6 +68,7 @@ export default function HomeScreen() {
   const [activeModalAction, setActiveModalAction] = useState(null);
   const [sendSheetOpen, setSendSheetOpen] = useState(false);
   const [selectedTx, setSelectedTx] = useState(null);
+  const [receipt, setReceipt] = useState(null);
   const [pinSetupVisible, setPinSetupVisible] = useState(false);
 
   const [cryptoVisible, setCryptoVisible] = useState(false);
@@ -595,12 +597,11 @@ export default function HomeScreen() {
                   style={[styles.detailBtn, { backgroundColor: colors.primary }]}
                   onPress={() => {
                     const tx = selectedTx;
-                    Share.share({
-                      message: `Transaction Receipt\n${tx.title}\nAmount: ${tx.symbol}${Math.abs(tx.amount).toFixed(2)}\nStatus: ${tx.status}\nReference: ${tx.reference}`,
-                    }).catch(() => {});
+                    setSelectedTx(null);
+                    setReceipt(buildTransactionReceipt(tx, user));
                   }}
                 >
-                  <Text style={styles.detailBtnText}>Share</Text>
+                  <Text style={styles.detailBtnText}>Receipt</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.detailBtn, { backgroundColor: colors.cardSecondary }]}
@@ -613,6 +614,12 @@ export default function HomeScreen() {
           </View>
         </Modal>
       ) : null}
+
+      <ReceiptModal
+        visible={!!receipt}
+        receipt={receipt}
+        onClose={() => setReceipt(null)}
+      />
 
       {/* Transaction PIN setup */}
       <Modal visible={pinSetupVisible} transparent animationType="fade">

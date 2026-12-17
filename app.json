@@ -43,6 +43,13 @@
       ],
       "@react-native-google-signin/google-signin",
       "expo-status-bar",
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Allow Revolut to save receipt images to your photo library."
+        }
+      ],
       [
         "expo-location",
         {

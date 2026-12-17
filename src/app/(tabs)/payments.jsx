@@ -9,7 +9,6 @@ import {
   Modal,
   Image,
   ActivityIndicator,
-  Share,
   Alert,
   RefreshControl,
 } from 'react-native';
@@ -38,6 +37,8 @@ import TopBar from '../../components/TopBar';
 import CardSummary from '../../components/CardSummary';
 import CryptoConvertModal from '../../components/CryptoConvertModal';
 import ActionModal from '../../components/ActionModal';
+import ReceiptModal from '../../components/ReceiptModal';
+import { buildTransactionReceipt, buildRequestReceipt } from '../../utils/receipt';
 
 const FILTERS = ['All', 'Income', 'Transfers', 'Shopping', 'Exchange'];
 const SPACE = { xs: 6, sm: 10, md: 16, lg: 24, xl: 32 };
@@ -66,6 +67,7 @@ export default function PaymentsScreen({ embedded = false } = {}) {
   const [activeFilter, setActiveFilter] = useState('All');
   const [transactions, setTransactions] = useState([]);
   const [selectedTx, setSelectedTx] = useState(null);
+  const [receipt, setReceipt] = useState(null);
 
   const [cards, setCards] = useState([]);
   const [cardsLoading, setCardsLoading] = useState(true);
@@ -583,6 +585,12 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                         >
                           <Text style={styles.btnText}>Decline</Text>
                         </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.smallBtn, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}
+                          onPress={() => setReceipt(buildRequestReceipt(req, 'incoming', user))}
+                        >
+                          <Text style={[styles.btnText, { color: colors.text }]}>Receipt</Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
                   ))
@@ -602,15 +610,23 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                       <Text style={[styles.requestMeta, { color: colors.textSecondary }]}>
                         {req.symbol}{Number(req.amount).toFixed(2)} {req.currency} - {req.note}
                       </Text>
-                      <TouchableOpacity
-                        style={[styles.smallBtn, styles.outlineBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-                        onPress={() => handleCancelRequest(req)}
-                        disabled={requestActionLoading === req.requestUid}
-                      >
-                        <Text style={[styles.btnText, { color: colors.danger }]}>
-                          {requestActionLoading === req.requestUid ? 'Cancelling...' : 'Cancel request'}
-                        </Text>
-                      </TouchableOpacity>
+                      <View style={styles.requestBtnRow}>
+                        <TouchableOpacity
+                          style={[styles.smallBtn, styles.outlineBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                          onPress={() => handleCancelRequest(req)}
+                          disabled={requestActionLoading === req.requestUid}
+                        >
+                          <Text style={[styles.btnText, { color: colors.danger }]}>
+                            {requestActionLoading === req.requestUid ? 'Cancelling...' : 'Cancel request'}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.smallBtn, { backgroundColor: colors.primary }]}
+                          onPress={() => setReceipt(buildRequestReceipt(req, 'outgoing', user))}
+                        >
+                          <Text style={styles.btnText}>Receipt</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   ))
                 )}
@@ -673,12 +689,11 @@ export default function PaymentsScreen({ embedded = false } = {}) {
                   style={[styles.btn, { backgroundColor: colors.primary, flex: 1 }]}
                   onPress={() => {
                     const tx = selectedTx;
-                    Share.share({
-                      message: `Transaction Receipt\n${tx.title}\nAmount: ${tx.symbol}${Math.abs(tx.amount).toFixed(2)}\nStatus: ${tx.status}\nReference: ${tx.reference}`,
-                    }).catch(() => {});
+                    setSelectedTx(null);
+                    setReceipt(buildTransactionReceipt(tx, user));
                   }}
                 >
-                  <Text style={styles.btnText}>Share receipt</Text>
+                  <Text style={styles.btnText}>View receipt</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.btn, { backgroundColor: colors.cardSecondary, flex: 1 }]}
@@ -691,6 +706,12 @@ export default function PaymentsScreen({ embedded = false } = {}) {
           </View>
         </Modal>
       ) : null}
+
+      <ReceiptModal
+        visible={!!receipt}
+        receipt={receipt}
+        onClose={() => setReceipt(null)}
+      />
     </Container>
   );
 }
