@@ -243,12 +243,7 @@ export default function ReceiptModal({ visible, receipt, onClose }) {
                   disabled={!!busy}
                   loading={busy === 'share'}
                 />
-                <ActionPill
-                  icon={MessageCircle}
-                  label="WhatsApp"
-                  onPress={handleWhatsApp}
-                  disabled={!!busy}
-                />
+                
                 <ActionPill
                   icon={Download}
                   label="Download"
@@ -317,10 +312,15 @@ export default function ReceiptModal({ visible, receipt, onClose }) {
                           ) : step.state === 'upcoming' ? (
                             <Text style={styles.stepTime}>Pending</Text>
                           ) : null}
+
+                         
                         </View>
+                        
                       </View>
+                      
                     );
                   })}
+                   
                 </View>
               </View>
 
